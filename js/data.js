@@ -289,7 +289,7 @@ const UNI=[
  ["War in Afghanistan",[0x9a9070,0x9a9070,'ach',0x9a9070],[0x7a6a58,0x6a6050,'turban',0xd8d0c0]],["Iraq War",[0xb0a88a,0xb0a88a,'ach',0xb8a880],[0x6a6050,0x3a3a38,'turban',0xc8b8b0]],
  ["Russo-Georgian",[0x5a6a4a,0x5a6a4a,'ach',0x4a5a3a],[0x56603a,0x56603a,'ach',0x4a5038]],["Syrian",[0x5a6044,0x5a6044,'ach',0x4a5038],[0x4a4a40,0x3a3a34,'turban',0x1a1a1a]],
  ["Russo-Ukrainian",[0x5a6044,0x5a6044,'ach',0x5a6044],[0x56603a,0x56603a,'ach',0x4a5038]],["Second Nagorno",[0x5a6a4a,0x5a6a4a,'ach',0x4a5a3a],[0x56603a,0x56603a,'ach',0x4a5038]]];
-const uniFor=(war,team)=>{const e=UNI.find(([n])=>war.n.startsWith(n));if(!e)return null;const[c,l,h,hc]=e[1+team];return{u:c,l,h,hc}};
+const uniFor=(war,team)=>{let e=null;for(const x of UNI)if(war.n.startsWith(x[0])&&(!e||x[0].length>e[0].length))e=x;if(!e)return null;const[c,l,h,hc]=e[1+team];return{u:c,l,h,hc}};
 // What each position actually wore, layered over the side's uniform. u coat, l trousers, h headgear, hc its colour, x extra kit, nogear drops packs and webbing.
 const dressFor=(w,div)=>{if(!div)return null;const id=div.id,n=div.n||'',y=w.s,era=w.era,T=w.t,dry=T==='desert'||T==='sand'||T==='veld'||T==='steppe',snow=T==='snow',jung=T==='jungle';let d=null;
   const gh=snow?[0xe8eaec,0xd8dcdc,0xc8ccc8,0xb0b4b0]:dry?[0xc8b080,0xb09868,0x9a8458,0xd8c498,0x8a7a58]:jung?[0x3a4a22,0x4a5a2a,0x2a3a1a,0x5a5a30]:[0x4a5a2a,0x5a5a34,0x6a5a3a,0x3a4a24,0x7a6a44];

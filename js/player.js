@@ -43,7 +43,8 @@ function solveArm(arm,T,pole,lu=.36,lf=.38){const S0=arm.S,d=_b.copy(T).sub(S0);
   if(arm.palm){const y=(arm.fingers||fd).clone().negate(),z=arm.palm.clone().addScaledVector(y,-arm.palm.dot(y));if(z.lengthSq()>1e-4){z.normalize();const x=new V3().crossVectors(y,z);arm.h.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));return}}
   arm.h.quaternion.setFromUnitVectors(new V3(0,-1,0),fd)}
 function buildGun(){if(gun)vm.remove(gun);{const f=document.getElementById('fmode');if(f)f.textContent=!P.slot&&WEAPONS[G.pw()]&&WEAPONS[G.pw()].auto?(P.semi?'SEMI':'AUTO'):''}const t=P.slot?MELEE[G.pm()].type:WEAPONS[G.pw()].type;
-  gun=A.weapon(t,{len:P.slot?MELEE[G.pm()].len:.6});gp=gun.userData.P;
+  const gid=!P.slot&&window.NMLGUNS&&G.war?NMLGUNS.playerGun(G.war,t,G.pw()):null;G.pgun=gid;G.pgunName=gid?NMLGUNS.nameOf(gid):null;
+  gun=(gid&&A.gunModel(gid))||A.weapon(t,{len:P.slot?MELEE[G.pm()].len:.6});gp=gun.userData.P;
   if(!P.slot&&WEAPONS[G.pw()].fov<30){const bl=A.mat(0x16181b,{m:.7,r:.35}),y=.105,tb=(r0,r1,len,z)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r0,len,20,1,true),bl);m.material.side=THREE.DoubleSide;m.rotation.x=Math.PI/2;m.position.set(0,y,z);gun.add(m);return m};
     tb(.017,.017,.2,-.08);tb(.017,.026,.06,-.21);tb(.026,.026,.06,-.27);tb(.021,.017,.04,.04);tb(.021,.021,.03,.075);
     const tur=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.03,10),bl);tur.position.set(0,y+.025,-.08);gun.add(tur);const tw=tur.clone();tw.rotation.z=Math.PI/2;tw.position.set(.025,y,-.08);gun.add(tw);
@@ -54,8 +55,8 @@ function buildGun(){if(gun)vm.remove(gun);{const f=document.getElementById('fmod
   gp.scoped=!P.slot&&WEAPONS[G.pw()].fov<30;
   gun.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});vm.add(gun);
   if(gp.mag)gp.magRest=gp.mag.position.clone();if(gp.rod)gp.rodRest=gp.rod.position.clone();if(gp.string)gp.strRest=gp.string.position?gp.string.position.clone():null;if(gp.arrow)gp.arrowRest=gp.arrow.position.clone()}
-G.pw=()=>(G.div&&G.div.w)||ERAS[G.war.era].w;G.pm=()=>(G.div&&G.div.m)||ERAS[G.war.era].m;
-G.equip=function(slot){P.slot=slot||0;weap=WEAPONS[G.pw()];P.melee=MELEE[G.pm()];buildArms();buildGun();if(!vm.parent)G.cam.add(vm)};
+G.pw=()=>{if(G.div&&G.div.w)return G.div.w;const NG=window.NMLGUNS,a=NG&&G.war&&G.war.era>=2?NG.armsFor(G.war,0):null,f=a&&a.r?NG.famOf(a.r):null;return f&&WEAPONS[f]?f:ERAS[G.war.era].w};G.pm=()=>(G.div&&G.div.m)||ERAS[G.war.era].m;
+G.equip=function(slot){P.slot=slot||0;if(props.gren){props.gren.parent&&props.gren.parent.remove(props.gren);delete props.gren}weap=WEAPONS[G.pw()];P.melee=MELEE[G.pm()];buildArms();buildGun();if(!vm.parent)G.cam.add(vm)};
 
 /* ---------------- spawn ---------------- */
 G.spawnPlayer=function(x,z,yaw){Object.assign(P,{x,z,y:G.H(x,z),vy:0,vx:0,vz:0,yaw,pitch:0,eye:1.65,stance:0,crouch:0,prone:0,hp:100,stam:100,alive:true,moving:false,lean:0,ads:0,slot:0,breath:1,climb:0,held:false,swayX:0,swayY:0,
@@ -130,7 +131,7 @@ function weaponUpdate(dt){
   if(P.state==='cycle'){P.st+=dt/.72;if(P.st>.35&&boltShot){boltShot=false;AU.mech('bolt');const e=(gp.eject||gp.muzzle).getWorldPosition(new V3()),r=new V3(1,.6,0).applyQuaternion(G.cam.quaternion);G.casings.push({x:e.x,y:e.y,z:e.z,vx:r.x*2+P.vx,vy:2,vz:r.z*2+P.vz,rx:0,ry:0,wr:20,t:0})}if(P.st>=1)P.state='ready';return}
   if(P.state==='nock'){P.st+=dt/.5;if(P.st>.5&&gp.arrow)gp.arrow.visible=P.res>0;if(P.st>=1){P.state='ready';if(P.res>0){P.res--;P.mag=1}}return}
   if(P.state==='swing'){P.st+=dt/P.melee.rate;if(P.st>.38&&!swingHit){swingHit=true;meleeHit()}if(P.st>=1)P.state='ready';return}
-  if(P.state==='throw'){P.st+=dt/.95;if(P.st>.58&&!throwDone){throwDone=true;const o=G.cam.getWorldPosition(new V3()),d=new V3(0,.18,-1).applyQuaternion(G.cam.quaternion).normalize();G.throwGrenade(o.x+d.x*.4,o.y+d.y*.4,o.z+d.z*.4,d.x*15+P.vx,d.y*15+2,d.z*15+P.vz,0,'frag',G.PT)}if(P.st>=1)P.state='ready';return}
+  if(P.state==='throw'){P.st+=dt/1.15;if(P.st>.62&&!throwDone){throwDone=true;const o=G.cam.getWorldPosition(new V3()),d=new V3(0,.18,-1).applyQuaternion(G.cam.quaternion).normalize();G.throwGrenade(o.x+d.x*.4,o.y+d.y*.4,o.z+d.z*.4,d.x*15+P.vx,d.y*15+2,d.z*15+P.vz,0,'frag',G.PT)}if(P.st>=1)P.state='ready';return}
   if(P.state==='lock'){P.st+=dt;if(P.st>=w.lock){P.state='ready';fire()}return}
   if(P.state!=='ready'&&P.state!=='draw')return;
   P.block=P.slot&&M.r?1:0;
@@ -172,9 +173,11 @@ function makeProp(k){const g=new THREE.Group(),br=A.mat(0xc8a040,{m:.9,r:.3}),cu
   if(k==='strip'){const r=new THREE.Group();g.add(r);for(let i=0;i<5;i++)rnd(r,0,0,-.026+i*.013);r.rotation.x=0;const sb=new THREE.Mesh(new THREE.BoxGeometry(.016,.006,.07),st);sb.position.y=-.04;g.add(sb);props._rounds=r}
   else if(k==='clip'){for(let i=0;i<4;i++)rnd(g,(i%2?.006:-.006),0,-.024+i*.016);const c=new THREE.Mesh(new THREE.BoxGeometry(.028,.03,.07),br);c.position.y=-.03;g.add(c)}
   else if(k==='round'){rnd(g,0,0,0,.085,.0075);const rim=new THREE.Mesh(new THREE.CylinderGeometry(.0095,.0095,.004,10),br);rim.position.y=-.044;g.add(rim)}
+  else if(k==='gren'){const gm=A.grenadeModel(window.NMLGUNS&&G.war?NMLGUNS.grenadeKind(G.war,0):'mk2');gm.rotation.x=-.3;g.add(gm)}
+  else if(k==='pin'){const r=new THREE.Mesh(new THREE.TorusGeometry(.012,.0018,6,14),st);g.add(r);const p2=new THREE.Mesh(new THREE.CylinderGeometry(.0012,.0012,.04,4),st);p2.position.y=-.02;g.add(p2)}
   else if(k==='paper'){const c=new THREE.Mesh(new THREE.CylinderGeometry(.009,.009,.07,8),A.mat(0xe8e0cc,{map:A.tex.fabric,r:1}));g.add(c);const t=new THREE.Mesh(new THREE.ConeGeometry(.009,.02,8),A.mat(0xe8e0cc,{r:1}));t.position.y=.045;g.add(t)}
   g.traverse(o=>{if(o.isMesh)o.castShadow=false});vm.add(g);return g}
-const PROPP={strip:[0,-.1,.045,1.5,0,0],clip:[0,-.1,.045,1.5,0,0],round:[0,-.1,.035,1.4,0,.3],paper:[0,-.1,.035,1.4,0,.4]};
+const PROPP={gren:[0,-.1,.035,0,0,0],pin:[0,-.09,.04,1.2,0,0],strip:[0,-.1,.045,1.5,0,0],clip:[0,-.1,.045,1.5,0,0],round:[0,-.1,.035,1.4,0,.3],paper:[0,-.1,.035,1.4,0,.4]};
 function showProp(k,side){const g=props[k]||(props[k]=makeProp(k)),h=arms[side].h;if(g.parent!==h)h.add(g);const q=PROPP[k];g.position.set(q[0],q[1],q[2]);g.rotation.set(q[3],q[4],q[5]);g.visible=true;curl[side]=.55;return g}
 const curl={l:1,r:1};let trig=-1;function setCurl(h,c,tg){const S=h.userData.segs;if(!S)return;for(const [g,j,i] of S){const cc=(tg!=null&&tg>=0&&i===3)?tg:c;g.rotation.x=lerp(g.rotation.x,-(j?1.05:.75)*cc,.35)}}
 function dropProp(src,isClone){const o=isClone?src:src.clone();o.visible=true;if(!isClone){o.position.copy(toVm2(src.getWorldPosition(new V3())));o.quaternion.copy(gun.quaternion)}else o.position.copy(src.position);
@@ -192,7 +195,7 @@ function vmPose(dt){
   if(!P.slot){let ax,ay,az,arx=0;
     if(t==='bow'){ax=-.03;ay=-.03;az=-.46}
     else{// line the rear sight and front sight up on the eye: level the sight line, then put the rear sight at eye relief straight ahead
-      const L=gp.scoped?[.105,.09,.105,-.3,.075]:SIGHTS[t]||[.07,0,.07,-.6,.28],th=Math.atan((L[2]-L[0])/(L[3]-L[1])),c=Math.cos(th),s_=Math.sin(th),ry_=L[0]*c-L[1]*s_,rz_=L[0]*s_+L[1]*c;
+      const L=gp.scoped?[.105,.09,.105,-.3,.075]:gp.sl||SIGHTS[t]||[.07,0,.07,-.6,.28],th=Math.atan((L[2]-L[0])/(L[3]-L[1])),c=Math.cos(th),s_=Math.sin(th),ry_=L[0]*c-L[1]*s_,rz_=L[0]*s_+L[1]*c;
       ax=0;ay=-ry_;az=-L[4]-rz_;arx=th}
     px=lerp(px,ax,ads);py=lerp(py,ay,ads);pz=lerp(pz,az,ads);rx=lerp(rx,arx,ads);ry=lerp(ry,0,ads);rz=t==='bow'?lerp(rz,.35,ads):lerp(rz,0,ads)}
   // sprint
@@ -224,10 +227,10 @@ function vmPose(dt){
   // parts
   if(gp.bolt){let br=0,bz=0;const s2=P.state==='cycle'?st:0;
     if(P.state==='reload'&&t==='bolt'){br=Math.min(ss(.06,.12,st),1-ss(.8,.86,st));bz=Math.min(ss(.12,.2,st),1-ss(.72,.8,st))}
-    else if(s2>0){br=s2<.2?s2/.2:s2>.8?1-(s2-.8)/.2:1;bz=s2<.2?0:s2<.45?(s2-.2)/.25:s2<.6?1:s2<.8?1-(s2-.6)/.2:0;br=clamp(br,0,1)}gp.bolt.rotation.z=br*1.3;gp.bolt.position.z=.12+bz*.09}
+    else if(s2>0){br=s2<.2?s2/.2:s2>.8?1-(s2-.8)/.2:1;bz=s2<.2?0:s2<.45?(s2-.2)/.25:s2<.6?1:s2<.8?1-(s2-.6)/.2:0;br=clamp(br,0,1)}gp.bolt.rotation.z=br*1.3;gp.bolt.position.z=(gp.boltZ!=null?gp.boltZ:.12)+bz*.09}
   if(gp.mag&&gp.magRest){gp.mag.position.copy(gp.magRest);gp.mag.visible=t==='semi'?(P.mag>0||(P.state==='reload'&&st>.53)):true}
   if(gp.rod){let o=0;if(P.state==='reload'&&t==='musket'){if(st>.3&&st<.4)o=(st-.3)/.1*1.05;else if(st>=.4&&st<.65)o=.45+Math.abs(Math.sin((st-.4)/.25*Math.PI*3))*.3;else if(st>=.65&&st<.75)o=.75-(st-.65)/.1*.75}gp.rod.position.z=gp.rodRest.z-o;gp.rod.visible=!(P.state==='reload'&&st>.32&&st<.68&&false)}
-  if(gp.lever){gp.lever.rotation.x=P.state==='reload'&&t==='breech'?Math.min(ss(.06,.16,st),1-ss(.64,.76,st))*.95:0}
+  if(gp.lever){const lk=P.state==='reload'&&t==='breech'?Math.min(ss(.06,.16,st),1-ss(.64,.76,st)):0;if(gp.leverBolt){if(!gp.leverRest)gp.leverRest=gp.lever.position.clone();gp.lever.rotation.z=lk*1.2;gp.lever.position.z=gp.leverRest.z+lk*.08}else gp.lever.rotation.x=lk*.95}
   if(gp.cock){gp.cock.rotation.x=P.state==='lock'?-.7:P.mag>0||P.state==='reload'&&st>.9?0:-.7}
   if(t==='xbow'&&gp.string){const drawn=P.mag>0?1:P.state==='reload'?ss(.2,.6,st):0;gp.string.position.z=lerp(-.36,-.2,drawn);if(gp.arrow)gp.arrow.visible=P.mag>0||(P.state==='reload'&&st>.75)}
   if(t==='bow'&&gp.string){const z=P.draw*.38+(P.state==='nock'?0:0);const a=gp.string.geometry.attributes.position;a.setZ(1,z);a.needsUpdate=true;if(gp.arrow){gp.arrow.position.z=z;gp.arrow.visible=P.mag>0}}
@@ -259,7 +262,11 @@ function vmPose(dt){
       else if(st>=.85)tg=toVm(gp.cock||gp.grip);R=R.clone().lerp(tg,Math.min(ss(.08,.14,st),1-ss(.9,1,st)));if(st>.1&&st<.29)showProp('paper','r')}
     else if(t==='xbow'){const sp=toVm(gp.string);R.lerp(sp,Math.min(ss(.15,.25,st),1-ss(.6,.7,st)))}}
   if(P.state==='cycle'&&gp.bolt){const bk=toVm(gp.bolt).add(new V3(.07,0,0));R.lerp(bk,Math.sin(Math.min(1,st)*Math.PI)*1.4>1?1:Math.sin(Math.min(1,st)*Math.PI)*1.4)}
-  if(P.state==='throw'){const k=st;R=new V3(.25,-.2+(k<.55?-.1:.1),k<.55?.05:-.35);Lh=new V3(-.15,-.45,-.2)}
+  if(P.state==='throw'){// reach for the grenade, pull the pin against the other hand, wind up, throw, follow through
+    const H0=new V3(.25,-.35,-.3),L0=new V3(-.15,-.45,-.2);
+    R=kv([[0,H0],[.12,new V3(.22,-.58,-.12)],[.2,new V3(.2,-.5,-.18)],[.28,new V3(.04,-.22,-.34)],[.34,new V3(.02,-.2,-.34)],[.46,new V3(.34,.08,.06)],[.56,new V3(.34,.08,.06)],[.63,new V3(.1,.08,-.62)],[.76,new V3(.02,-.42,-.45)],[1,H0]],st);
+    Lh=kv([[0,L0],[.22,L0],[.3,new V3(-.03,-.22,-.33)],[.36,new V3(-.22,-.15,-.3)],[.46,new V3(-.22,-.04,-.56)],[.6,new V3(-.22,-.04,-.56)],[.72,new V3(-.26,-.4,-.25)],[1,L0]],st);
+    if(st>.12&&st<.62)showProp('gren','r');if(st>.31&&st<.42)showProp('pin','l')}
   if(P.slot){Lh=new V3(-.12,-.5,-.15)}
   {const gq=gun.quaternion,rel=P.state==='reload'||P.state==='throw'||P.slot||t==='bow';
     arms.r.palm=rel?null:new V3(-1,.15,0).applyQuaternion(gq);arms.l.palm=rel?null:new V3(.1,1,0).applyQuaternion(gq);arms.l.fingers=rel?null:new V3(.85,.12,-.5).normalize().applyQuaternion(gq);

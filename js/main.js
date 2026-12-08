@@ -213,7 +213,7 @@ function hud(dt){
   const W=WEAPONS[G.pw()];
   $('hpb').style.width=P.hp+'%';$('hpb').classList.toggle('low',P.hp<35);$('hpn').textContent=Math.ceil(P.hp);$('stb').style.width=P.stam+'%';
   const R=P.ride&&P.ride.hud?P.ride.hud():null;const mel=!R&&P.slot===1;
-  if(R){$('am').textContent=R.mag;$('ar').textContent=R.res!==''?`/ ${R.res}`:'';$('an').textContent=R.name}else{$('am').textContent=mel?'—':P.mag;$('ar').textContent=mel?'':`/ ${P.res}`;$('an').textContent=mel?P.melee.n:W.n}
+  if(R){$('am').textContent=R.mag;$('ar').textContent=R.res!==''?`/ ${R.res}`:'';$('an').textContent=R.name}else{$('am').textContent=mel?'—':P.mag;$('ar').textContent=mel?'':`/ ${P.res}`;$('an').textContent=mel?P.melee.n:(G.pgunName||W.n)}
   $('gr').innerHTML=cur.era>=4?'<i></i>'.repeat(P.gren):'';
   const st=P.state;$('rl').style.opacity=st==='reload'?1:0;$('rlb').style.width=st==='reload'?(P.st*100)+'%':'0';
   const heading=((-P.yaw*180/Math.PI)%360+360)%360;comp.style.transform=`translateX(${-(heading+360)*3+180}px)`;

@@ -5,7 +5,7 @@ const rand=G.rand,clamp=G.clamp,lerp=G.lerp,ri=(a,b)=>Math.floor(rand(a,b+1)),ad
 const grp=()=>new THREE.Group(),M=(h,o)=>A.mat(h,o||{}),box=A.box,cyl=A.cyl;
 const cylX=(r0,r1,l,m,p,x,y,z,s=14)=>{const c=cyl(r0,r1,l,m,p,x,y,z,s);c.rotation.z=-PI/2;return c};
 const cylZ=(r0,r1,l,m,p,x,y,z,s=14)=>{const c=cyl(r0,r1,l,m,p,x,y,z,s);c.rotation.x=PI/2;return c};
-const sprof=(pts,w,m,p,x=0,y=0,z=0)=>{const o=A.prof(pts.map(([zz,yy])=>[-zz,yy]),w,m,p,0);o.position.set(x,y,z);return o};
+const sprof=(pts,w,m,p,x=0,y=0,z=0)=>{const o=A.prof(pts.map(([zz,yy])=>[zz,yy]),w,m,p,0);o.position.set(x,y,z);return o};
 const plan=(pts,t,m,p,x=0,y=0,z=0)=>{const s=new THREE.Shape();pts.forEach(([a,b],i)=>i?s.lineTo(a,b):s.moveTo(a,b));const g=new THREE.ExtrudeGeometry(s,{depth:t,bevelEnabled:false});g.translate(0,0,-t/2);g.rotateX(PI/2);return A.mesh(g,m,p,x,y,z)};
 const _q=new THREE.Quaternion(),_v=new V3();
 G.vehicles=[];G.emps=[];G.horses=[];G.air=[];G.prompt='';G.gunMark=null;

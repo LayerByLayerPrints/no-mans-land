@@ -98,10 +98,10 @@ A.mesh=mesh;
 const box=(w,h,d,m,p,x,y,z)=>mesh(new THREE.BoxGeometry(w,h,d),m,p,x,y,z);
 const cyl=(rt,rb,h,m,p,x,y,z,s=10)=>mesh(new THREE.CylinderGeometry(rt,rb,h,s),m,p,x,y,z);
 A.box=box;A.cyl=cyl;
-// side-profile extrusion: pts [[u,v]] u forward(-z), v up; width along x
+// side-profile extrusion: pts [[u,v]] u rearward(+z), v up; width along x
 function prof(pts,w,m,p,bev=.003){const s=new THREE.Shape();pts.forEach(([u,v],i)=>i?s.lineTo(u,v):s.moveTo(u,v));
   const g=new THREE.ExtrudeGeometry(s,{depth:w,bevelEnabled:bev>0,bevelThickness:bev,bevelSize:bev,bevelSegments:1,curveSegments:4});
-  g.translate(0,0,-w/2);g.rotateY(Math.PI/2);return mesh(g,m,p)}
+  g.translate(0,0,-w/2);g.rotateY(-Math.PI/2);return mesh(g,m,p)}
 A.prof=prof;
 const tube=(len,r,m,p,x,y,z,s=10)=>{const o=cyl(r,r,len,m,p,x,y,z,s);o.rotation.x=Math.PI/2;return o};
 
@@ -408,7 +408,7 @@ A.soldier=function(o){
   if(o.drum){const d=cyl(.17,.17,.2,A.mat(o.team?0xa8322b:0x26355e,{r:.6}),J.spine,.12,-.05,.18,16);d.rotation.z=Math.PI/2.4;cyl(.175,.175,.03,white,J.spine,.12,-.05,.18,16).rotation.z=Math.PI/2.4}
   // weapon in right hand
   const wt=o.weapon;let wpn=null;
-  if(wt){wpn=A.weapon(wt,{len:o.len||.6});wpn.rotation.y=Math.PI;const holder=new THREE.Group();J.spine.add(holder);holder.add(wpn);J.wpn=holder;J.wpnObj=wpn;
+  if(wt){wpn=(o.gun&&A.gunModel&&A.gunModel(o.gun))||A.weapon(wt,{len:o.len||.6});wpn.rotation.y=Math.PI;const holder=new THREE.Group();J.spine.add(holder);holder.add(wpn);J.wpn=holder;J.wpnObj=wpn;
     if(o.bay){const mz=wpn.userData.P.muzzle.position;box(.012,.024,.34,A.mat(0xc9cdd2,{m:.95,r:.2}),wpn,0,-.01,mz.z-.15)}}
   root.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=false}});
   return{root,J,weapon:wpn};

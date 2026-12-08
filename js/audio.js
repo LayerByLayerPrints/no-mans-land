@@ -64,9 +64,9 @@ AU.impact=function(kind,x,y,z){if(!AU.on)return;const s=sp(x,y,z);if(s.g<.05)ret
 AU.tick=function(head){if(!AU.on)return;const dst=chain(sp(),0),t=C.currentTime;tone(dst,t,.05,'square',head?2600:1900,head?2600:1900,.07);if(head)tone(dst,t+.03,.12,'sine',3400,3200,.08)};
 AU.step=function(ter,run){if(!AU.on)return;const dst=chain(sp(),.05),t=C.currentTime;const f=ter==='snow'?3000:ter==='mud'?400:ter==='desert'||ter==='sand'?2200:900;
   noise(dst,t,run?.09:.07,ter==='snow'?'highpass':'lowpass',f,1,run?.22:.13,.005);if(ter==='mud')tone(dst,t,.1,'sine',90,60,.08)};
-AU.mech=function(k){if(!AU.on)return;const dst=chain(sp(),.05),t=C.currentTime;
+AU.mech=function(k,x,y,z){if(!AU.on)return;const S=x==null?sp():sp(x,y,z);if(S.g<.06)return;const dst=chain(S,.05),t=C.currentTime+S.delay,gg=x==null?1:S.g;
   const f={out:[1200,.06],in:[2200,.05],bolt:[1600,.08],click:[3200,.03],cock:[2600,.05],ram:[700,.12],string:[500,.15],lever:[1900,.06]}[k]||[2000,.05];
-  noise(dst,t,f[1],'bandpass',f[0],3,.5);tone(dst,t,f[1],'square',f[0]*.5,f[0]*.45,.05)};
+  noise(dst,t,f[1],'bandpass',f[0],3,.5*gg);tone(dst,t,f[1],'square',f[0]*.5,f[0]*.45,.05*gg)};
 AU.twang=function(x,y,z){if(!AU.on)return;const s=x==null?sp():sp(x,y,z);if(s.g<.03)return;const dst=chain(s,.2),t=C.currentTime+s.delay;
   tone(dst,t,.22,'sawtooth',180,120,.18*s.g);noise(dst,t,.25,'bandpass',900,1.5,.25*s.g,.03)};
 AU.arrowWhoosh=function(x,y,z){if(!AU.on)return;const s=sp(x,y,z);if(s.g<.1)return;const dst=chain(s,.1),t=C.currentTime;const f=noise(dst,t,.3,'bandpass',1200,3,.3*s.g,.1);f.frequency.exponentialRampToValueAtTime(500,t+.3)};
