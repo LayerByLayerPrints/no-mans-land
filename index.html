@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>No Man's Land</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: grave and cinematic, like a war film's title cards; nothing arcade-bright.
+   IDEA: a field archive laid over a live battlefield — the timeline is a strip of every war.
+   PICTURE: the real-time 3D battlefield behind everything; a poppy-red cursor on the timeline.
+   COLOUR and TYPE: smoke-charcoal glass, bone ink, poppy red accent; Bebas Neue titles, Inter text.
+   LAYOUT: menu panel on the left over the moving scene; HUD hugs the corners, centre kept clear. */
+:root{color-scheme:dark;--ink:#efe9d8;--dim:#b3ad99;--acc:#d8452f;--glass:rgba(14,16,11,.84);--line:rgba(239,233,216,.14);--card:rgba(32,35,26,.9)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#0d0f0a;color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
+h1,h2,h3,h4{font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;line-height:1.02;margin:0;letter-spacing:.01em;text-wrap:balance}
+button{font:600 15px Inter,sans-serif;cursor:pointer;border:0;border-radius:6px;min-height:44px;padding:0 18px;background:var(--acc);color:#fff;transition:filter .15s}
+button:hover{filter:brightness(1.12)}button.ghost{background:rgba(255,255,255,.06);color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible,#tl:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#game{position:fixed;inset:0}#game canvas{display:block;width:100%;height:100%}
+/* loading */
+#ld{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:radial-gradient(ellipse at center,#1b1e15,#090a07);}
+#ld .in{width:min(420px,80vw);text-align:center}#ld h1{font-size:56px}#ld h1 span{color:var(--acc)}
+#ld .bar{height:3px;background:rgba(255,255,255,.1);margin:18px 0 10px;border-radius:2px;overflow:hidden}#ldb{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+#ldt{color:var(--dim);font-size:14px}
+/* menu */
+#menu{position:fixed;inset:0;z-index:5;display:none;pointer-events:none}
+#menu.on{display:block}
+#panel{pointer-events:auto;position:absolute;left:0;top:0;bottom:0;width:min(640px,100%);overflow-y:auto;background:linear-gradient(90deg,rgba(10,11,8,.94) 0%,rgba(10,11,8,.86) 80%,rgba(10,11,8,0));padding:clamp(20px,3.4vw,44px) clamp(18px,3vw,40px) 40px;scrollbar-width:thin}
+.brand h1{font-size:clamp(54px,8vw,96px)}.brand h1 span{color:var(--acc)}
+.brand p{color:var(--dim);margin:6px 0 22px;max-width:50ch;font-size:16px}
+#sf{display:flex;gap:10px}
+#q{flex:1;font:600 20px Inter,sans-serif;padding:10px 14px;border-radius:6px;border:1px solid var(--line);background:rgba(0,0,0,.45);color:var(--ink);min-height:52px}
+#chips{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 22px}#chips button{background:rgba(255,255,255,.07);color:var(--ink);min-height:34px;padding:0 11px;font-size:13px;border:1px solid var(--line)}
+#tl{position:relative;padding:22px 0 6px;cursor:crosshair;touch-action:none;user-select:none}
+#eras{position:relative;height:20px;margin-bottom:6px}#eras span{position:absolute;top:0;height:20px;font-size:12px;color:var(--dim);border-left:1px solid var(--line);padding-left:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(255,255,255,.03)}
+#track{position:relative;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:6px}
+#track .w{position:absolute;height:6px;min-height:0;padding:0;border-radius:2px;background:#76705c;border:0}
+#track .w:hover{background:#cfc6a8}#track .w.on{background:var(--acc);box-shadow:0 0 8px rgba(216,69,47,.7)}
+#cursor{position:absolute;top:22px;bottom:30px;width:2px;margin-left:-1px;background:var(--acc);pointer-events:none}
+#cursor b{position:absolute;top:-22px;left:50%;transform:translateX(-50%);font:22px 'Bebas Neue',sans-serif;color:var(--acc);white-space:nowrap}
+#ticks{position:relative;height:20px;margin-top:6px;font-size:12px;color:var(--dim)}#ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+#ticks span:first-child{transform:none}#ticks span:last-child{transform:translateX(-100%)}
+.tlhint{font-size:13px;color:var(--dim);margin:2px 0 20px}
+.res h2{font-size:clamp(30px,4vw,40px)}.res .sub{color:var(--dim);margin:2px 0 16px}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,265px),1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:7px}
+.ct{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.yrs{color:var(--acc);font-weight:600;font-size:14px;white-space:nowrap}.era{font-size:12px;color:var(--dim);border:1px solid var(--line);border-radius:20px;padding:1px 8px}
+.card h3{font-size:28px}.card p{margin:0;color:var(--dim);font-size:14px}
+.card dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:4px 0 8px;font-size:13px}.card dt{color:var(--dim)}.card dd{margin:0}
+.card button{margin-top:auto;align-self:flex-start}
+.foot{margin-top:26px;color:var(--dim);font-size:13px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+/* overlay */
+#ov{position:fixed;inset:0;z-index:12;display:none;place-items:center;background:radial-gradient(ellipse at center,rgba(8,9,6,.55),rgba(8,9,6,.88));padding:16px;overflow-y:auto}
+#ovp{background:var(--glass);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px;padding:clamp(20px,4vw,36px);max-width:620px;width:100%}
+#ovp h2{font-size:clamp(40px,6vw,60px);margin:4px 0 8px}#ovp h4{font-size:24px;color:var(--acc);margin:14px 0 2px}
+#ovp p{color:var(--dim);margin:0 0 10px}#ovp .yrs{font-size:15px}
+#ovp .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+#ovp.wide{max-width:980px}.divs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:14px 0 4px}
+.dv{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;padding:14px;border-radius:9px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--ink);font:inherit;cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
+.dv:hover,.dv:focus-visible{background:rgba(255,255,255,.1);border-color:var(--acc);transform:translateY(-2px);filter:none}.dv .db{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);font-weight:600}
+.dv b{font:400 24px/1.05 'Bebas Neue',Impact,sans-serif;letter-spacing:.02em}.dv .dd{font-size:13px;color:var(--dim);line-height:1.4}.dv small{margin-top:auto;padding-top:6px;font-size:12px;color:var(--ink);opacity:.75;line-height:1.45}
+.kit{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:12px 0;font-size:14px}.kit dt{color:var(--dim)}.kit dd{margin:0}
+kbd{font:600 12px Inter,sans-serif;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:4px;padding:1px 6px;margin:0 2px;white-space:nowrap}
+.keys{font-size:13px;line-height:2}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0}
+.stats div{background:rgba(0,0,0,.35);border-radius:8px;padding:10px;text-align:center}.stats b{display:block;font:400 34px 'Bebas Neue',sans-serif}.stats span{font-size:12px;color:var(--dim)}
+.form{display:grid;gap:14px;margin:14px 0}.form label{display:grid;gap:6px;font-size:14px;color:var(--dim)}.form output{color:var(--ink);float:right}
+.form select{font:500 16px Inter,sans-serif;background:rgba(0,0,0,.4);color:var(--ink);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 10px}
+.form input[type=range]{accent-color:var(--acc);height:28px}.form .chk{display:flex;gap:10px;align-items:center;color:var(--ink)}.form .chk input{width:20px;height:20px;accent-color:var(--acc)}
+.note{font-size:13px}
+/* HUD */
+#hud{position:fixed;inset:0;z-index:6;pointer-events:none;display:none;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+#hud.on{display:block}#hud.dim>*:not(#lb){opacity:0}
+#compass{position:absolute;top:14px;left:50%;width:360px;margin-left:-180px;height:34px;overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent);mask:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent)}
+#cstrip{position:absolute;left:0;top:0;height:34px;width:3240px}#cstrip span{position:absolute;top:14px;transform:translateX(-50%);font-size:11px;opacity:.7}#cstrip span.l{font:18px 'Bebas Neue',sans-serif;top:10px;opacity:1}
+#cstrip span:not(.l):empty::before{content:'';display:block;width:1px;height:6px;background:#fff;opacity:.5}
+#cmarks i{position:absolute;top:2px;width:6px;height:6px;margin-left:-3px;border-radius:50%}#cmarks .e{background:var(--acc)}#cmarks .f{background:#6fa8ff;opacity:.7}
+#compass::after{content:'';position:absolute;left:50%;top:0;width:2px;height:8px;margin-left:-1px;background:#fff}
+#obj{position:absolute;top:16px;left:20px}#obj b{display:block;font:400 26px 'Bebas Neue',sans-serif}#obj span{display:block;font-size:13px;opacity:.85}
+#feed{position:absolute;top:18px;right:20px;text-align:right;font-weight:600;font-size:13px}#feed div{margin-bottom:5px;transition:opacity .6s}#feed .k{color:#fff}#feed .x{color:#ff9c88}#feed .a{opacity:.7}#feed .p{color:#cde7a8}#feed .out{opacity:0}
+#xh{position:absolute;left:50%;top:50%;--g:8px;transition:opacity .12s}#xh i{position:absolute;background:#fff;box-shadow:0 0 2px #000}
+#xh i:nth-child(1){width:2px;height:8px;left:-1px;top:calc(-1 * var(--g) - 8px)}#xh i:nth-child(2){width:2px;height:8px;left:-1px;top:var(--g)}
+#xh i:nth-child(3){height:2px;width:8px;top:-1px;left:calc(-1 * var(--g) - 8px)}#xh i:nth-child(4){height:2px;width:8px;top:-1px;left:var(--g)}#xh b{position:absolute;width:2px;height:2px;left:-1px;top:-1px;background:#fff}
+#hm{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0}#hm::before,#hm::after{content:'';position:absolute;left:12px;top:0;width:2px;height:26px;background:#fff;transform:rotate(45deg)}#hm::after{transform:rotate(-45deg)}
+#hm.head::before,#hm.head::after,#hm.kill::before,#hm.kill::after{background:var(--acc)}#hm.go{animation:hm .28s ease-out}
+@keyframes hm{0%{opacity:1;transform:scale(.8)}100%{opacity:0;transform:scale(1.25)}}
+#dmg i{position:absolute;left:50%;top:50%;width:0;height:0}#dmg i::before{content:'';position:absolute;left:-60px;top:-150px;width:120px;height:26px;border-radius:50% 50% 0 0;border-top:6px solid rgba(220,40,20,.85);animation:fd 1.4s forwards}
+@keyframes fd{to{opacity:0}}
+#nade i{position:absolute;left:50%;top:50%}#nade b{display:block;width:30px;height:30px;margin:-15px;border-radius:50%;background:rgba(216,69,47,.9);font:700 18px Inter;text-align:center;line-height:30px}
+#prompt{position:absolute;left:50%;top:62%;transform:translateX(-50%);font-size:15px;font-weight:600}
+#rl{position:absolute;left:50%;top:56%;width:120px;margin-left:-60px;height:3px;background:rgba(255,255,255,.2);opacity:0}#rlb{display:block;height:100%;background:#fff;width:0}
+#vitals{position:absolute;left:22px;bottom:20px;width:min(280px,40vw)}#vitals .lab{display:flex;justify-content:space-between;font-size:13px;font-weight:600}#hpn{font:400 30px 'Bebas Neue',sans-serif}
+#vitals .bar{height:8px;background:rgba(0,0,0,.45);border-radius:4px;overflow:hidden;margin:2px 0 6px}#hpb{display:block;height:100%;width:100%;background:#ebe5d2;transition:width .2s}#hpb.low{background:var(--acc)}
+#vitals .sbar{height:3px;background:rgba(0,0,0,.4);border-radius:2px;overflow:hidden}#stb{display:block;height:100%;background:#a9c5d8;width:100%}
+#ammo{position:absolute;right:24px;bottom:18px;text-align:right}#am{font:400 62px/0.9 'Bebas Neue',sans-serif}#ar{font:400 26px 'Bebas Neue',sans-serif;opacity:.75;margin-left:6px}#an{display:block;font-size:13px;font-weight:600;opacity:.9}
+#gr{display:flex;gap:5px;justify-content:flex-end;margin-top:6px}#gr i{width:10px;height:14px;border-radius:3px 3px 4px 4px;background:#b7c29a}
+#ally i{position:absolute;left:0;top:0;width:0;height:0;display:none}#ally i::before{content:'';position:absolute;left:-6px;top:-8px;border:6px solid transparent;border-top:8px solid #6fa8ff}
+#lb::before,#lb::after{content:'';position:fixed;left:0;right:0;height:0;background:#000;transition:height .6s}#lb::before{top:0}#lb::after{bottom:0}#lb.on::before,#lb.on::after{height:6vh}
+#banner{position:absolute;left:0;right:0;top:30%;text-align:center;opacity:0;transition:opacity .6s,transform .6s;transform:translateY(10px)}#banner.on{opacity:1;transform:none}
+#banner h2{font-size:clamp(48px,8vw,96px);letter-spacing:.02em}#banner p{font-size:17px;max-width:60ch;margin:6px auto 0;opacity:.9}
+#card{position:absolute;left:6vw;bottom:16vh;opacity:0;transition:opacity 1.2s}#card.show{opacity:1}#card b{display:block;font:400 clamp(40px,6vw,72px)/1 'Bebas Neue',sans-serif}#card span{display:block;font-size:18px}#card small{display:block;color:var(--acc);font-weight:600;font-size:15px}
+#icap{position:fixed;left:6vw;bottom:11vh;z-index:8;pointer-events:none;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8);opacity:0;transition:opacity 1s;max-width:min(560px,88vw)}#icap.show{opacity:1}
+#icap em{display:block;font-style:normal;color:var(--acc);font-weight:600;font-size:14px}#icap b{display:block;font:400 clamp(34px,5vw,56px)/1 'Bebas Neue',sans-serif;margin:4px 0}#icap span{display:block;font-size:16px;opacity:.92}#icap small{display:block;margin-top:12px;font-size:13px;opacity:.75}
+#gm{position:absolute;left:0;top:0;width:18px;height:18px;margin:-9px;border:2px solid rgba(255,255,255,.85);border-radius:50%;display:none;box-shadow:0 0 3px #000}
+#vig{position:fixed;inset:0;box-shadow:inset 0 0 200px 60px #800;opacity:0;pointer-events:none;z-index:7}
+@media(max-width:700px){#panel{width:100%;background:rgba(10,11,8,.9)}#compass{width:240px;margin-left:-120px}#am{font-size:46px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.kbs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px 28px;margin:14px 0 6px;max-height:58vh;overflow:auto;padding-right:6px}
+.kbs h4{margin:0 0 8px;font:600 11px/1 var(--ui,system-ui);letter-spacing:.14em;text-transform:uppercase;opacity:.6}
+.kb{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:13px}
+.key{min-width:74px;padding:5px 10px;border-radius:5px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:inherit;font:600 12px/1.2 ui-monospace,monospace;cursor:pointer;text-align:center}
+.key:hover{background:rgba(255,255,255,.14)}.key.mod{border-color:#d9b25b;color:#f1d38c}.key.wait{border-color:#e05a3a;color:#ffb39f;animation:kbw 1s infinite}
+@keyframes kbw{50%{opacity:.55}}
+#khelp{position:fixed;right:22px;top:50%;transform:translateY(-50%);z-index:30;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center;padding:16px 18px;background:rgba(10,12,14,.78);border:1px solid rgba(255,255,255,.12);border-radius:8px;color:#e8e6e1;font:13px/1.3 system-ui;pointer-events:none;backdrop-filter:blur(6px)}
+#khelp b{grid-column:1/-1;font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.7;margin-bottom:4px}
+#khelp span{justify-self:end;padding:2px 7px;border:1px solid rgba(255,255,255,.3);border-radius:4px;font:600 11px/1.3 ui-monospace,monospace;background:rgba(255,255,255,.06)}
+#fmode{position:absolute;right:0;bottom:-18px;font:600 10px/1 ui-monospace,monospace;letter-spacing:.12em;opacity:.75}
+#breath{position:fixed;left:50%;top:calc(50% + 46px);transform:translateX(-50%);width:120px;height:3px;background:rgba(255,255,255,.18);opacity:0;transition:opacity .25s;pointer-events:none;z-index:6}
+#breath i{display:block;height:100%;width:100%;background:#e9e4d8}#breath em{position:absolute;top:7px;left:0;right:0;text-align:center;font:500 10px/1 system-ui;letter-spacing:.14em;text-transform:uppercase;color:#e9e4d8;font-style:normal;opacity:.75}
+#ammo{position:relative}
+.dv{position:relative;overflow:hidden}.dv canvas.pv{display:block;width:120px;height:150px;float:right;margin:-6px -8px 4px 10px;shape-outside:inset(0);background:radial-gradient(ellipse at 50% 85%,rgba(255,255,255,.08),transparent 70%)}
+body.hard #xh,body.hard #hm,body.hard #cmarks,body.hard #ally{display:none!important}
+#scope{display:none;position:fixed;inset:-40px;pointer-events:none;z-index:5}
+#scope .sc-ring{position:absolute;inset:0;background:radial-gradient(circle at center,transparent 0,transparent 33vmin,rgba(0,0,0,.55) 34vmin,#000 35.5vmin);box-shadow:inset 0 0 12vmin rgba(0,0,0,.4)}
+#scope .sc-ring::after{content:'';position:absolute;left:50%;top:50%;width:68vmin;height:68vmin;transform:translate(-50%,-50%);border-radius:50%;box-shadow:inset 0 0 6vmin 1vmin rgba(0,0,0,.65),inset 0 0 0 2px rgba(255,255,255,.05);background:radial-gradient(circle at 35% 30%,rgba(140,170,200,.08),transparent 45%)}
+#scope i{position:absolute;background:#050505;left:50%;top:50%}
+#scope .h{width:66vmin;height:1px;transform:translate(-50%,-50%)}#scope .v{height:66vmin;width:1px;transform:translate(-50%,-50%)}
+#scope .h2{width:26vmin;height:4px;transform:translate(-50%,-50%);background:linear-gradient(90deg,#050505 0 30%,transparent 30% 70%,#050505 70%)}#scope .v2{height:26vmin;width:4px;transform:translate(-50%,-50%);background:linear-gradient(180deg,transparent 0 50%,#050505 50%);top:calc(50% + 0px)}
+</style></head><body>
+<div id="game"></div>
+<div id="ld"><div class="in"><h1>No Man's <span>Land</span></h1><div class="bar"><i id="ldb"></i></div><div id="ldt">Loading the engine</div></div></div>
+<div id="menu"><div id="panel">
+  <header class="brand"><h1>No Man's <span>Land</span></h1><p>Search any year from 2500 BC to the present day. Pick one of <b id="count">80</b> wars from that time, and fight it the way it was fought: phalanx and shield wall, musket volleys, trench assaults, fire and movement.</p></header>
+  <form id="sf"><input id="q" autocomplete="off" placeholder="A year (1944, 216 BC) or a war" aria-label="Year or war name"><button>Search</button></form>
+  <div id="chips"></div>
+  <div id="tl" tabindex="0" aria-label="Timeline: drag or use arrow keys to change year"><div id="eras"></div><div id="track"></div><div id="cursor"><b></b></div><div id="ticks"></div></div>
+  <p class="tlhint">Drag across the timeline to scrub through history. Click a bar to jump to that war.</p>
+  <section class="res"><h2 id="rh"></h2><p class="sub" id="rs"></p><div id="cards"></div></section>
+  <div class="foot"><button class="ghost" id="setb">Settings</button><span>Simplified skirmishes, not reconstructions. Needs a keyboard and mouse.</span></div>
+</div></div>
+<div id="hud">
+  <div id="lb"></div>
+  <div id="compass"><div id="cstrip"></div><div id="cmarks"></div></div>
+  <div id="obj"><b id="ow"></b><span id="oi"></span></div>
+  <div id="feed"></div><div id="ally"></div>
+  <div id="xh"><i></i><i></i><i></i><i></i><b></b></div><div id="hm"></div><div id="gm"></div><div id="dmg"></div><div id="nade"></div>
+  <div id="rl"><i id="rlb"></i></div><div id="prompt"></div>
+  <div id="vitals"><div class="lab"><span>Health</span><span id="hpn">100</span></div><div class="bar"><i id="hpb"></i></div><div class="sbar"><i id="stb"></i></div></div>
+  <div id="ammo"><b id="am">0</b><span id="ar"></span><small id="an"></small><div id="gr"></div><span id="fmode"></span></div><div id="scope"><div class="sc-ring"></div><i class="h"></i><i class="v"></i><i class="h2"></i><i class="v2"></i></div><div id="breath"><i></i><em>Holding breath</em></div>
+  <div id="banner"><h2></h2><p></p></div><div id="card"></div>
+</div>
+<div id="icap"><em></em><b></b><span></span><small><kbd>Space</kbd> to skip · move the mouse to look around</small></div>
+<div id="vig"></div>
+<div id="ov"><div id="ovp"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="js/data.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/world.js"></script>
+<script src="js/units.js"></script>
+<script src="js/player.js"></script>
+<script src="js/vehicles.js"></script>
+<script src="js/forces.js"></script>
+<script src="js/crowd.js"></script>
+<script src="js/net.js"></script>
+<script src="js/main.js"></script>
+</body></html>

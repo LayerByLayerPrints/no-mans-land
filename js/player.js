@@ -1,0 +1,305 @@
+/* No Man's Land — player controller, view model, weapon handling */
+(function(){
+const G=NMLG,A=NMLA,AU=NMLAU,{WEAPONS,MELEE,ERAS}=NMLDATA,V3=THREE.Vector3;
+const rand=G.rand,clamp=G.clamp,lerp=G.lerp;
+const P=G.P={x:0,y:0,z:40,alive:false,eye:1.65,yaw:Math.PI,pitch:0,prone:0};
+const keys=G.keys={};G.mouse={l:false,r:false,dx:0,dy:0,pressed:false,released:false};
+const ss=(e0,e1,x)=>{const t=clamp((x-e0)/(e1-e0),0,1);return t*t*(3-2*t)};
+const seg=(t,a,b)=>clamp((t-a)/(b-a),0,1);
+
+/* ---------------- springs ---------------- */
+function spring(k=170,c=17){return{x:0,v:0,k,c,step(dt,target=0){const a=-this.k*(this.x-target)-this.c*this.v;this.v+=a*dt;this.x+=this.v*dt;return this.x}}}
+const S={kz:spring(220,20),kp:spring(150,15),ky:spring(150,15),kr:spring(120,12),sx:spring(80,12),sy:spring(80,12),cam:spring(60,14),camY:spring(60,14)};
+let trauma=0;G.shake=a=>{trauma=Math.min(1,trauma+a)};
+G.suppress=a=>{P.supp=Math.min(1,(P.supp||0)+a)};
+
+/* ---------------- view model ---------------- */
+const vm=new THREE.Group();G.vm=vm;let gun=null,gp={},arms={},weap=null;
+const skinM=()=>A.mat(G.war&&G.war.era===6?0x2a2a26:0xc28a68,{r:.62});
+function armSeg(r0,r1,m){const g=new THREE.CylinderGeometry(r1,r0,1,16,4);{const p=g.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i)+.5,b=1+Math.sin(y*Math.PI)*.12;p.setX(i,p.getX(i)*b);p.setZ(i,p.getZ(i)*b*.92)}g.computeVertexNormals()}g.translate(0,.5,0);const o=new THREE.Mesh(g,m);o.castShadow=false;vm.add(o);return o}
+function hand(m,cuff,side){const h=new THREE.Group(),sd=side==='l'?-1:1,sp=(r,x,y,z,sx,sy,sz,p=h)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,12,8),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);p.add(o);return o};
+  sp(.05,0,-.055,0,.95,1.1,.48);sp(.03,sd*.02,-.035,.012,1,1,.8);                                   // palm and thenar pad
+  const L=[.034,.038,.036,.03];
+  for(let i=0;i<4;i++){const fx=sd*(-.033+i*.022);let p=h,y=-.1,z=.004;
+    const k=new THREE.Group();k.position.set(fx,y,z);h.add(k);sp(.012,0,0,0,1,1,1,k);
+    let par=k;for(let j=0;j<3;j++){const seg=new THREE.Group();seg.rotation.x=-(j?1.05:.75);par.add(seg);(h.userData.segs||(h.userData.segs=[])).push([seg,j,i]);const len=L[i]*(1-j*.22);
+      const c=new THREE.Mesh(new THREE.CylinderGeometry(.0095-j*.0012,.0105-j*.0012,len,8),m);c.position.y=-len/2;seg.add(c);sp(.0095-j*.0012,0,-len,0,1,1,1,seg);
+      const nx=new THREE.Group();nx.position.y=-len;seg.add(nx);par=nx}}
+  const tb=new THREE.Group();tb.position.set(sd*.04,-.03,.022);tb.rotation.set(-.6,0,sd*.75);h.add(tb);
+  for(let j=0;j<2;j++){const c=new THREE.Mesh(new THREE.CylinderGeometry(.011,.012,.035,8),m);c.position.y=-.0175-j*.035;tb.add(c);sp(.011,0,-.035-j*.035,0,1,1,1,tb)}
+  if(cuff){const c=new THREE.Mesh(new THREE.CylinderGeometry(.05,.047,.05,16),cuff);c.position.y=.018;h.add(c)}
+  vm.add(h);h.traverse(o=>{if(o.isMesh)o.castShadow=false});return h}
+G.fpHand=(m,cuff,side)=>{const h=hand(m,cuff,side);vm.remove(h);return h};G.fpCurl=(h,c)=>setCurl(h,c);G.fpSkin=()=>skinM();
+function buildArms(){for(const k in arms){const a=arms[k];[a.u,a.f,a.h].forEach(o=>vm.remove(o))}
+  const era=G.war.era,UU=G.uniform&&G.uniform(G.war,0),DD=NMLDATA.dressFor&&NMLDATA.dressFor(G.war,G.div),UC=DD&&DD.u!=null?DD.u:UU?UU.u:ERAS[era].uni[0],sl=A.mat(UC,{map:A.tex.fabric,r:.95}),sk=skinM(),cuff=A.mat(era===2?0xe8e4d8:era===0?0xa8803a:UC,{map:A.tex.fabric,r:.9});
+  for(const s of['r','l']){arms[s]={u:armSeg(.062,.054,sl),f:armSeg(.054,.04,era===0?sk:sl),h:hand(sk,era===0?A.mat(0x5a3a22,{r:.7}):cuff,s==='r'?'l':'r'),c:null}}
+  arms.r.S=new V3(.3,-.48,.22);arms.l.S=new V3(-.18,-.5,.12)}
+const _a=new V3(),_b=new V3(),UP=new V3(0,1,0);
+function place(o,a,b){o.position.copy(a);const d=_a.copy(b).sub(a);const L=d.length();o.scale.set(1,L,1);o.quaternion.setFromUnitVectors(UP,d.normalize())}
+function solveArm(arm,T,pole,lu=.36,lf=.38){const S0=arm.S,d=_b.copy(T).sub(S0);let L=clamp(d.length(),.05,lu+lf-.001);d.normalize();
+  const ca=clamp((lu*lu+L*L-lf*lf)/(2*lu*L),-1,1),sa=Math.sqrt(1-ca*ca),pp=pole.clone().sub(d.clone().multiplyScalar(pole.dot(d))).normalize();
+  const E=S0.clone().addScaledVector(d,ca*lu).addScaledVector(pp,sa*lu);place(arm.u,S0,E);const W=E.clone().add(T.clone().sub(E).normalize().multiplyScalar(lf));place(arm.f,E,W);
+  arm.h.position.copy(W);const fd=T.clone().sub(E).normalize();
+  if(arm.palm){const y=(arm.fingers||fd).clone().negate(),z=arm.palm.clone().addScaledVector(y,-arm.palm.dot(y));if(z.lengthSq()>1e-4){z.normalize();const x=new V3().crossVectors(y,z);arm.h.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));return}}
+  arm.h.quaternion.setFromUnitVectors(new V3(0,-1,0),fd)}
+function buildGun(){if(gun)vm.remove(gun);{const f=document.getElementById('fmode');if(f)f.textContent=!P.slot&&WEAPONS[G.pw()]&&WEAPONS[G.pw()].auto?(P.semi?'SEMI':'AUTO'):''}const t=P.slot?MELEE[G.pm()].type:WEAPONS[G.pw()].type;
+  gun=A.weapon(t,{len:P.slot?MELEE[G.pm()].len:.6});gp=gun.userData.P;
+  if(!P.slot&&WEAPONS[G.pw()].fov<30){const bl=A.mat(0x16181b,{m:.7,r:.35}),y=.105,tb=(r0,r1,len,z)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r0,len,20,1,true),bl);m.material.side=THREE.DoubleSide;m.rotation.x=Math.PI/2;m.position.set(0,y,z);gun.add(m);return m};
+    tb(.017,.017,.2,-.08);tb(.017,.026,.06,-.21);tb(.026,.026,.06,-.27);tb(.021,.017,.04,.04);tb(.021,.021,.03,.075);
+    const tur=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.03,10),bl);tur.position.set(0,y+.025,-.08);gun.add(tur);const tw=tur.clone();tw.rotation.z=Math.PI/2;tw.position.set(.025,y,-.08);gun.add(tw);
+    for(const z of[-.02,-.15]){A.box(.014,.035,.02,bl,gun,0,y-.03,z)}
+    const rm=new THREE.MeshBasicMaterial({color:0x050505});for(const [w,h] of[[.05,.0008],[.0008,.05]]){const c=new THREE.Mesh(new THREE.BoxGeometry(w,h,.0005),rm);c.position.set(0,y,-.24);gun.add(c)}
+    const lens=new THREE.Mesh(new THREE.CircleGeometry(.025,20),new THREE.MeshStandardMaterial({color:0x334455,metalness:.9,roughness:.05,transparent:true,opacity:.18}));lens.position.set(0,y,-.299);gun.add(lens);gp.sight=y}
+  if(!P.slot&&t==='ar'&&!gp.sight105){const bm=A.mat(0x1e2126,{m:.7,r:.35});A.box(.026,.05,.07,bm,gun,0,.118,.035);for(const sd of[-1,1])A.box(.004,.016,.012,bm,gun,sd*.009,.15,.03);const ring=new THREE.Mesh(new THREE.TorusGeometry(.0055,.0018,8,20),bm);ring.position.set(0,.15,.03);gun.add(ring)}
+  gp.scoped=!P.slot&&WEAPONS[G.pw()].fov<30;
+  gun.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});vm.add(gun);
+  if(gp.mag)gp.magRest=gp.mag.position.clone();if(gp.rod)gp.rodRest=gp.rod.position.clone();if(gp.string)gp.strRest=gp.string.position?gp.string.position.clone():null;if(gp.arrow)gp.arrowRest=gp.arrow.position.clone()}
+G.pw=()=>(G.div&&G.div.w)||ERAS[G.war.era].w;G.pm=()=>(G.div&&G.div.m)||ERAS[G.war.era].m;
+G.equip=function(slot){P.slot=slot||0;weap=WEAPONS[G.pw()];P.melee=MELEE[G.pm()];buildArms();buildGun();if(!vm.parent)G.cam.add(vm)};
+
+/* ---------------- spawn ---------------- */
+G.spawnPlayer=function(x,z,yaw){Object.assign(P,{x,z,y:G.H(x,z),vy:0,vx:0,vz:0,yaw,pitch:0,eye:1.65,stance:0,crouch:0,prone:0,hp:100,stam:100,alive:true,moving:false,lean:0,ads:0,slot:0,breath:1,climb:0,held:false,swayX:0,swayY:0,
+  ride:null,off:false,state:'ready',st:0,draw:0,hurtT:9,supp:0,gren:G.war.era>=4?2:0,mantle:null,bob:0,deadT:0,land:0,lastStep:0,block:0,fired:0,head:0});
+  weap=WEAPONS[G.pw()];P.mag=weap.mag;P.res=weap.res;P.melee=MELEE[G.pm()];G.equip();trauma=0;for(const k in S){S[k].x=0;S[k].v=0}};
+
+/* ---------------- damage ---------------- */
+G.hurtPlayer=function(d,dir,src,kind){if(!P.alive||G.god)return;
+  if(P.ride&&P.ride.type==='tank'){if(kind!=='blast')return;d*=.12}
+  if(kind==='melee'&&P.block>.5&&dir){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);if(-(dir.x*fx+dir.z*fz)>.4){d*=.2;AU.clang();G.shake(.15);return}}
+  P.hp-=d;P.hurtT=0;AU.hurt();G.shake(Math.min(.6,d/60));G.U.hurt.value=Math.min(1,G.U.hurt.value+d/45);S.camY.v+=(Math.random()-.5)*d*.08;S.cam.v+=d*.05;
+  if(dir)G.onHurtDir&&G.onHurtDir(Math.atan2(-dir.x,-dir.z));
+  if(P.hp<=0){P.hp=0;P.alive=false;P.deadT=0;G.onPlayerDeath&&G.onPlayerDeath(src,kind)}};
+
+/* ---------------- movement ---------------- */
+function tryMove(nx,nz){const fl=G.floorAt(nx,nz,P.y),step=P.y<=P.ground+.02?.5:.95;if(fl>P.y+step)return false;return true}
+function movement(dt){
+  const sprintKey=keys.ShiftLeft||keys.ShiftRight;let mx=(keys.KeyD?1:0)-(keys.KeyA?1:0),mz=(keys.KeyS?1:0)-(keys.KeyW?1:0);const l=Math.hypot(mx,mz);if(l){mx/=l;mz/=l}
+  P.sprint=sprintKey&&mz<0&&P.stance===0&&P.stam>5&&P.state!=='reload'&&P.ads<.3&&!G.mouse.l;
+  if(P.sprint){P.stam=Math.max(0,P.stam-16*dt);if(P.state==='draw')P.state='ready'}else P.stam=Math.min(100,P.stam+(l?9:15)*dt);
+  const tired=P.stam<25?.82+P.stam/25*.18:1,base=P.stance===2?.8:P.stance===1?2.1:P.sprint?6.6*tired:3.9;const sp=base*(1-P.ads*.5)*(P.state==='reload'&&weap.type==='musket'?.5:1)*(mz>0?.82:1)*(P.hp<35?.85:1);
+  let inWire=false;for(const w of G.wire)if(P.x>w.x0&&P.x<w.x1&&P.z>w.z0&&P.z<w.z1){inWire=true;break}
+  const s=Math.sin(P.yaw),c=Math.cos(P.yaw);const tx=(mx*c+mz*s)*sp*(inWire?.35:1),tz=(-mx*s+mz*c)*sp*(inWire?.35:1);
+  const air=P.y>P.ground+.05,acc=air?1.6:(Math.hypot(tx,tz)<Math.hypot(P.vx,P.vz)?11:P.sprint?5.5:8.5);P.vx+=(tx-P.vx)*Math.min(1,acc*dt);P.vz+=(tz-P.vz)*Math.min(1,acc*dt);
+  if(P.mantle){const m=P.mantle;m.t+=dt/.55;const k=ss(0,1,m.t);P.x=lerp(m.x0,m.x1,k);P.z=lerp(m.z0,m.z1,k);P.y=lerp(m.y0,m.y1,Math.min(1,k*1.6));if(m.t>=1){P.mantle=null;P.ground=P.y}P.vx=P.vz=0;P.vy=0;S.kp.v+=dt*3;return}
+  const nx=P.x+P.vx*dt,nz=P.z+P.vz*dt;let blocked=false;
+  if(tryMove(nx,P.z))P.x=nx;else{blocked=true;P.vx=0}if(tryMove(P.x,nz))P.z=nz;else{blocked=true;P.vz=0}
+  G.pushOut(P,.32,P.y);
+  // mantle: space against a ledge
+  if(keys.Space&&!P.jumpLock&&P.stance===0){const fx=-s,fz=-c;let top=null;for(let d=.45;d<=1.0;d+=.15){const fl=G.floorAt(P.x+fx*d,P.z+fz*d,P.y+1.6);if(fl>P.y+.45&&fl<P.y+1.75){top=[fl,d];break}}
+    if(top&&(blocked||P.vx*fx+P.vz*fz<1)){const d=top[1]+.45;P.mantle={t:0,x0:P.x,z0:P.z,y0:P.y,x1:P.x+fx*d,z1:P.z+fz*d,y1:G.floorAt(P.x+fx*d,P.z+fz*d,P.y+1.8)};P.jumpLock=true;AU.step(G.war.t,true);return}}
+  // ledge grab: a jump that comes up just short of the far side of a trench pulls you up onto it
+  if(P.jumpAir&&P.vy<2&&P.stance===0){const hs=Math.hypot(P.vx,P.vz);if(hs>1.2){const ux=P.vx/hs,uz=P.vz/hs,below=G.floorAt(P.x,P.z,P.y+.3);
+    for(let d=.3;d<=.9;d+=.15){const fl=G.floorAt(P.x+ux*d,P.z+uz*d,P.y+1.9);if(fl>P.y-.35&&fl<P.y+1.6&&fl>below+.7){const x1=P.x+ux*(d+.35),z1=P.z+uz*(d+.35);P.mantle={t:0,x0:P.x,z0:P.z,y0:P.y,x1,z1,y1:G.floorAt(x1,z1,fl+.6)};P.jumpAir=false;AU.step(G.war.t,true);return}}}}
+  P.ground=G.floorAt(P.x,P.z,P.y+.3);
+  P.vy-=15*dt;P.y+=P.vy*dt;
+  if(P.y<=P.ground){if(P.vy<-6){P.land=Math.min(1,-P.vy/12);AU.step(G.war.t,true)}P.y=P.ground;P.vy=0;P.jumpAir=false;if(keys.Space&&!P.jumpLock&&P.stance===0&&P.stam>8){const run=Math.hypot(P.vx,P.vz);P.vy=run>5?5.3:4.9;if(run>1.5){const k=Math.min(1.25,(run+1.2)/run);P.vx*=k;P.vz*=k}P.jumpLock=true;P.jumpAir=true;P.stam-=8}}
+  if(!keys.Space)P.jumpLock=false;
+  const spd=Math.hypot(P.vx,P.vz);P.moving=spd>.5;
+  if(!air&&spd>.5){P.bob+=dt*spd*(P.sprint?1.55:1.9);const st=Math.floor(P.bob/Math.PI);if(st!==P.lastStep){P.lastStep=st;AU.step(G.war.t,P.sprint)}}
+  const target=P.stance===2?.42:P.stance===1?1.08:1.66;P.eye+=(target-P.eye)*Math.min(1,dt*(P.stance===2?3:9));P.prone=lerp(P.prone,P.stance===2?1:0,Math.min(1,dt*3));
+  P.lean=lerp(P.lean,P.stance===2?0:(keys.KeyE?1:0)-(keys.KeyQ?1:0),Math.min(1,dt*8));
+}
+
+/* ---------------- weapon state machine ---------------- */
+let swingHit=false,throwDone=false,swapTo=0,boltShot=false;
+function fire(){const w=weap;
+  if(P.mag<=0){if(P.res>0)startReload();else AU.mech('click');return}
+  P.mag--;P.fired=G.time;G.stats.shots++;
+  const o=G.cam.getWorldPosition(new V3()),dir=new V3(0,0,-1).applyQuaternion(G.cam.getWorldQuaternion(new THREE.Quaternion()));
+  const hs=Math.hypot(P.vx,P.vz),spr=w.spread*(1-P.ads*.8)*(1+Math.min(2.2,hs/3.2*1.3))*(P.y>P.ground+.1?3.5:1)*(P.stance===2?.5:P.stance===1?.75:1)*(1+(P.supp||0)*.8)*(w.type==='bow'?(1.6-P.draw*.6):1);
+  dir.x+=(Math.random()-.5)*2*spr;dir.y+=(Math.random()-.5)*2*spr;dir.z+=(Math.random()-.5)*2*spr;dir.normalize();
+  const mz=gp.muzzle.getWorldPosition(new V3());
+  if(w.type==='bow'||w.type==='xbow'){const sp=w.proj*(w.type==='bow'?(.45+.55*P.draw):1);G.fireBullet({x:o.x+dir.x*.4,y:o.y+dir.y*.4-.03,z:o.z+dir.z*.4,dx:dir.x,dy:dir.y,dz:dir.z,speed:sp,team:0,dmg:w.dmg*(w.type==='bow'?.4+.6*P.draw:1),owner:G.PT,kind:'arrow'});AU.twang();if(gp.arrow)gp.arrow.visible=false;S.kz.v+=1.5;S.kp.v+=1}
+  else{G.fireBullet({x:o.x,y:o.y-.02,z:o.z,dx:dir.x,dy:dir.y,dz:dir.z,speed:{musket:400,breech:420,bolt:760,semi:820,ar:900}[w.type]||800,team:0,dmg:w.dmg,owner:G.PT,kind:w.type,tracer:w.type==='ar'&&P.mag%4===0});
+    G.muzzle(mz,dir,w.type,w.type==='musket');AU.gun(w.type,0,0,0,true);G.flashLight(mz.x,mz.y,mz.z,w.type==='musket'?14:7,.06);
+    const k=w.kick||1;{const st=P.stance===2?.45:P.stance===1?.75:1,ad=1-P.ads*.25,cl=(w.type==='ar'?.0042:w.type==='semi'?.006:w.type==='bolt'?.011:w.type==='musket'?.014:.009)*k*st*ad;P.pitch=Math.min(1.5,P.pitch+cl);P.climb=(P.climb||0)+cl;P.yaw+=(Math.random()-.42)*cl*.55;P.lastShot=G.time}S.kz.v+=6*k;S.kp.v+=9*k*(1-P.ads*.5);S.ky.v+=(Math.random()-.5)*6*k;S.kr.v+=(Math.random()-.5)*5*k;S.cam.v+=(2.2+Math.random())*k*(P.stance===2?.5:1);S.camY.v+=(Math.random()-.5)*1.6*k;G.shake(.04*k);
+    if(gp.eject&&w.type!=='bolt'){const e=gp.eject.getWorldPosition(new V3()),r=new V3(1,.5,.2).applyQuaternion(G.cam.quaternion);G.casings.push({x:e.x,y:e.y,z:e.z,vx:r.x*rand(1.5,2.5)+P.vx,vy:rand(1.5,2.5),vz:r.z*rand(1.5,2.5)+P.vz,rx:0,ry:rand(0,6),wr:rand(15,25),t:0})}}
+  if(w.type==='bolt'&&P.mag>0){P.state='cycle';P.st=0;boltShot=true}
+  else if(w.mag===1&&P.res>0&&w.type!=='bow')setTimeout(()=>{if(P.alive&&P.state==='ready'&&P.mag===0)startReload()},350);
+  if(w.type==='bow'){P.state='nock';P.st=0;P.draw=0}
+}
+function startReload(){if(P.slot||P.state!=='ready'||P.mag>=weap.mag||P.res<=0||weap.type==='bow')return;P.state='reload';P.st=0;P.ads=Math.min(P.ads,.3);P.rlSnd={}}
+function rs(at,k){if(P.st>=at&&!P.rlSnd[at]){P.rlSnd[at]=1;AU.mech(k)}}
+function weaponUpdate(dt){
+  const w=weap,M=G.mouse;
+  if(P.state==='switch'){P.st+=dt/.5;if(P.st>=.5&&P.slot!==swapTo){P.slot=swapTo;buildGun()}if(P.st>=1)P.state='ready';return}
+  if(P.state==='reload'){P.st+=dt/w.rl;
+    const t=w.type;if(t==='ar'){rs(.27,'click');rs(.33,'out');rs(.64,'in');rs(.69,'click');rs(.84,'bolt')}else if(t==='semi'){rs(.5,'in');rs(.54,'click');rs(.65,'bolt')}else if(t==='bolt'){rs(.1,'cock');rs(.18,'bolt');rs(.5,'in');rs(.58,'in');rs(.64,'click');rs(.76,'bolt');rs(.84,'cock')}
+    else if(t==='breech'){rs(.14,'lever');rs(.2,'out');rs(.55,'in');rs(.74,'lever')}else if(t==='musket'){rs(.12,'out');rs(.45,'ram');rs(.53,'ram');rs(.61,'ram');rs(.9,'cock')}else if(t==='xbow'){rs(.3,'string');rs(.62,'click');rs(.82,'in')}
+    if(P.st>=1){const n=Math.min(w.mag-P.mag,P.res);P.mag+=n;P.res-=n;P.state='ready';if(gp.arrow)gp.arrow.visible=true}return}
+  if(P.state==='cycle'){P.st+=dt/.72;if(P.st>.35&&boltShot){boltShot=false;AU.mech('bolt');const e=(gp.eject||gp.muzzle).getWorldPosition(new V3()),r=new V3(1,.6,0).applyQuaternion(G.cam.quaternion);G.casings.push({x:e.x,y:e.y,z:e.z,vx:r.x*2+P.vx,vy:2,vz:r.z*2+P.vz,rx:0,ry:0,wr:20,t:0})}if(P.st>=1)P.state='ready';return}
+  if(P.state==='nock'){P.st+=dt/.5;if(P.st>.5&&gp.arrow)gp.arrow.visible=P.res>0;if(P.st>=1){P.state='ready';if(P.res>0){P.res--;P.mag=1}}return}
+  if(P.state==='swing'){P.st+=dt/P.melee.rate;if(P.st>.38&&!swingHit){swingHit=true;meleeHit()}if(P.st>=1)P.state='ready';return}
+  if(P.state==='throw'){P.st+=dt/.95;if(P.st>.58&&!throwDone){throwDone=true;const o=G.cam.getWorldPosition(new V3()),d=new V3(0,.18,-1).applyQuaternion(G.cam.quaternion).normalize();G.throwGrenade(o.x+d.x*.4,o.y+d.y*.4,o.z+d.z*.4,d.x*15+P.vx,d.y*15+2,d.z*15+P.vz,0,'frag',G.PT)}if(P.st>=1)P.state='ready';return}
+  if(P.state==='lock'){P.st+=dt;if(P.st>=w.lock){P.state='ready';fire()}return}
+  if(P.state!=='ready'&&P.state!=='draw')return;
+  P.block=P.slot&&M.r?1:0;
+  if(P.slot){if(M.pressed&&!P.sprint){P.state='swing';P.st=0;swingHit=false;AU.swing()}return}
+  if(w.type==='bow'){if(M.l&&P.mag>0&&!P.sprint){P.state='draw';const was=P.draw;P.draw=Math.min(1,P.draw+dt/w.draw);if(was===0)AU.mech('string')}
+    else if(P.state==='draw'){P.state='ready';if(P.draw>.25)fire();else P.draw=0}
+    else P.draw=Math.max(0,P.draw-dt*3);return}
+  if(P.sprint)return;
+  if(M.pressed||(M.l&&w.auto&&!P.semi)){if(P.fireT>0)return;P.fireT=w.rate;if(w.lock&&P.mag>0){P.state='lock';P.st=0;AU.flintPan();const pan=gp.muzzle.getWorldPosition(new V3());G.smoke(pan.x,pan.y,pan.z,{s:.3,s1:1.5,life:2,a:.4,c:.85});return}fire()}
+}
+function meleeHit(){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);let best=null,bd=2.6;
+  for(const u of G.units)if(u.alive&&u.team===1){const dx=u.x-P.x,dz=u.z-P.z,d=Math.hypot(dx,dz);if(d<bd&&(dx*fx+dz*fz)/d>.5){bd=d;best=u}}
+  if(best){const dir=new V3(best.x-P.x,0,best.z-P.z).normalize();const r=G.hitUnit(best,P.melee.dmg,Math.random()<.2?'head':'torso',dir,G.PT);
+    if(r==='block'){AU.clang();G.shake(.2)}else{AU.impact('flesh',best.x,best.y+1.2,best.z);G.impact(new V3(best.x,best.y+1.2,best.z),dir.negate(),'flesh');G.onPlayerHit&&G.onPlayerHit(best,'torso')}}}
+G.playerAction=function(a){if(!P.alive)return;if(P.ride&&(P.ride.type!=='horse'||a==='crouch'||a==='prone'))return;
+  if(a==='reload')startReload();
+  if(a==='fmode'&&weap.auto&&!P.slot){P.semi=!P.semi;AU.mech('click');const f=document.getElementById('fmode');if(f)f.textContent=P.semi?'SEMI':'AUTO'}
+  if((a==='slot0'&&P.slot!==0)||(a==='slot1'&&P.slot!==1)||a==='swap'){if(P.state!=='ready'&&P.state!=='draw')return;swapTo=a==='slot0'?0:a==='slot1'?1:1-P.slot;P.state='switch';P.st=0;P.draw=0;AU.mech('out')}
+  if(a==='grenade'&&P.gren>0&&P.state==='ready'&&!P.slot){P.gren--;P.state='throw';P.st=0;throwDone=false}
+  if(a==='melee'&&P.state==='ready'){if(!P.slot){swapTo=1;P.state='switch';P.st=0}}
+  if(a==='crouch')P.stance=P.stance===1?0:1;
+  if(a==='prone')P.stance=P.stance===2?0:2;
+};
+
+/* ---------------- reload choreography ---------------- */
+// gun pose keyframes [t, dx,dy,dz, rx,ry,rz]
+const RKF={
+  ar:[[0,0,0,0,0,0,0],[.12,-.03,.03,0,.2,.12,.55],[.36,-.03,.01,0,.24,.12,.6],[.6,-.03,.03,0,.22,.12,.56],[.66,-.03,.05,0,.27,.12,.6],[.71,-.03,.03,0,.22,.12,.56],[.8,-.05,.02,0,.12,.25,.15],[.84,-.05,.035,.012,.15,.25,.15],[.95,0,0,0,0,0,0],[1,0,0,0,0,0,0]],
+  semi:[[0,0,0,0,0,0,0],[.12,-.02,.04,0,.12,.08,.45],[.46,-.02,.04,0,.12,.08,.45],[.53,-.02,.02,0,.08,.08,.45],[.62,-.02,.04,-.01,.12,.08,.4],[.66,-.02,.045,-.035,.16,.08,.4],[.85,0,0,0,0,0,0],[1,0,0,0,0,0,0]],
+  bolt:[[0,0,0,0,0,0,0],[.1,-.02,.03,0,.1,.1,.42],[.44,-.02,.03,0,.1,.1,.42],[.62,-.02,.015,0,.08,.1,.42],[.72,-.02,.03,0,.1,.1,.4],[.82,-.01,.015,0,.05,.05,.2],[.95,0,0,0,0,0,0],[1,0,0,0,0,0,0]],
+  breech:[[0,0,0,0,0,0,0],[.12,-.03,0,0,.28,.12,.35],[.56,-.03,-.01,0,.26,.12,.35],[.66,-.03,0,0,.28,.12,.35],[.85,0,0,0,0,0,0],[1,0,0,0,0,0,0]]};
+for(const [k,dy,dz] of[['ar',.07,.02],['semi',-.08,-.07],['bolt',-.09,-.08],['breech',-.07,-.06]])for(const f of RKF[k])if(f.slice(1).some(v=>v)){f[2]+=dy;f[3]+=dz;if(k==='ar'){f[1]-=.06;f[4]+=.12}}
+function kf(K,t){let i=0;while(i<K.length-2&&t>K[i+1][0])i++;const a=K[i],b=K[i+1],k=ss(a[0],b[0],t),o=[];for(let j=1;j<7;j++)o.push(lerp(a[j],b[j],k));return o}
+function kv(K,t){let i=0;while(i<K.length-2&&t>K[i+1][0])i++;const a=K[i],b=K[i+1];return a[1].clone().lerp(b[1],ss(a[0],b[0],t))}
+const toVm2=w=>w.applyMatrix4(new THREE.Matrix4().copy(vm.matrixWorld).invert());
+const props={};let drops=[];
+function makeProp(k){const g=new THREE.Group(),br=A.mat(0xc8a040,{m:.9,r:.3}),cu=A.mat(0xb87a40,{m:.9,r:.35}),st=A.mat(0x3a3c40,{m:.85,r:.4});
+  const rnd=(p,x,y,z,len=.075,r=.0055)=>{const c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,8),br);c.position.set(x,y,z);p.add(c);const b=new THREE.Mesh(new THREE.ConeGeometry(r*.95,.022,8),cu);b.position.set(x,y+len/2+.011,z);p.add(b);c.userData.round=b.userData.round=1;return c};
+  if(k==='strip'){const r=new THREE.Group();g.add(r);for(let i=0;i<5;i++)rnd(r,0,0,-.026+i*.013);r.rotation.x=0;const sb=new THREE.Mesh(new THREE.BoxGeometry(.016,.006,.07),st);sb.position.y=-.04;g.add(sb);props._rounds=r}
+  else if(k==='clip'){for(let i=0;i<4;i++)rnd(g,(i%2?.006:-.006),0,-.024+i*.016);const c=new THREE.Mesh(new THREE.BoxGeometry(.028,.03,.07),br);c.position.y=-.03;g.add(c)}
+  else if(k==='round'){rnd(g,0,0,0,.085,.0075);const rim=new THREE.Mesh(new THREE.CylinderGeometry(.0095,.0095,.004,10),br);rim.position.y=-.044;g.add(rim)}
+  else if(k==='paper'){const c=new THREE.Mesh(new THREE.CylinderGeometry(.009,.009,.07,8),A.mat(0xe8e0cc,{map:A.tex.fabric,r:1}));g.add(c);const t=new THREE.Mesh(new THREE.ConeGeometry(.009,.02,8),A.mat(0xe8e0cc,{r:1}));t.position.y=.045;g.add(t)}
+  g.traverse(o=>{if(o.isMesh)o.castShadow=false});vm.add(g);return g}
+const PROPP={strip:[0,-.1,.045,1.5,0,0],clip:[0,-.1,.045,1.5,0,0],round:[0,-.1,.035,1.4,0,.3],paper:[0,-.1,.035,1.4,0,.4]};
+function showProp(k,side){const g=props[k]||(props[k]=makeProp(k)),h=arms[side].h;if(g.parent!==h)h.add(g);const q=PROPP[k];g.position.set(q[0],q[1],q[2]);g.rotation.set(q[3],q[4],q[5]);g.visible=true;curl[side]=.55;return g}
+const curl={l:1,r:1};let trig=-1;function setCurl(h,c,tg){const S=h.userData.segs;if(!S)return;for(const [g,j,i] of S){const cc=(tg!=null&&tg>=0&&i===3)?tg:c;g.rotation.x=lerp(g.rotation.x,-(j?1.05:.75)*cc,.35)}}
+function dropProp(src,isClone){const o=isClone?src:src.clone();o.visible=true;if(!isClone){o.position.copy(toVm2(src.getWorldPosition(new V3())));o.quaternion.copy(gun.quaternion)}else o.position.copy(src.position);
+  vm.add(o);drops.push({o,v:new V3(rand(-.3,.2),-.4,rand(-.1,.2)),w:new V3(rand(-4,4),rand(-3,3),rand(-6,6)),t:0})}
+function updDrops(dt){drops=drops.filter(d=>{d.t+=dt;d.v.y-=6*dt;d.o.position.addScaledVector(d.v,dt);d.o.rotation.x+=d.w.x*dt;d.o.rotation.y+=d.w.y*dt;d.o.rotation.z+=d.w.z*dt;if(d.t>1.4){vm.remove(d.o);return false}return true})}
+G.clearVmDrops=()=>{drops.forEach(d=>vm.remove(d.o));drops=[]};
+
+/* ---------------- view model pose ---------------- */
+const pose={p:new V3(),r:new THREE.Euler()};
+// sight lines in gun space: [rear y, rear z, front y, front z, eye relief]
+const SIGHTS={ar:[.15,.03,.153,-.44,.1],semi:[.064,.17,.083,-.77,.2],bolt:[.078,-.12,.086,-.85,.24],breech:[.075,.01,.079,-.75,.22],musket:[.05,0,.056,-1.08,.3],xbow:[.085,-.12,.08,-.54,.26]};
+function vmPose(dt){
+  const w=weap,t=P.slot?'blade':w.type,ads=P.ads;let px=.17,py=-.215,pz=-.34,rx=.03,ry=-.07,rz=-.1;
+  if(t==='bow'){px=-.02;py=-.1;pz=-.5;rz=.22}else if(t==='blade'){px=.24;py=-.24;pz=-.36;rx=.35;ry=-.1;rz=-.25}
+  if(!P.slot){let ax,ay,az,arx=0;
+    if(t==='bow'){ax=-.03;ay=-.03;az=-.46}
+    else{// line the rear sight and front sight up on the eye: level the sight line, then put the rear sight at eye relief straight ahead
+      const L=gp.scoped?[.105,.09,.105,-.3,.075]:SIGHTS[t]||[.07,0,.07,-.6,.28],th=Math.atan((L[2]-L[0])/(L[3]-L[1])),c=Math.cos(th),s_=Math.sin(th),ry_=L[0]*c-L[1]*s_,rz_=L[0]*s_+L[1]*c;
+      ax=0;ay=-ry_;az=-L[4]-rz_;arx=th}
+    px=lerp(px,ax,ads);py=lerp(py,ay,ads);pz=lerp(pz,az,ads);rx=lerp(rx,arx,ads);ry=lerp(ry,0,ads);rz=t==='bow'?lerp(rz,.35,ads):lerp(rz,0,ads)}
+  // sprint
+  const sk=P.sprintB||0;px+=-.06*sk;py+=-.06*sk;rx+=-.35*sk;ry+=.75*sk;rz+=.25*sk;
+  // block
+  if(P.slot&&P.block){px=.05;py=-.12;rz=-1.2;rx=.2}
+  // bob and sway
+  const b=P.bob,mv=Math.min(1,Math.hypot(P.vx,P.vz)/4)*(1-ads*.8);px+=Math.sin(b)*.012*mv*(1+sk);py+=-Math.abs(Math.cos(b))*.014*mv*(1+sk*1.5);rz+=Math.sin(b)*.02*mv;
+  const br=Math.sin(G.time*1.3)*.003*(1-ads*.7);py+=br;rx+=br*.5;
+  px+=S.sx.x;py+=S.sy.x;ry+=S.sx.x*1.5;rx+=-S.sy.x*1.5;
+  // land and lean
+  py-=P.land*.05;rz+=-P.lean*.15;
+  // states
+  const st=P.st;
+  if(P.state==='switch'){const k=st<.5?ss(0,.5,st):1-ss(.5,1,st);py-=.35*k;rx-=.6*k}
+  if(P.state==='throw'){const k=st<.3?ss(0,.3,st):st>.75?1-ss(.75,1,st):1;py-=.4*k;rx-=.5*k}
+  if(P.state==='reload'){const k=Math.min(ss(0,.12,st),1-ss(.88,1,st));
+    if(t==='musket'){const v=Math.min(ss(0,.1,st),1-ss(.82,.95,st));rx+=1.25*v;px+=-.1*v;py+=-.25*v;pz+=-.12*v;ry+=-.2*v}
+    else if(t==='xbow'){rx+=-.7*k;py+=-.12*k}
+    else{const K=RKF[t];if(K){const v=kf(K,st);px+=v[0];py+=v[1];pz+=v[2];rx+=v[3];ry+=v[4];rz+=v[5]}}}
+  if(P.state==='cycle'){const k=Math.sin(Math.min(1,st)*Math.PI);rz+=.3*k;py+=.02*k;rx+=.1*k}
+  if(P.state==='swing'){const T=P.melee.type;if(T==='sword'){const w1=ss(0,.25,st),s1=ss(.25,.5,st),r1=ss(.55,1,st);rz+=-.6*w1+1.6*s1-1*r1;ry+=-.4*w1+1.4*s1-1*r1;rx+=-.5*w1+.6*s1-.1*r1;px+=-.1*s1}
+    else{const th=Math.sin(seg(st,.1,.6)*Math.PI);pz+=-.32*th;py+=.05*th;rx+=-.2*th}}
+  // recoil springs
+  pz+=S.kz.x*.02;rx+=S.kp.x*.02;ry+=S.ky.x*.01;rz+=S.kr.x*.01;
+  {const sc=document.getElementById('scope'),on=gp.scoped&&ads>.88&&P.state!=='reload';if(sc){sc.style.display=on?'block':'none';if(on){sc.style.transform=`translate(${(S.sx.x*900).toFixed(1)}px,${(S.sy.x*-900).toFixed(1)}px)`}}if(on){vm.visible=false;P._scH=true}else if(P._scH){vm.visible=true;P._scH=false}}
+  pose.p.set(px,py,pz);pose.r.set(rx,ry,rz);
+  gun.position.lerp(pose.p,Math.min(1,dt*20));gun.rotation.x=lerp(gun.rotation.x,rx,Math.min(1,dt*20));gun.rotation.y=lerp(gun.rotation.y,ry,Math.min(1,dt*20));gun.rotation.z=lerp(gun.rotation.z,rz,Math.min(1,dt*20));
+  // parts
+  if(gp.bolt){let br=0,bz=0;const s2=P.state==='cycle'?st:0;
+    if(P.state==='reload'&&t==='bolt'){br=Math.min(ss(.06,.12,st),1-ss(.8,.86,st));bz=Math.min(ss(.12,.2,st),1-ss(.72,.8,st))}
+    else if(s2>0){br=s2<.2?s2/.2:s2>.8?1-(s2-.8)/.2:1;bz=s2<.2?0:s2<.45?(s2-.2)/.25:s2<.6?1:s2<.8?1-(s2-.6)/.2:0;br=clamp(br,0,1)}gp.bolt.rotation.z=br*1.3;gp.bolt.position.z=.12+bz*.09}
+  if(gp.mag&&gp.magRest){gp.mag.position.copy(gp.magRest);gp.mag.visible=t==='semi'?(P.mag>0||(P.state==='reload'&&st>.53)):true}
+  if(gp.rod){let o=0;if(P.state==='reload'&&t==='musket'){if(st>.3&&st<.4)o=(st-.3)/.1*1.05;else if(st>=.4&&st<.65)o=.45+Math.abs(Math.sin((st-.4)/.25*Math.PI*3))*.3;else if(st>=.65&&st<.75)o=.75-(st-.65)/.1*.75}gp.rod.position.z=gp.rodRest.z-o;gp.rod.visible=!(P.state==='reload'&&st>.32&&st<.68&&false)}
+  if(gp.lever){gp.lever.rotation.x=P.state==='reload'&&t==='breech'?Math.min(ss(.06,.16,st),1-ss(.64,.76,st))*.95:0}
+  if(gp.cock){gp.cock.rotation.x=P.state==='lock'?-.7:P.mag>0||P.state==='reload'&&st>.9?0:-.7}
+  if(t==='xbow'&&gp.string){const drawn=P.mag>0?1:P.state==='reload'?ss(.2,.6,st):0;gp.string.position.z=lerp(-.36,-.2,drawn);if(gp.arrow)gp.arrow.visible=P.mag>0||(P.state==='reload'&&st>.75)}
+  if(t==='bow'&&gp.string){const z=P.draw*.38+(P.state==='nock'?0:0);const a=gp.string.geometry.attributes.position;a.setZ(1,z);a.needsUpdate=true;if(gp.arrow){gp.arrow.position.z=z;gp.arrow.visible=P.mag>0}}
+  // hands
+  for(const k in props)props[k].visible=false;curl.l=curl.r=1;updDrops(dt);
+  gun.updateMatrix();const toVm=o=>o.getWorldPosition(new V3()).applyMatrix4(new THREE.Matrix4().copy(vm.matrixWorld).invert());
+  vm.updateMatrixWorld(true);
+  let R=toVm(gp.grip),Lh=toVm(gp.fore);const cradle=!P.slot&&t!=='bow'&&P.state!=='throw';if(cradle){gun.updateMatrixWorld(true);Lh=toVm2(gun.localToWorld(gp.fore.position.clone().add(new V3(-.05,-.035,.035))))}
+  if(t==='bow'){Lh=toVm(gp.grip);R=gp.string?new V3(0,0,gp.arrow?gp.arrow.position.z:0).applyMatrix4(gun.matrix):R;if(P.state==='nock'){const k=Math.sin(seg(st,0,1)*Math.PI);R.add(new V3(.12*k,-.25*k,.15*k))}}
+  if(P.state==='reload'){
+    const g2v=(x,y,z)=>toVm2(gun.localToWorld(new V3(x,y,z))),F=Lh.clone(),Gp=R.clone(),PO=new V3(-.16,-.66,-.08);
+    if(t==='ar'&&gp.mag){const MG=g2v(gp.magRest.x+.035,gp.magRest.y-.07,gp.magRest.z),MD=g2v(gp.magRest.x+.035,gp.magRest.y-.23,gp.magRest.z+.02),MB=g2v(gp.magRest.x+.035,gp.magRest.y-.1,gp.magRest.z),BC=g2v(-.045,.0,.08);
+      Lh=kv([[0,F],[.12,F],[.24,MG],[.36,MD],[.48,PO],[.6,MD],[.66,MG],[.69,MB],[.73,MG],[.8,BC],[.86,BC],[.95,F],[1,F]],st);
+      const inHand=(st>=.24&&st<.36)||(st>=.48&&st<.66);if(inHand){gp.mag.position.copy(gun.worldToLocal(vm.localToWorld(Lh.clone()))).add(new V3(-.035,.07,0))}
+      gp.mag.visible=!(st>=.36&&st<.48);if(st>=.66&&st<.74)curl.l=.25;if(st>=.76&&st<.88)curl.l=.4;if(st>=.36&&!P.rlSnd.drop){P.rlSnd.drop=1;dropProp(gp.mag)}}
+    else if(t==='semi'){const TA=g2v(0,.17,.06),TP=g2v(0,.12,.06),TD=g2v(0,.085,.06),OP=g2v(.05,.04,.0),OB=g2v(.05,.04,.08);
+      Lh=kv([[0,F],[.1,F],[.25,PO],[.4,TA],[.46,TP],[.53,TD],[.58,TA],[.63,OB],[.66,OP],[.85,F],[1,F]],st);
+      if(st>=.25&&st<.53)showProp('clip','l');if(st>=.53&&st<.6)curl.l=.15}
+    else if(t==='bolt'){const KN=gp.bolt?toVm2(gp.bolt.localToWorld(new V3(.065,0,0))).add(new V3(.0,-.03,.02)):Gp,SA=g2v(0,.17,.08),ST=g2v(0,.13,.08),SD=g2v(0,.09,.08);
+      R=kv([[0,Gp],[.06,KN],[.86,KN],[.95,Gp],[1,Gp]],st);if(st>.06&&st<.86)R=KN;
+      Lh=kv([[0,F],[.14,F],[.27,PO],[.38,SA],[.44,ST],[.62,SD],[.66,SA],[.78,F],[1,F]],st);
+      if(st>=.44&&st<.64)curl.l=.2;if(st>=.27&&st<.65){showProp('strip','l');if(props._rounds)props._rounds.visible=st<.6}
+      if(st>=.65&&!P.rlSnd.strip){P.rlSnd.strip=1;const pr=props.strip;if(pr){pr.updateWorldMatrix(true,false);const c=pr.clone();c.children[0].visible=false;c.position.copy(toVm2(pr.getWorldPosition(new V3())));c.quaternion.copy(gun.quaternion);dropProp(c,true)}}}
+    else if(t==='breech'){const LV=gp.lever?toVm2(gp.lever.localToWorld(new V3(0,-.02,0))).add(new V3(0,-.05,.03)):Gp,BA=g2v(0,.16,.13),BR=g2v(0,.1,.13),BI=g2v(0,.07,.07);
+      R=kv([[0,Gp],[.06,LV],[.7,LV],[.82,Gp],[1,Gp]],st);if(st>.06&&st<.7)R=LV;
+      Lh=kv([[0,F],[.14,F],[.28,PO],[.42,BA],[.48,BR],[.56,BI],[.62,BA],[.76,F],[1,F]],st);
+      if(st>=.28&&st<.56)showProp('round','l');if(st>=.5&&st<.6)curl.l=.3}
+    else if(t==='musket'){const mz=toVm(gp.muzzle);let tg=R;if(st>.1&&st<.2)tg=new V3(.04,-.1,-.18);else if(st>=.2&&st<.3)tg=mz.clone().add(new V3(0,.06,0));else if(st>=.3&&st<.75&&gp.rod){const rp=new V3(0,-.012,gp.rodRest.z-.5+0).applyMatrix4(gp.rod.matrixWorld).applyMatrix4(new THREE.Matrix4().copy(vm.matrixWorld).invert());tg=rp}
+      else if(st>=.85)tg=toVm(gp.cock||gp.grip);R=R.clone().lerp(tg,Math.min(ss(.08,.14,st),1-ss(.9,1,st)));if(st>.1&&st<.29)showProp('paper','r')}
+    else if(t==='xbow'){const sp=toVm(gp.string);R.lerp(sp,Math.min(ss(.15,.25,st),1-ss(.6,.7,st)))}}
+  if(P.state==='cycle'&&gp.bolt){const bk=toVm(gp.bolt).add(new V3(.07,0,0));R.lerp(bk,Math.sin(Math.min(1,st)*Math.PI)*1.4>1?1:Math.sin(Math.min(1,st)*Math.PI)*1.4)}
+  if(P.state==='throw'){const k=st;R=new V3(.25,-.2+(k<.55?-.1:.1),k<.55?.05:-.35);Lh=new V3(-.15,-.45,-.2)}
+  if(P.slot){Lh=new V3(-.12,-.5,-.15)}
+  {const gq=gun.quaternion,rel=P.state==='reload'||P.state==='throw'||P.slot||t==='bow';
+    arms.r.palm=rel?null:new V3(-1,.15,0).applyQuaternion(gq);arms.l.palm=rel?null:new V3(.1,1,0).applyQuaternion(gq);arms.l.fingers=rel?null:new V3(.85,.12,-.5).normalize().applyQuaternion(gq);
+    trig=(!rel&&t!=='bow')?(G.mouse.l&&P.state==='ready'?.85:.32):-1}
+  solveArm(arms.r,R,new V3(.8,-1,.3));solveArm(arms.l,Lh,new V3(-.8,-1,.2));if(P.slot){curl.l=.35}setCurl(arms.l.h,curl.l);setCurl(arms.r.h,curl.r,trig);
+}
+
+/* ---------------- per-frame ---------------- */
+G.updatePlayer=function(dt){
+  const M=G.mouse;
+  if(!P.alive){P.deadT+=dt;const k=Math.min(1,P.deadT/1.2);G.cam.position.set(P.x,P.y+lerp(P.eye,.25,k*k),P.z);G.cam.rotation.set(lerp(P.pitch,.4,k),P.yaw,lerp(0,1.2,k*k));vm.visible=false;return}
+  if(P.ride&&G.rideUpdate(dt)){vm.visible=false;P.ads=0;S.cam.x=S.camY.x=0;return}
+  vm.visible=!(P.chute&&P.chute.t<1.9);
+  if(!P.ride)movement(dt);weaponUpdate(dt);P.fireT=(P.fireT||0)-dt;
+  const wantAds=M.r&&!P.slot&&!P.sprint&&P.state!=='reload'&&P.state!=='switch'&&P.state!=='throw';P.ads=clamp(P.ads+(wantAds?dt*6:-dt*7),0,1);
+  P.sprintB=lerp(P.sprintB||0,P.sprint?1:0,Math.min(1,dt*8));P.land=Math.max(0,P.land-dt*3);
+  P.hurtT+=dt;if(P.hurtT>(G.diff.hard?9:4.5)&&P.hp<100)P.hp=Math.min(G.diff.hard?60:100,P.hp+9*dt*(G.diff.regen||1));
+  P.supp=Math.max(0,(P.supp||0)-dt*.35);
+  for(const k in S)S[k].step(dt);
+  S.sx.v+=-M.dx*.0009*(1-P.ads*.7);S.sy.v+=M.dy*.0009*(1-P.ads*.7);
+  // camera
+  trauma=Math.max(0,trauma-dt*1.2);const tr=trauma*trauma,tt=G.time*28;
+  const sh=(o)=>(A.noise2(tt+o,o*3.1)-.5)*2*tr;
+  const lean=P.lean*.35,cx=Math.cos(P.yaw),cz=-Math.sin(P.yaw);
+  const bobY=(P.moving&&P.y<=P.ground+.02?Math.abs(Math.sin(P.bob))*.03*(P.sprint?1.6:1)*(1-P.ads*.6):0)*G.set.bob;
+  // aim sway: breathing and muscle tremor move the sights (and the shot). Steadier crouched, prone or holding breath; worse winded or hurt
+  {const wt={musket:1.35,breech:1.1,bolt:1,semi:1.05,ar:.85,bow:1.2,xbow:1.15}[weap.type]||1,stn=P.stance===2?.28:P.stance===1?.6:1,fat=1+(100-P.stam)/100*1.6+(P.hp<40?.6:0)+Math.min(1,Math.hypot(P.vx,P.vz)/3)*.8;
+    const hold=(keys.ShiftLeft||keys.ShiftRight)&&P.ads>.6&&!P.slot;if(hold&&P.breath>0){P.breath=Math.max(0,P.breath-dt/5);P.held=true}else{P.held=false;P.breath=Math.min(1,(P.breath??1)+dt/(hold?9:3.5))}
+    const out=P.breath<=0&&hold,bk=P.held?.15:out?1.8:1,amp=.0042*wt*stn*fat*bk*(P.slot?0:1),t=G.time;
+    P.swayX=(Math.sin(t*1.05)*.9+Math.sin(t*2.7+1.3)*.25+(A.noise2(t*3.1,7)-.5)*.6)*amp*(.35+P.ads*.65);P.swayY=(Math.sin(t*1.6+.6)*.6+Math.cos(t*.52)*.55+(A.noise2(t*3.4,19)-.5)*.6)*amp*(.35+P.ads*.65);
+    if(G.time-(P.lastShot||-9)>.12&&P.climb>0){const back=Math.min(P.climb,P.climb*dt*3.2+dt*.004);P.pitch-=back*.62;P.climb-=back}
+    const hb=document.getElementById('breath');if(hb){hb.style.opacity=P.ads>.6&&(P.held||P.breath<1)?1:0;hb.firstChild.style.width=(P.breath*100)+'%'}}
+  G.cam.position.set(P.x+cx*lean,P.y+P.eye-bobY-P.land*.12-Math.abs(P.lean)*.06,P.z+cz*lean);
+  const fov=72*(G.set.fov/75);const zoom=P.slot?fov:lerp(fov,weap.fov*(G.set.fov/75),P.ads)*(weap.type==='bow'?1-P.draw*.06:1);
+  G.cam.fov+=(zoom-G.cam.fov)*Math.min(1,dt*14);G.cam.updateProjectionMatrix();
+  G.cam.rotation.set(P.pitch+(P.swayY||0)+S.cam.x*.01+sh(1)*.04,P.yaw+(P.swayX||0)+S.camY.x*.01+sh(2)*.04,-P.lean*.12+sh(3)*.05+(P.moving?Math.sin(P.bob)*.004:0));
+  vmPose(dt);M.dx=M.dy=0;M.pressed=false;
+  AU.listener(P.x,P.y+P.eye,P.z,P.yaw);
+};
+G.look=function(dx,dy){if(!P.alive)return;const zr=G.cam.fov/(72*(G.set.fov/75)),k=.0021*G.set.sens*lerp(1,(G.set.adsSens||.8)*zr,P.ads);P.yaw-=dx*k;P.pitch=clamp(P.pitch-dy*k*(G.set.inv?-1:1),-1.5,1.5);G.mouse.dx+=dx;G.mouse.dy+=dy;
+  // recoil recovery: absorb camera kick into aim
+};
+})();
