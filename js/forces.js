@@ -383,7 +383,7 @@ function setupDeck(era){const c=CV,type=['','','','','biplane','fighter','jet'][
   const N=era===6?14:era===5?10:6;for(let i=0;i<N;i++){const[fx,fz,role]=DECKSPOT[i];c.crew.push(deckCrew(c.g,fx*W,c.deckY,fz*L,rand(0,6),era===4?0x5a5a48:JCOL[role],role))}
   // escort ships
   for(const[ex,ez,ry]of[[-520,-260,.05],[560,180,-.04]]){const e=escort();e.position.set(ex,0,ez);e.rotation.y=ry;c.g.add(e)}}
-function deckUpdate(dt){const c=CV;if(!c)return;canopyVis();if(PL)ladAnim(PL,dt);if(PL&&PL.landed&&PL.m.fx)plAnim(PL,dt);const era=G.war.era,ox=c.g.position.x,oz=c.g.position.z;c.t=(c.t||0)+dt;
+function deckUpdate(dt){const c=CV;if(!c)return;canopyVis();clearDeck(dt);if(PL)ladAnim(PL,dt);if(PL&&PL.landed&&PL.m.fx)plAnim(PL,dt);const era=G.war.era,ox=c.g.position.x,oz=c.g.position.z;c.t=(c.t||0)+dt;
   if(c.radar)c.radar.rotation.y+=dt*1.7;if(c.radar2)c.radar2.rotation.y-=dt*.8;
   for(const u of c.crew){const J=u.J,a=Math.sin(c.t*2.6+u.ph);if(u.role==='dir'){if(J.rsh)J.rsh.rotation.z=-1.4-a*.6;if(J.lsh)J.lsh.rotation.z=1.4-a*.6}else if(u.role==='cat'){if(J.rsh)J.rsh.rotation.z=-1.1-Math.max(0,a)*.9}}
   const ln=c.lane,vmax=c.launch[0]?(c.launch[0].type==='jet'?160:c.launch[0].type==='fighter'?110:50):100;let rank=0;c.lt-=dt;
@@ -419,7 +419,7 @@ function carrierToAir(I,w){if(!CV)return;const o=PL;{const sm=document.querySele
 G.INTRO.carrier=function(I,E,w,sp){
   CV=carrierModel(w.era);CI=I;CW=w;const cx=sp.x,cz=shoreZ(sp.x)+(w.era===4?1600:2400);G._spX=sp.x;CV.g.position.set(cx,0,cz);G.world.add(CV.g);
   G.carrier={x:cx,z:cz,hw:CV.W/2,hl:CV.L/2,dh:CV.deckY};setupDeck(w.era);
-  const o=PL;placeOnDeck(o,w.era);
+  const o=PL;placeOnDeck(o,w.era);if(o.fig)crewStart(o,'board');
   P.ride=null;P.off=false;P.alive=true;P.x=cx+CV.W/2-(w.era===4?4:8);P.z=o.z-34;P.y=CV.deckY;P.ground=P.y;P.vx=P.vz=P.vy=0;P.yaw=Math.atan2(P.x-o.x,P.z-o.z);P.pitch=-.05;P.lx=null;P.state='ready';
   G.introPlay=true;G._intro=false;I.dur=1e9;let phase=0,airT=0;
   const yr=w.era===4?'The ship turns into the wind. ':'';
@@ -521,7 +521,7 @@ function makeJet(d,sp,v){const type=['','','','','biplane','fighter','jet'][G.wa
     cd:0,bcd:0,mcd:0,n:0,fuel:1,name:C.name,q:new THREE.Quaternion().setFromAxisAngle(UPV,PI),w:new V3(),lock:null,lockC:null,lockT:0,toneT:0,flares:C.flares,fcd:0,mwT:0,inc:null};
   o.aim=new V3(0,0,1).applyQuaternion(o.q);derive(o);o.aY=o.yaw;o.aP=o.pitch;
   o.sl=AU.loop(C.snd);o.hud=()=>({name:`${Math.round(o.spd*3.6)} km/h · ${Math.round(o.y-Math.max(G.SEA,G.H(o.x,o.z)))} m · bombs ${o.bombs} · ${C.mname} ${o.mis} · flares ${o.flares}`,mag:o.ammo,res:o.bombs,xh:false});o.hud0=o.hud;o.hud=()=>{const h=o.hud0();if(o.type!=='biplane')h.name+=o.gear>.98?' · GEAR DOWN':o.gear>.02?' · gear moving':'';return h};
-  o.seat=seat;o.bot=bot;o.cano=m.cano;o.gear=type==='biplane'?1:0;o.gearT=o.gear;buildGear(o);buildCockpit(o);canopyHinge(o);flyPoseQ(o);return o}
+  o.seat=seat;o.bot=bot;o.cano=m.cano;o.gear=type==='biplane'?1:0;o.gearT=o.gear;buildGear(o);buildCockpit(o);canopyHinge(o);cockpitExterior(o);attachCrew(o);flyPoseQ(o);return o}
 const GEARH={biplane:1.25,fighter:1.75,jet:1.95},PITCH0={biplane:.16,fighter:.13,jet:0};
 function buildGear(o){const t=o.type,g=grp(),st=M(0x2a2c2e,{m:.6,r:.5}),tyre=M(0x161616,{r:.9}),legs=[];o.g.add(g);o.gearG=g;
   const L=t==='jet'?[[0,-.55,3.6,1.1,.26],[1.35,-.45,-1.4,1.2,.32],[-1.35,-.45,-1.4,1.2,.32]]:t==='fighter'?[[1.5,-.45,1.3,1.0,.32],[-1.5,-.45,1.3,1.0,.32],[0,-.4,-3.9,.4,.15]]:[[.85,-.35,.9,.6,.27],[-.85,-.35,.9,.6,.27]];
@@ -705,7 +705,7 @@ function carveCockpit(o,D){const hx=(D?D.sx*.97:.42),loc=[[1,0,0,-hx],[-1,0,0,-h
     c.material=Array.isArray(c.material)?ms.map(m=>clipM(m,wp)):clipM(c.material,wp)})}
 function clipM(m,wp){if(!m||m.transparent)return m;const n=m.clone();n.clippingPlanes=wp;n.clipIntersection=true;n.clipShadows=false;return n}
 function seatedIn(o){return !!(P.ride&&P.ride.obj===o)&&!(o.seq&&(o.seq.kind==='in'?o.seq.t<o.seq.dur-.45:o.seq.t>.45))}
-function carveUpdate(o){if(!o.clip)return;const ins=seatedIn(o);o.ck.updateMatrixWorld(true);const mw=o.ck.matrixWorld;
+function carveUpdate(o){if(!o.clip)return;const ins=seatedIn(o);if(!ins&&o.extCk){carveOutside(o);return}o.ck.updateMatrixWorld(true);const mw=o.ck.matrixWorld;
   o.clip.loc.forEach((p,i)=>{if(ins)o.clip.wp[i].copy(p).applyMatrix4(mw);else o.clip.wp[i].set(new V3(0,1,0),1e6)})}
 function buildCockpit(o){const t=o.type,ck=grp();ck.position.set(...o.C.eye);o.g.add(ck);o.ck=ck;
   const frame=M(t==='biplane'?0x4a3a2a:0x2a2d30,{r:.55,m:t==='biplane'?0:.5}),dark=M(0x18191a,{r:.8}),leather=M(0x3a2618,{r:.9}),
@@ -1274,5 +1274,124 @@ const _ia=G.interact;G.interact=function(){if(PL&&PL.seq)return true;if(CV&&!P.r
   if(nearPlane()){if(!PL.seq)startBoard(PL);return true}return _ia()};
 const _hp3=G.hurtPlayer;G.hurtPlayer=function(d,dir,src,kind){if(flying()&&P.hp-d*.6<=1){if(!PL.dying){PL.dying=true;P.hp=Math.max(1,Math.min(P.hp,8));G.shake&&G.shake(1);AU.cannon(PL.x,PL.y,PL.z,1);G.explosion(PL.x,PL.y,PL.z,.8);
     G.banner&&G.banner("You're going down!",'Your plane is on fire. Press E to eject!')}return}return _hp3(d,dir,src,kind)};
+
+
+/* ================= the cockpit seen from outside, and a real crewman who climbs in and out ================= */
+// jet flight helmet: grey shell, smoked visor, visor knobs, rubber oxygen mask on bayonet fittings, ribbed hose
+let HOSE_T=null;function hoseTex(){if(HOSE_T)return HOSE_T;const c=document.createElement('canvas');c.width=64;c.height=8;const x=c.getContext('2d');for(let i=0;i<64;i++){const v=Math.round(30+22*(.5+.5*Math.cos(i/64*PI*2*4)));x.fillStyle=`rgb(${v},${v},${v+2})`;x.fillRect(i,0,1,8)}
+  HOSE_T=new THREE.CanvasTexture(c);HOSE_T.wrapS=HOSE_T.wrapT=THREE.RepeatWrapping;HOSE_T.repeat.set(26,1);return HOSE_T}
+function flightHelmet(col){const g=grp(),sh=M(col,{r:.32,m:.05}),bk=M(0x141516,{r:.55}),rub=M(0x1c1d1f,{r:.75}),gry=M(0x8a8e8c,{r:.6}),od=M(0x6a7458,{r:.9,map:A.tex.fabric}),metal=M(0x2a2c2e,{m:.7,r:.35});
+  // shell: a rounded dome that comes down over the ears and the back of the neck
+  const s=A.mesh(new THREE.SphereGeometry(.172,26,18,0,PI*2,0,PI*.64),sh,g,0,.115,-.012);s.scale.set(.98,1.04,1.1);
+  const back=A.mesh(new THREE.SphereGeometry(.17,20,10,PI*.62,PI*.76,PI*.55,PI*.2),sh,g,0,.115,-.012);back.scale.set(.98,1.04,1.1);
+  // edge roll and the visor housing on the brow
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(.17,.009,6,30,PI*1.1),bk);rim.rotation.set(PI/2,0,PI*.95);rim.position.set(0,.03,-.02);rim.scale.set(1,1.12,1);g.add(rim);
+  const vh=A.mesh(new THREE.SphereGeometry(.178,24,8,PI*.18,PI*.64,PI*.16,PI*.12),sh,g,0,.115,-.012);vh.scale.set(.98,1.04,1.1);
+  // dark visor down over the eyes
+  const vm=new THREE.MeshStandardMaterial({color:0x0b0d10,roughness:.06,metalness:.85,envMapIntensity:1.4,transparent:true,opacity:.93});
+  const vz=A.mesh(new THREE.SphereGeometry(.184,26,12,PI*.16,PI*.68,PI*.27,PI*.25),vm,g,0,.115,-.012);vz.scale.set(.98,1.04,1.1);
+  // visor pivot knobs and guard plates
+  for(const sd of[-1,1]){const k=cyl(.033,.033,.022,bk,g,sd*.17,.11,.005,16);k.rotation.z=PI/2;const kn=cyl(.012,.012,.03,rub,g,sd*.18,.11,.005,8);kn.rotation.z=PI/2;
+    const pl=box(.008,.05,.03,metal,g,sd*.168,.165,.07);pl.rotation.x=.5;const ear=box(.01,.07,.035,rub,g,sd*.168,.045,.0);ear.rotation.x=-.25;
+    // bayonet receivers and the mask strap
+    box(.014,.035,.03,bk,g,sd*.155,.0,.085);const st=box(.006,.016,.1,od,g,sd*.12,.035,.105);st.rotation.y=sd*.55}
+  // the mask: a rubber cup with a grey liner, the valve at the bottom
+  const mk=grp();mk.position.set(0,-.005,.155);g.add(mk);const cup=new THREE.Mesh(new THREE.SphereGeometry(.065,16,12,0,PI*2,0,PI*.55),rub);cup.rotation.x=PI/2+.15;cup.scale.set(1,1.25,.9);mk.add(cup);
+  const lin=new THREE.Mesh(new THREE.TorusGeometry(.058,.008,6,18),gry);lin.rotation.x=.15;lin.scale.set(1,1.25,1);lin.position.z=-.01;mk.add(lin);
+  const vl=cyl(.022,.026,.05,bk,mk,0,-.06,.04,12);vl.rotation.x=.5;box(.04,.04,.03,bk,mk,-.05,-.02,.035);
+  g.userData.maskEnd=new V3(0,-.085,.19);g.traverse(o=>{if(o.isMesh)o.castShadow=true});return g}
+G.flightHelmet=flightHelmet;
+function hoseMesh(pts){const c=new THREE.CatmullRomCurve3(pts);return new THREE.TubeGeometry(c,22,.014,7,false)}
+
+// a real soldier model wearing your side's flight kit, posed by hand
+function crewFig(){const u=G.spawn(0,'rifle',0,0,{style:'hold',dressDiv:G.div||null});const i=G.units.indexOf(u);if(i>=0)G.units.splice(i,1);
+  if(u.root.parent)u.root.parent.remove(u.root);const sc0=u.root.scale.clone();u.root.scale.setScalar(1);const J=u.J;if(J.wpn)J.wpn.scale.setScalar(1e-4);const rest={};for(const k in J)if(J[k]&&J[k].isBone)rest[k]=J[k].quaternion.clone();
+  const f={u,J,rest,root:u.root,cur:{},sc0};return f}
+const _e=new THREE.Euler(),_q2=new THREE.Quaternion();
+function poseSet(f,D){for(const k in f.rest){const d=D[k]||[0,0,0];f.J[k].quaternion.copy(f.rest[k]).multiply(_q2.setFromEuler(_e.set(d[0],d[1],d[2])))}}
+function poseMix(a,b,t){const o={};for(const k of new Set([...Object.keys(a),...Object.keys(b)])){const x=a[k]||[0,0,0],y=b[k]||[0,0,0];o[k]=[lerp(x[0],y[0],t),lerp(x[1],y[1],t),lerp(x[2],y[2],t)]}return o}
+const PS={sit:{lth:[-1.45,0,.08],rth:[-1.45,0,-.08],lkn:[1.35,0,0],rkn:[1.35,0,0],spine:[.04,0,0],rsh:[-.62,0,.06],rel:[-.85,0,0],lsh:[-.55,0,-.12],lel:[-.9,0,0]},
+  stand:{lsh:[.05,0,-.06],rsh:[.05,0,.06],lel:[-.15,0,0],rel:[-.15,0,0]},
+  don:{lth:[-1.45,0,.08],rth:[-1.45,0,-.08],lkn:[1.35,0,0],rkn:[1.35,0,0],spine:[.02,0,0],lsh:[-2.75,0,-.35],rsh:[-2.75,0,.35],lel:[-1.35,0,0],rel:[-1.35,0,0],neck:[.1,0,0]},
+  sill:{lth:[-1.5,0,.3],rth:[-.35,0,0],lkn:[1.5,0,0],rkn:[.3,0,0],spine:[.35,0,0],lsh:[-1.1,0,-.1],rsh:[-1.1,0,.1],lel:[-.4,0,0],rel:[-.4,0,0]},
+  rise:{lth:[-.9,0,.08],rth:[-.9,0,-.08],lkn:[.9,0,0],rkn:[.9,0,0],spine:[.3,0,0],lsh:[-.6,0,-.2],rsh:[-.6,0,.2],lel:[-.5,0,0],rel:[-.5,0,0]}};
+const walkP=ph=>{const s=Math.sin(ph);return{lth:[s*.5,0,0],rth:[-s*.5,0,0],lkn:[Math.max(0,-s)*.7+.08,0,0],rkn:[Math.max(0,s)*.7+.08,0,0],lsh:[-s*.4,0,-.06],rsh:[s*.4,0,.06],lel:[-.3,0,0],rel:[-.3,0,0],spine:[.05,0,0]}};
+const climbP=ph=>{const s=Math.sin(ph);return{lsh:[-2.45+s*.35,0,-.15],rsh:[-2.45-s*.35,0,.15],lel:[-.55,0,0],rel:[-.55,0,0],lth:[-.85+s*.5,0,.05],rth:[-.85-s*.5,0,-.05],lkn:[1.05-s*.35,0,0],rkn:[1.05+s*.35,0,0],spine:[.12,0,0]}};
+
+// the crewman of the player's plane: sits in his seat group so ejection carries him
+function seatedRoot(f){// root offset that puts the seated head where the old figure's head was
+  if(f.sitOff)return f.sitOff;poseSet(f,PS.sit);const osc=f.root.scale.x;f.root.scale.setScalar(1);f.root.position.set(0,0,0);f.root.rotation.set(0,0,0);f.root.updateMatrixWorld(true);
+  const h=f.root.worldToLocal(f.J.head.getWorldPosition(new V3()));f.root.scale.setScalar(osc);f.sitOff=new V3(0,.06,0).sub(h.divideScalar(f.sc||1));return f.sitOff}
+function attachCrew(o){if(!o.bot||o.fig||o.type==='biplane')return;const f=crewFig();o.fig=f;const sg=o.bot;sg.traverse(c=>{if(c.isMesh)c.visible=false});f.sc=sg.scale.x||1;sg.add(f.root);sg.userData.fig=f;
+  const jet=o.type==='jet';f.helm=jet?flightHelmet((G.war&&G.war.s<1985)?0xdcdcd4:0x8c9094):null;if(f.helm){f.helm.visible=false;f.J.lhd.add(f.helm);f.helm.position.set(0,-.12,.06);f.helm.rotation.set(.3,0,0)}
+  f.root.position.copy(seatedRoot(f));f.root.scale.setScalar(1/f.sc);poseSet(f,PS.sit);seatHelmet(f);f.st='seat'}
+function seatHelmet(f){if(!f.helm)return;f.J.head.add(f.helm);f.helm.position.set(0,0,0);f.helm.rotation.set(0,0,0);f.helm.visible=true;f.helmOn=1}
+function handHelmet(f){if(!f.helm)return;f.J.lhd.add(f.helm);f.helm.position.set(0,-.13,.05);f.helm.rotation.set(.4,0,PI/2);f.helm.visible=true;f.helmOn=0;if(f.hose)f.hose.visible=false}
+// plane-local points of the route between the deck and the seat
+function crewRoute(o){const l=o.lad,sd=l?l.side:1,gh=GEARH[o.type]||1.9,sg=o.bot.position,top=l?l.T:new V3(sd*.55,o.C.eye[1]-.42,o.C.eye[2]),base=l?l.B:new V3(top.x+sd*.95,-gh,top.z);
+  return{sd,D:new V3(base.x+sd*2.4,-gh,base.z+2.2),B:new V3(base.x+sd*.42,-gh,base.z),T:new V3(top.x+sd*.36,top.y-.62,top.z),S:new V3(sd*.12,top.y+.02,top.z),Z:new V3(sg.x,top.y+.02,sg.z)}}
+const toSeat=(o,v)=>{o.g.updateMatrixWorld(true);return o.bot.worldToLocal(o.g.localToWorld(v.clone()))};
+function crewPlace(o,f,feet,yaw){f.root.position.copy(toSeat(o,feet));f.root.rotation.set(0,yaw,0)}
+function crewStart(o,kind){const f=o.fig;if(!f)return;f.st=kind;f.t=0;f.steps=0;if(kind==='board'){handHelmet(f);o.bot.rotation.set(0,0,0)}}
+G.crewStart=crewStart;
+function crewTick(o,dt){const f=o.fig;if(!f||!o.bot)return;const R=crewRoute(o),sd=R.sd,face=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z),e=t=>t*t*(3-2*t);
+  if(f.st==='board'){if(!o.lad){crewPlace(o,f,R.D,face(R.D,R.B));poseSet(f,PS.stand);return}f.t+=dt;const t=f.t,a=1.7,b=a+1.9,c=b+.8,d=c+.6,h=d+.5,k=h+1.3;
+    if(t<a){const p=R.D.clone().lerp(R.B,e(t/a));crewPlace(o,f,p,face(R.D,R.B));poseSet(f,walkP(t*8.5));stepT(f,t*8.5/PI,o)}
+    else if(t<b){const q=(t-a)/(b-a),p=R.B.clone().lerp(R.T,q);crewPlace(o,f,p,-sd*PI/2);poseSet(f,climbP(q*PI*7));stepT(f,q*7,o,'metal')}
+    else if(t<c){const q=e((t-b)/(c-b)),p=R.T.clone().lerp(R.S,q);p.y+=Math.sin(q*PI)*.25;crewPlace(o,f,p,-sd*PI/2*(1-q));poseSet(f,PS.sill)}
+    else if(t<d){const q=e((t-c)/(d-c)),p=R.S.clone().lerp(R.Z,q);crewPlace(o,f,p,0);poseSet(f,poseMix(PS.stand,PS.rise,q))}
+    else if(t<h){const q=e((t-d)/(h-d)),so=seatedRoot(f),p0=toSeat(o,R.Z);f.root.position.copy(p0.lerp(so,q));f.root.rotation.set(0,0,0);poseSet(f,poseMix(PS.rise,PS.sit,q))}
+    else if(t<k){const q=(t-h)/(k-h);f.root.position.copy(seatedRoot(f));if(q>.35&&!f.helmOn&&f.helm){seatHelmet(f);f.helm.position.y=.22;AU.mech&&AU.mech('click')}if(f.helmOn)f.helm.position.y=Math.max(0,.22*(1-(q-.35)/.45));poseSet(f,f.helm?poseMix(PS.sit,PS.don,Math.sin(Math.min(1,q)*PI)):PS.sit)}
+    else{f.st='seat';if(!f.helmOn)seatHelmet(f);f.helm&&(f.helm.position.y=0);poseSet(f,PS.sit);f.root.position.copy(seatedRoot(f))}
+    return}
+  if(f.st==='exit'){f.t+=dt;const t=f.t,a=.7,b=a+.6,c=b+.8,d=c+1.7,h=d+1.2;if(f.hose)f.hose.visible=false;
+    if(t<a){const q=e(t/a),p0=seatedRoot(f).clone(),p1=toSeat(o,R.Z);f.root.position.copy(p0.lerp(p1,q));f.root.rotation.set(0,0,0);poseSet(f,poseMix(PS.sit,PS.rise,q))}
+    else if(t<b){const q=e((t-a)/(b-a)),p=R.Z.clone().lerp(R.S,q);crewPlace(o,f,p,-sd*PI/2*q);poseSet(f,poseMix(PS.rise,PS.stand,q))}
+    else if(t<c){const q=e((t-b)/(c-b)),p=R.S.clone().lerp(R.T,q);p.y+=Math.sin(q*PI)*.25;crewPlace(o,f,p,-sd*PI/2);poseSet(f,PS.sill)}
+    else if(t<d){const q=(t-c)/(d-c),p=R.T.clone().lerp(R.B,q);crewPlace(o,f,p,-sd*PI/2);poseSet(f,climbP((1-q)*PI*7));stepT(f,q*7,o,'metal')}
+    else if(t<h){const q=e((t-d)/(h-d)),p=R.B.clone().lerp(R.D,q);crewPlace(o,f,p,face(R.B,R.D));poseSet(f,walkP(q*10));stepT(f,q*10/PI,o)}
+    else{f.st='out';o.g.updateMatrixWorld(true);const w=o.bot.localToWorld(f.root.position.clone());o.bot=null;o.botOut=true;if(f.hose)f.hose.visible=false;if(f.helm)f.helm.visible=false;
+      // the same man walks off and fights: hand him back to the battle as a soldier
+      const u=f.u,y=G.H(w.x,w.z);f.root.parent&&f.root.parent.remove(f.root);G.world.add(f.root);poseSet(f,{});if(f.J.wpn)f.J.wpn.scale.setScalar(1);f.root.scale.copy(f.sc0);
+      u.x=w.x;u.z=w.z;u.y=y;u.vx=u.vz=0;u.yaw=Math.atan2(w.x-o.x,w.z-o.z);f.root.position.set(w.x,y,w.z);f.root.rotation.set(0,u.yaw,0);u.alive=true;u.hp=100;G.units.push(u);G.banner&&G.banner('Crewman out','Your crewman climbs down and joins the fight.')}
+    return}
+  if(f.st==='seat'){// strapped in: looks around, hands on the controls, the mask hose runs down to the console
+    const t=G.time+o.x*.01;f.J.head.rotation.y=Math.sin(t*.37)*.5+Math.sin(t*1.3)*.08;f.J.head.rotation.x=Math.sin(t*.23+1)*.1;
+    if(f.helmOn&&f.helm){if(!f.hose){f.hose=new THREE.Mesh(hoseMesh([new V3(),new V3(0,-.1,0),new V3(0,-.2,0)]),M(0xffffff,{map:hoseTex(),r:.7}));f.hose.castShadow=false;o.bot.add(f.hose)}
+      f.hose.visible=true;o.g.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(o.bot.matrixWorld).invert(),m0=f.helm.localToWorld(f.helm.userData.maskEnd.clone()).applyMatrix4(inv);
+      const end=new V3(-.24,-.62,.3),mid1=m0.clone().add(new V3(-.02,-.16,.02)),mid2=new V3(-.16,-.45,.22);f.hose.geometry.dispose();f.hose.geometry=hoseMesh([m0,mid1,mid2,end])}}}
+function stepT(f,n,o,k){const i=Math.floor(n);if(i!==f.steps){f.steps=i;if(AU.mech&&o.bot){const w=o.bot.getWorldPosition(new V3());AU.mech(k==='metal'?'click':'out',w.x,w.y,w.z)}}}
+// the player's own figure never shows; only the crewman and the cockpit tub do
+const _pa=plAnim;plAnim=function(o,dt){const was=o._pf===G.time;_pa(o,dt);if(was)return;if(o===PL&&o.clip&&!seatedIn(o))carveOutside(o);if(!o.fig)return;if(o.bot)o.bot.rotation.set(0,0,0);crewTick(o,dt)};
+const _bo=botOut;botOut=function(o,lp){if(o.fig&&o.fig.st==='seat'&&o.bot){crewStart(o,'exit');return}return _bo(o,lp)};
+
+// the cockpit as you see it from outside: a dark tub, side consoles, the panel coaming and both ejection seats
+function cockpitExterior(o){if(o.type==='biplane'||!o.cano||o.extCk)return;const c=o.cano,g=grp(),dk=M(0x1b1d20,{r:.85}),wall=M(0x24272b,{r:.8,map:A.tex.metal}),gr=M(0x2c3034,{r:.7,m:.2}),pan=M(0x121315,{r:.45}),
+  w=c[3]*.86,L=c[5]*1.72,sill=c[1]-.02,fl=sill-.78;o.g.add(g);o.extCk={g,own:null,box:{x:w+.02,y0:fl-.04,y1:sill+1.2,z0:c[2]-L/2-.02,z1:c[2]+L/2+.02,cx:c[0]}};
+  box(w*2,.04,L,dk,g,c[0],fl,c[2]);                                   // floor
+  for(const sd of[-1,1]){box(.03,sill-fl,L,wall,g,c[0]+sd*w,(sill+fl)/2,c[2]);  // side walls
+    box(.16,.08,L*.9,gr,g,c[0]+sd*(w-.09),sill-.3,c[2]);                         // side consoles
+    for(let i=0;i<10;i++)box(.025,.014,.025,i%3?M(0xc8c8c0,{r:.5}):M(0xd8b020,{r:.5}),g,c[0]+sd*(w-.09)+rand(-.04,.04),sill-.25,c[2]-L*.42+i*L*.09);
+    box(.06,.05,L,M(0x15171a,{r:.6}),g,c[0]+sd*(w+.01),sill,c[2])}              // canopy sill rails
+  for(const z of[c[2]-L/2,c[2]+L/2])box(w*2,sill-fl,.03,wall,g,c[0],(sill+fl)/2,z);
+  const seats=o.m.seats||[];
+  for(const st of seats){const pz=st.position.z+.68;if(pz<c[2]+L/2){const pn=box(w*1.8,.3,.06,pan,g,c[0],sill-.12,pz);pn.rotation.x=-.25;box(w*1.85,.06,.2,dk,g,c[0],sill+.05,pz+.02);
+      for(let i=0;i<3;i++)box(.16,.12,.005,M(0x0d1a12,{r:.2,emissive:0x0a2a14,emissiveIntensity:.6}),g,c[0]-.2+i*.2,sill-.1,pz-.04)}
+    const se=seatModel();se.position.set(st.position.x,fl+.02,st.position.z-.05);g.add(se);if(st.name==='pilotMe')o.extCk.own=se}
+  g.traverse(m=>{if(m.isMesh){m.castShadow=false;m.receiveShadow=true}})}
+// with nobody seated, open the fuselage skin over the whole tub so you can look in from outside
+function carveOutside(o){if(!o.clip||!o.extCk)return;const b=o.extCk.box;o.g.updateMatrixWorld(true);const mw=o.g.matrixWorld,P0=[[1,0,0,-(b.cx+b.x)],[-1,0,0,b.cx-b.x],[0,1,0,-b.y1],[0,-1,0,b.y0],[0,0,1,-b.z1],[0,0,-1,b.z0]];
+  P0.forEach((a,i)=>{o.clip.wp[i].set(new V3(a[0],a[1],a[2]),a[3]).applyMatrix4(mw)})}
+const _cvX=canopyVis;canopyVis=function(){_cvX();if(PL&&PL.extCk){const ins=!!PL._ins;if(PL.extCk.ins===ins)return;PL.extCk.ins=ins;if(PL.ck)PL.ck.visible=ins;if(PL.extCk.own)PL.extCk.own.visible=!ins;PL.extCk.g.children.forEach(m=>{if(m.isMesh)m.visible=!ins})}};
+G.cockpitExterior=cockpitExterior;
+
+// deck hands walk clear of the take-off path once the ladder comes away
+function clearDeck(dt){const c=CV;if(!c||!PL||!PL.cleared)return;const ox=c.g.position.x,oz=c.g.position.z,half=(PL.type==='jet'?6:7)+2.5;
+  for(const u of c.crew){if(u.role==='dir'&&u.cleared)continue;const wx=ox+u.root.position.x,wz=oz+u.root.position.z;
+    if(u.goX==null){if(Math.abs(wx-PL.x)<half&&wz<PL.z+4){const s=wx<PL.x?-1:1;u.goX=PL.x-ox+s*(half+rand(1.5,3.5));u.walkPh=0}else{u.goX=false}}
+    if(u.goX===false||u.goX==null)continue;const dx=u.goX-u.root.position.x;if(Math.abs(dx)<.05){if(!u.stopped){u.stopped=1;u.root.rotation.y=dx>0?-PI/2:PI/2;const J=u.J;['lth','rth','lkn','rkn'].forEach(k=>J[k]&&(J[k].rotation.x=0))}continue}
+    const st=Math.sign(dx)*Math.min(Math.abs(dx),dt*3.4);u.root.position.x+=st;u.root.rotation.y=Math.sign(dx)*PI/2;u.walkPh=(u.walkPh||0)+dt*10;const s=Math.sin(u.walkPh),J=u.J;
+    if(J.lth){J.lth.rotation.x=s*.55;J.rth.rotation.x=-s*.55;J.lkn.rotation.x=Math.max(0,-s)*.8;J.rkn.rotation.x=Math.max(0,s)*.8}if(J.lsh&&u.role!=='dir'){J.lsh.rotation.x=-s*.45;J.rsh.rotation.x=s*.45}}}
+G.clearDeck=clearDeck;
 
 })();

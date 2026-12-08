@@ -299,7 +299,7 @@ const dressFor=(w,div)=>{if(!div)return null;const id=div.id,n=div.n||'',y=w.s,e
     else if(/waist/i.test(n))d={u:0x6a4a2a,l:0x5a4a32,h:'flyhelm',hc:0x4a3020,x:['flak','harness'],vc:0x4a5034,nogear:1};
     else if(era<=4)d={u:0x5a3a22,l:0x6a5a3c,h:'flyhelm',hc:0x4a3020,x:['scarf'],nogear:1};
     else if(y<1950)d={u:0x5a3a24,l:0x9a8a62,h:'flyhelm',hc:0x4a3020,x:['lifevest','harness','scarf'],vc:0xc8a830,nogear:1};
-    else d={u:0x6a6e52,l:0x6a6e52,h:'jethelm',hc:y<1985?0xdcdcd4:0x5a6050,x:['harness','survest','gsuit'],nogear:1};break;
+    else d={u:0x6a6e52,l:0x6a6e52,h:'bare',hc:y<1985?0xdcdcd4:0x5a6050,x:['harness','survest','gsuit'],nogear:1,jet:1};break;
   case'navy':
     if(era===2)d={u:0x2a3a6a,l:0xe8e4d8,h:'roundhat',hc:0x1a1a1a,x:['scarf'],sc:0x1a1a1a,kit:'frock',nogear:1};
     else if(era===3)d={u:0x1e2a4a,l:0x1e2a4a,h:'cap',hc:0x1a2240,x:['scarf'],sc:0x1a1a1a,nogear:1};
