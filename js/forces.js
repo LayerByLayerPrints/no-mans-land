@@ -844,15 +844,13 @@ function flyMove(o,dt){if(!dt||o.crashed)return;if(o.gearG&&o.gear!==o.gearT){o.
     rc=lvl*(1-bl)+agg*bl;
     if(ctl&&RL!=='wso'){const kr=(k.KeyD?1:0)-(k.KeyA?1:0);if(kr)rc=kr}}
   else{pc=-.25;rc=.7}
-  // flight assist (J toggles): no stalls, pulls up before the ground, levels the wings, brings you back to the island
+  // flight assist (J toggles): no stalls, levels the wings, brings you back to the island
   if(G.fAssist===undefined)G.fAssist=true;
-  if(ctl&&k.KeyJ&&!o.jWas){G.fAssist=!G.fAssist;G.banner&&G.banner(G.fAssist?'Flight assist on':'Flight assist off',G.fAssist?'Stall protection, automatic pull-up near the ground and wing levelling. J to turn off.':'Full manual control. You can stall and crash. J to turn the assist back on.')}o.jWas=ctl&&!!k.KeyJ;
+  if(ctl&&k.KeyJ&&!o.jWas){G.fAssist=!G.fAssist;G.banner&&G.banner(G.fAssist?'Flight assist on':'Flight assist off',G.fAssist?'Stall protection and wing levelling. J to turn off.':'Full manual control. You can stall and crash. J to turn the assist back on.')}o.jWas=ctl&&!!k.KeyJ;
   o.fa=null;if(ctl&&RL!=='wso'&&G.fAssist&&!o.dying&&o.gear<.5){
     const C0=o.C;if(o.spd<C0.vmin*1.15){o.thr=Math.min(1,o.thr+dt*1.5);if(pc>0)pc*=clamp((o.spd-C0.vmin*.9)/(C0.vmin*.25),0,1);o.fa='SPEED'}
-    // look ahead along the flight path for terrain or sea
-    const vv=new V3(f.x*o.spd,f.y*o.spd,f.z*o.spd);let need=0;for(const t of[.6,1.2,2,3]){const px=o.x+vv.x*t,pz=o.z+vv.z*t,py=o.y+vv.y*t,gh2=Math.max(G.SEA,G.H(px,pz));const m=py-gh2-18-o.spd*.12;if(m<0)need=Math.max(need,clamp(-m/40+.5,.5,1)*(t<1.5?1:.8))}
-    if(need>0){rc=clamp(rt.y*3.5,-1,1)*(up.y<.2?1:.6)+(up.y<0?Math.sign(rc||1):0);pc=up.y>0?Math.max(pc,need):pc;o.fa='PULL UP';if(up.y>.3){o.aim.lerp(new V3(f.x,Math.max(f.y,.35),f.z).normalize(),Math.min(1,dt*4));aimAngles(o)}}
-    else{const L2=o.aim.clone().applyQuaternion(o.q.clone().invert());if(Math.acos(clamp(L2.z,-1,1))<.12){rc=lerp(rc,clamp(rt.y*3,-1,1),.6)}}
+    const need=0;   // no automatic pull-up: you fly into the ground if you don't pull up yourself
+    {const L2=o.aim.clone().applyQuaternion(o.q.clone().invert());if(Math.acos(clamp(L2.z,-1,1))<.12){rc=lerp(rc,clamp(rt.y*3,-1,1),.6)}}
     const dI=Math.hypot(o.x,o.z+45);if(dI>4200&&!need){const back=new V3(-o.x,0,-(o.z+45)).normalize();back.y=.05;o.aim.lerp(back.normalize(),Math.min(1,dt*.8));aimAngles(o);o.fa=o.fa||'RETURNING'}}
   const aglA=o.y-Math.max(G.SEA,G.H(o.x,o.z));o.assist=ctl&&(RL!=='wso'||o.aiLand)&&o.gear>.98&&!o.dying&&aglA<110&&(o.vy||0)<=3;
   if(o.assist){const near=clamp((110-aglA)/60,0,1),kr=RL==='wso'?0:(k.KeyD?1:0)-(k.KeyA?1:0);if(!kr)rc=lerp(rc,clamp(rt.y*3,-1,1),near);
