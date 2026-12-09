@@ -56,7 +56,7 @@ function buildGun(){if(gun)vm.remove(gun);{const f=document.getElementById('fmod
   gun.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});vm.add(gun);
   if(gp.mag)gp.magRest=gp.mag.position.clone();if(gp.rod)gp.rodRest=gp.rod.position.clone();if(gp.string)gp.strRest=gp.string.position?gp.string.position.clone():null;if(gp.arrow)gp.arrowRest=gp.arrow.position.clone()}
 G.pw=()=>{if(G.div&&G.div.w)return G.div.w;const NG=window.NMLGUNS,a=NG&&G.war&&G.war.era>=2?NG.armsFor(G.war,0):null,f=a&&a.r?NG.famOf(a.r):null;return f&&WEAPONS[f]?f:ERAS[G.war.era].w};G.pm=()=>(G.div&&G.div.m)||ERAS[G.war.era].m;
-G.equip=function(slot){P.slot=slot||0;if(props.gren){props.gren.parent&&props.gren.parent.remove(props.gren);delete props.gren}weap=WEAPONS[G.pw()];P.melee=MELEE[G.pm()];buildArms();buildGun();if(!vm.parent)G.cam.add(vm)};
+G.equip=function(slot){const wasSlot=P.slot;P.slot=slot||0;if(P.slot&&!wasSlot&&G.war&&AU.draw&&MELEE[G.pm()]&&MELEE[G.pm()].type==='sword')AU.draw();if(props.gren){props.gren.parent&&props.gren.parent.remove(props.gren);delete props.gren}weap=WEAPONS[G.pw()];P.melee=MELEE[G.pm()];buildArms();buildGun();if(!vm.parent)G.cam.add(vm)};
 
 /* ---------------- spawn ---------------- */
 G.spawnPlayer=function(x,z,yaw){Object.assign(P,{x,z,y:G.H(x,z),vy:0,vx:0,vz:0,yaw,pitch:0,eye:1.65,stance:0,crouch:0,prone:0,hp:100,stam:100,alive:true,moving:false,lean:0,ads:0,slot:0,breath:1,climb:0,held:false,swayX:0,swayY:0,
@@ -75,9 +75,9 @@ G.hurtPlayer=function(d,dir,src,kind){if(!P.alive||G.god)return;
 function tryMove(nx,nz){const fl=G.floorAt(nx,nz,P.y),step=P.y<=P.ground+.02?.5:.95;if(fl>P.y+step)return false;return true}
 function movement(dt){
   const sprintKey=keys.ShiftLeft||keys.ShiftRight;let mx=(keys.KeyD?1:0)-(keys.KeyA?1:0),mz=(keys.KeyS?1:0)-(keys.KeyW?1:0);const l=Math.hypot(mx,mz);if(l){mx/=l;mz/=l}
-  P.sprint=sprintKey&&mz<0&&P.stance===0&&P.stam>5&&P.state!=='reload'&&P.ads<.3&&!G.mouse.l;
+  P.sprint=!P.swim&&sprintKey&&mz<0&&P.stance===0&&P.stam>5&&P.state!=='reload'&&P.ads<.3&&!G.mouse.l;
   if(P.sprint){P.stam=Math.max(0,P.stam-16*dt);if(P.state==='draw')P.state='ready'}else P.stam=Math.min(100,P.stam+(l?9:15)*dt);
-  const tired=P.stam<25?.82+P.stam/25*.18:1,base=P.stance===2?.8:P.stance===1?2.1:P.sprint?6.6*tired:3.9;const sp=base*(1-P.ads*.5)*(P.state==='reload'&&weap.type==='musket'?.5:1)*(mz>0?.82:1)*(P.hp<35?.85:1);
+  const tired=P.stam<25?.82+P.stam/25*.18:1,base=P.stance===2?.8:P.stance===1?2.1:P.sprint?6.6*tired:3.9;const sp=(P.swim?(sprintKey?2.6:1.9)/base:1)*base*(1-P.ads*.5)*(P.state==='reload'&&weap.type==='musket'?.5:1)*(mz>0?.82:1)*(P.hp<35?.85:1);
   let inWire=false;for(const w of G.wire)if(P.x>w.x0&&P.x<w.x1&&P.z>w.z0&&P.z<w.z1){inWire=true;break}
   const s=Math.sin(P.yaw),c=Math.cos(P.yaw);const tx=(mx*c+mz*s)*sp*(inWire?.35:1),tz=(-mx*s+mz*c)*sp*(inWire?.35:1);
   const air=P.y>P.ground+.05,acc=air?1.6:(Math.hypot(tx,tz)<Math.hypot(P.vx,P.vz)?11:P.sprint?5.5:8.5);P.vx+=(tx-P.vx)*Math.min(1,acc*dt);P.vz+=(tz-P.vz)*Math.min(1,acc*dt);
@@ -92,11 +92,13 @@ function movement(dt){
   if(P.jumpAir&&P.vy<2&&P.stance===0){const hs=Math.hypot(P.vx,P.vz);if(hs>1.2){const ux=P.vx/hs,uz=P.vz/hs,below=G.floorAt(P.x,P.z,P.y+.3);
     for(let d=.3;d<=.9;d+=.15){const fl=G.floorAt(P.x+ux*d,P.z+uz*d,P.y+1.9);if(fl>P.y-.35&&fl<P.y+1.6&&fl>below+.7){const x1=P.x+ux*(d+.35),z1=P.z+uz*(d+.35);P.mantle={t:0,x0:P.x,z0:P.z,y0:P.y,x1,z1,y1:G.floorAt(x1,z1,fl+.6)};P.jumpAir=false;AU.step(G.war.t,true);return}}}}
   P.ground=G.floorAt(P.x,P.z,P.y+.3);
+  // deep water: you swim, floating with your head above the surface
+  {const L=G.L&&G.L(),wd=L&&L.sea&&!G.carrier?G.SEA-P.ground:0,was=P.swim;P.wade=wd>.15?Math.min(1,wd/1.3):0;P.swim=wd>1.3;if(P.swim){P.ground=G.SEA-1.32;if(P.stance)P.stance=0;if(!was){AU.splash&&AU.splash(P.x,G.SEA,P.z,1);P.vy*=.2}}else if(was)AU.splash&&AU.splash(P.x,G.SEA,P.z,.5)}
   P.vy-=15*dt;P.y+=P.vy*dt;
-  if(P.y<=P.ground){if(P.vy<-6){P.land=Math.min(1,-P.vy/12);AU.step(G.war.t,true)}P.y=P.ground;P.vy=0;P.jumpAir=false;if(keys.Space&&!P.jumpLock&&P.stance===0&&P.stam>8){const run=Math.hypot(P.vx,P.vz);P.vy=run>5?5.3:4.9;if(run>1.5){const k=Math.min(1.25,(run+1.2)/run);P.vx*=k;P.vz*=k}P.jumpLock=true;P.jumpAir=true;P.stam-=8}}
+  if(P.y<=P.ground){if(P.vy<-6){P.land=Math.min(1,-P.vy/12);AU.step(G.war.t,true)}P.y=P.ground;P.vy=0;P.jumpAir=false;if(keys.Space&&!P.jumpLock&&P.stance===0&&P.stam>8&&!P.swim){const run=Math.hypot(P.vx,P.vz);P.vy=run>5?5.3:4.9;if(run>1.5){const k=Math.min(1.25,(run+1.2)/run);P.vx*=k;P.vz*=k}P.jumpLock=true;P.jumpAir=true;P.stam-=8}}
   if(!keys.Space)P.jumpLock=false;
   const spd=Math.hypot(P.vx,P.vz);P.moving=spd>.5;
-  if(!air&&spd>.5){P.bob+=dt*spd*(P.sprint?1.55:1.9);const st=Math.floor(P.bob/Math.PI);if(st!==P.lastStep){P.lastStep=st;AU.step(G.war.t,P.sprint)}}
+  if(!air&&spd>.5){P.bob+=dt*spd*(P.sprint?1.55:1.9);const st=Math.floor(P.bob/Math.PI);if(st!==P.lastStep){P.lastStep=st;if(P.wade&&AU.splash)AU.splash(P.x,G.SEA,P.z,P.swim?.7:.25+P.wade*.3);else AU.step(G.war.t,P.sprint)}}
   const target=P.stance===2?.42:P.stance===1?1.08:1.66;P.eye+=(target-P.eye)*Math.min(1,dt*(P.stance===2?3:9));P.prone=lerp(P.prone,P.stance===2?1:0,Math.min(1,dt*3));
   P.lean=lerp(P.lean,P.stance===2?0:(keys.KeyE?1:0)-(keys.KeyQ?1:0),Math.min(1,dt*8));
 }
@@ -130,16 +132,20 @@ function weaponUpdate(dt){
     if(P.st>=1){const n=Math.min(w.mag-P.mag,P.res);P.mag+=n;P.res-=n;P.state='ready';if(gp.arrow)gp.arrow.visible=true}return}
   if(P.state==='cycle'){P.st+=dt/.72;if(P.st>.35&&boltShot){boltShot=false;AU.mech('bolt');const e=(gp.eject||gp.muzzle).getWorldPosition(new V3()),r=new V3(1,.6,0).applyQuaternion(G.cam.quaternion);G.casings.push({x:e.x,y:e.y,z:e.z,vx:r.x*2+P.vx,vy:2,vz:r.z*2+P.vz,rx:0,ry:0,wr:20,t:0})}if(P.st>=1)P.state='ready';return}
   if(P.state==='nock'){P.st+=dt/.5;if(P.st>.5&&gp.arrow)gp.arrow.visible=P.res>0;if(P.st>=1){P.state='ready';if(P.res>0){P.res--;P.mag=1}}return}
-  if(P.state==='swing'){P.st+=dt/P.melee.rate;if(P.st>.38&&!swingHit){swingHit=true;meleeHit()}if(P.st>=1)P.state='ready';return}
+  if(P.state==='swing'){const T=P.melee.type,was=P.st;P.st+=dt/(P.melee.rate*(T==='knife'?1.8:T==='sword'?1.3:1));
+    if(T==='knife'){if(was<.76&&P.st>=.76&&AU.flip)AU.flip();if(was<.3&&P.st>=.3){if(P.mAtk)AU.stab&&AU.stab();else AU.slash&&AU.slash()}}
+    if(T==='sword'&&was<.36&&P.st>=.36){if(P.mAtk)AU.stab&&AU.stab();else AU.slash&&AU.slash(null,0,0,true)}
+    const hitAt=T==='knife'?.42:T==='sword'?.44:.38;if(P.st>hitAt&&!swingHit){swingHit=true;meleeHit()}if(P.st>=1)P.state='ready';return}
   if(P.state==='throw'){P.st+=dt/1.15;if(P.st>.62&&!throwDone){throwDone=true;const o=G.cam.getWorldPosition(new V3()),d=new V3(0,.18,-1).applyQuaternion(G.cam.quaternion).normalize();G.throwGrenade(o.x+d.x*.4,o.y+d.y*.4,o.z+d.z*.4,d.x*15+P.vx,d.y*15+2,d.z*15+P.vz,0,'frag',G.PT)}if(P.st>=1)P.state='ready';return}
   if(P.state==='lock'){P.st+=dt;if(P.st>=w.lock){P.state='ready';fire()}return}
   if(P.state!=='ready'&&P.state!=='draw')return;
   P.block=P.slot&&M.r?1:0;
-  if(P.slot){if(M.pressed&&!P.sprint){P.state='swing';P.st=0;swingHit=false;AU.swing()}return}
+  if(P.slot){if(M.pressed&&!P.sprint&&!P.swim){const T=P.melee.type;P.state='swing';P.st=0;swingHit=false;P.mAtk=(T==='sword'||T==='knife')?(P.mAtk?0:1):0;if(T==='knife')AU.flip&&AU.flip();else if(T!=='sword')AU.swing()}return}
   if(w.type==='bow'){if(M.l&&P.mag>0&&!P.sprint){P.state='draw';const was=P.draw;P.draw=Math.min(1,P.draw+dt/w.draw);if(was===0)AU.mech('string')}
     else if(P.state==='draw'){P.state='ready';if(P.draw>.25)fire();else P.draw=0}
     else P.draw=Math.max(0,P.draw-dt*3);return}
-  if(P.sprint)return;
+  if(P.sprint||P.swim)return;
+  if(G.carrier&&!P.ride){M.pressed=false;return}   // no weapons on the flight deck
   if(M.pressed||(M.l&&w.auto&&!P.semi)){if(P.fireT>0)return;P.fireT=w.rate;if(w.lock&&P.mag>0){P.state='lock';P.st=0;AU.flintPan();const pan=gp.muzzle.getWorldPosition(new V3());G.smoke(pan.x,pan.y,pan.z,{s:.3,s1:1.5,life:2,a:.4,c:.85});return}fire()}
 }
 function meleeHit(){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);let best=null,bd=2.6;
@@ -150,7 +156,7 @@ G.playerAction=function(a){if(!P.alive)return;if(P.ride&&(P.ride.type!=='horse'|
   if(a==='reload')startReload();
   if(a==='fmode'&&weap.auto&&!P.slot){P.semi=!P.semi;AU.mech('click');const f=document.getElementById('fmode');if(f)f.textContent=P.semi?'SEMI':'AUTO'}
   if((a==='slot0'&&P.slot!==0)||(a==='slot1'&&P.slot!==1)||a==='swap'){if(P.state!=='ready'&&P.state!=='draw')return;swapTo=a==='slot0'?0:a==='slot1'?1:1-P.slot;P.state='switch';P.st=0;P.draw=0;AU.mech('out')}
-  if(a==='grenade'&&P.gren>0&&P.state==='ready'&&!P.slot){P.gren--;P.state='throw';P.st=0;throwDone=false}
+  if(a==='grenade'&&P.gren>0&&P.state==='ready'&&!P.slot&&!G.carrier){P.gren--;P.state='throw';P.st=0;throwDone=false}
   if(a==='melee'&&P.state==='ready'){if(!P.slot){swapTo=1;P.state='switch';P.st=0}}
   if(a==='crouch')P.stance=P.stance===1?0:1;
   if(a==='prone')P.stance=P.stance===2?0:2;
@@ -165,6 +171,32 @@ const RKF={
   breech:[[0,0,0,0,0,0,0],[.12,-.03,0,0,.28,.12,.35],[.56,-.03,-.01,0,.26,.12,.35],[.66,-.03,0,0,.28,.12,.35],[.85,0,0,0,0,0,0],[1,0,0,0,0,0,0]]};
 for(const [k,dy,dz] of[['ar',.07,.02],['semi',-.08,-.07],['bolt',-.09,-.08],['breech',-.07,-.06]])for(const f of RKF[k])if(f.slice(1).some(v=>v)){f[2]+=dy;f[3]+=dz;if(k==='ar'){f[1]-=.06;f[4]+=.12}}
 function kf(K,t){let i=0;while(i<K.length-2&&t>K[i+1][0])i++;const a=K[i],b=K[i+1],k=ss(a[0],b[0],t),o=[];for(let j=1;j<7;j++)o.push(lerp(a[j],b[j],k));return o}
+function kvB(){}
+
+/* ---- blades held in the fist ----
+   sword: upright in the right fist, edge forward. Attacks alternate: raise it over the shoulder and cut down across, or turn it level and thrust.
+   knife: reverse grip, blade down out of the bottom of the fist. To attack it is spun up into a forward grip, stabs or slashes, then flips back. */
+const _bx=new V3(),_by=new V3(),_bz=new V3(),_bm=new THREE.Matrix4();
+function bladeQ(B,E){// blade direction B (model -z) and edge direction E (model +x), in view space
+  _bz.copy(B).normalize().negate();_bx.copy(E).addScaledVector(_bz,-E.dot(_bz)).normalize();_by.crossVectors(_bz,_bx);return new THREE.Quaternion().setFromRotationMatrix(_bm.makeBasis(_bx,_by,_bz))}
+const BK={// keyframes: [t, hand pos, blade dir, edge dir]
+  sIdle:[new V3(.2,-.26,-.44),new V3(-.12,.95,-.28),new V3(-.15,.2,-1)],
+  sCut:[[0,'sIdle'],[.28,new V3(.24,-.04,-.34),new V3(.14,.6,.79),new V3(0,1,-.2)],[.36,new V3(.18,-.06,-.42),new V3(-.08,.62,-.78),new V3(0,.2,-1)],
+        [.5,new V3(-.06,-.2,-.5),new V3(-.72,-.32,-.62),new V3(-.2,-1,.3)],[.62,new V3(-.08,-.22,-.48),new V3(-.74,-.34,-.58),new V3(-.2,-1,.3)],[1,'sIdle']],
+  sStab:[[0,'sIdle'],[.24,new V3(.22,-.24,-.32),new V3(-.04,.08,-1),new V3(0,1,0)],[.34,new V3(.2,-.24,-.34),new V3(-.04,.06,-1),new V3(0,1,0)],
+        [.48,new V3(.06,-.18,-.74),new V3(-.08,.05,-1),new V3(0,1,0)],[.62,new V3(.07,-.19,-.7),new V3(-.08,.05,-1),new V3(0,1,0)],[1,'sIdle']],
+  kIdle:[new V3(.2,-.12,-.42),new V3(-.5,-.72,-.48),new V3(-.4,.4,-1)],
+  kFlipIn:[[0,'kIdle'],[.07,new V3(.15,-.14,-.42),new V3(0,-.2,-1),new V3(0,1,-.1)],[.13,new V3(.15,-.12,-.42),new V3(0,.95,-.2),new V3(0,.2,1)],[.2,new V3(.15,-.16,-.44),new V3(-.06,.3,-.95),new V3(-1,0,0)]],
+  kStab:[[.2,null],[.3,new V3(.18,-.2,-.34),new V3(-.04,.15,-1),new V3(-1,0,0)],[.46,new V3(.06,-.16,-.72),new V3(-.3,.3,-.9),new V3(-1,0,0)],[.62,new V3(.07,-.17,-.66),new V3(-.3,.3,-.9),new V3(-1,0,0)],[.76,new V3(.15,-.16,-.44),new V3(-.06,.3,-.95),new V3(-1,0,0)]],
+  kSlash:[[.2,null],[.3,new V3(.3,-.1,-.42),new V3(.35,.2,-.9),new V3(-1,0,-.2)],[.48,new V3(-.14,-.2,-.5),new V3(-.6,.0,-.8),new V3(-.9,-.1,.4)],[.62,new V3(-.16,-.22,-.48),new V3(-.62,0,-.78),new V3(-.9,-.1,.4)],[.76,new V3(.15,-.16,-.44),new V3(-.06,.3,-.95),new V3(-1,0,0)]],
+  kFlipOut:[[.76,null],[.83,new V3(.15,-.12,-.42),new V3(0,.95,-.2),new V3(0,.2,1)],[.9,new V3(.15,-.14,-.42),new V3(0,-.2,-1),new V3(0,1,-.1)],[1,'kIdle']]};
+function bkey(k,prev){if(k==null)return prev;return typeof k==='string'?BK[k]:k}
+function bladeTrack(K,st,prev){let i=0;while(i<K.length-2&&st>K[i+1][0])i++;const a=K[i],b=K[i+1];const A=a[1]==null?prev:(typeof a[1]==='string'?BK[a[1]]:a.slice(1)),Bk=b[1]==null?prev:(typeof b[1]==='string'?BK[b[1]]:b.slice(1));
+  const k=ss(a[0],b[0],st);return[A[0].clone().lerp(Bk[0],k),A[1].clone().lerp(Bk[1],k).normalize(),A[2].clone().lerp(Bk[2],k).normalize()]}
+function bladePose(T,st){const swing=P.state==='swing';
+  if(T==='sword'){if(!swing)return BK.sIdle;return bladeTrack(P.mAtk?BK.sStab:BK.sCut,st)}
+  if(!swing)return BK.kIdle;const fwd=bladeTrack(BK.kFlipIn,Math.min(st,.2));
+  if(st<=.2)return fwd;if(st<=.76)return bladeTrack(P.mAtk?BK.kStab:BK.kSlash,st,fwd);return bladeTrack(BK.kFlipOut,st,fwd)}
 function kv(K,t){let i=0;while(i<K.length-2&&t>K[i+1][0])i++;const a=K[i],b=K[i+1];return a[1].clone().lerp(b[1],ss(a[0],b[0],t))}
 const toVm2=w=>w.applyMatrix4(new THREE.Matrix4().copy(vm.matrixWorld).invert());
 const props={};let drops=[];
@@ -224,6 +256,14 @@ function vmPose(dt){
   {const sc=document.getElementById('scope'),on=gp.scoped&&ads>.88&&P.state!=='reload';if(sc){sc.style.display=on?'block':'none';if(on){sc.style.transform=`translate(${(S.sx.x*900).toFixed(1)}px,${(S.sy.x*-900).toFixed(1)}px)`}}if(on){vm.visible=false;P._scH=true}else if(P._scH){vm.visible=true;P._scH=false}}
   pose.p.set(px,py,pz);pose.r.set(rx,ry,rz);
   gun.position.lerp(pose.p,Math.min(1,dt*20));gun.rotation.x=lerp(gun.rotation.x,rx,Math.min(1,dt*20));gun.rotation.y=lerp(gun.rotation.y,ry,Math.min(1,dt*20));gun.rotation.z=lerp(gun.rotation.z,rz,Math.min(1,dt*20));
+  const BT=P.slot&&P.melee&&(P.melee.type==='sword'||P.melee.type==='knife')?P.melee.type:null;
+  if(BT){let[H,Bd,Ed]=bladePose(BT,st);H=H.clone();
+    if(P.block&&P.state!=='swing'){if(BT==='sword'){H.set(.04,-.16,-.44);Bd=new V3(-1,.18,-.12);Ed=new V3(0,1,.1)}else{H.set(.1,-.2,-.34);Bd=new V3(-.4,-.9,-.1);Ed=new V3(0,.2,-1)}}
+    {const S0=arms.r.S0||(arms.r.S0=arms.r.S.clone()),lg=clamp((-H.z-.44)/.34,0,1);arms.r.S.copy(S0).add(new V3(-.14*lg,.08*lg,-.34*lg));const d=H.clone().sub(arms.r.S);if(d.length()>.7)H.copy(arms.r.S).addScaledVector(d.normalize(),.7)}
+    H.x+=Math.sin(b)*.012*mv*(1+sk)+S.sx.x;H.y+=-Math.abs(Math.cos(b))*.014*mv*(1+sk*1.5)+br+S.sy.x-.08*sk-P.land*.05;
+    const q=bladeQ(Bd,Ed);if(sk>.01)q.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-.5*sk,.3*sk,0)));
+    const sw=P.state==='swing'?1:Math.min(1,dt*18);if(!P.bladeQ)P.bladeQ=q.clone();P.bladeQ.slerp(q,sw);if(!P.bladeH)P.bladeH=H.clone();P.bladeH.lerp(H,sw);
+    gun.quaternion.copy(P.bladeQ);gun.position.copy(P.bladeH).sub(new V3(0,0,.07).applyQuaternion(P.bladeQ))}else{P.bladeQ=null;P.bladeH=null;if(arms.r.S0)arms.r.S.copy(arms.r.S0)}
   // parts
   if(gp.bolt){let br=0,bz=0;const s2=P.state==='cycle'?st:0;
     if(P.state==='reload'&&t==='bolt'){br=Math.min(ss(.06,.12,st),1-ss(.8,.86,st));bz=Math.min(ss(.12,.2,st),1-ss(.72,.8,st))}
@@ -267,10 +307,12 @@ function vmPose(dt){
     R=kv([[0,H0],[.12,new V3(.22,-.58,-.12)],[.2,new V3(.2,-.5,-.18)],[.28,new V3(.04,-.22,-.34)],[.34,new V3(.02,-.2,-.34)],[.46,new V3(.34,.08,.06)],[.56,new V3(.34,.08,.06)],[.63,new V3(.1,.08,-.62)],[.76,new V3(.02,-.42,-.45)],[1,H0]],st);
     Lh=kv([[0,L0],[.22,L0],[.3,new V3(-.03,-.22,-.33)],[.36,new V3(-.22,-.15,-.3)],[.46,new V3(-.22,-.04,-.56)],[.6,new V3(-.22,-.04,-.56)],[.72,new V3(-.26,-.4,-.25)],[1,L0]],st);
     if(st>.12&&st<.62)showProp('gren','r');if(st>.31&&st<.42)showProp('pin','l')}
-  if(P.slot){Lh=new V3(-.12,-.5,-.15)}
+  if(P.slot){Lh=BT?new V3(-.2,-.62,-.1):new V3(-.12,-.5,-.15)}
   {const gq=gun.quaternion,rel=P.state==='reload'||P.state==='throw'||P.slot||t==='bow';
     arms.r.palm=rel?null:new V3(-1,.15,0).applyQuaternion(gq);arms.l.palm=rel?null:new V3(.1,1,0).applyQuaternion(gq);arms.l.fingers=rel?null:new V3(.85,.12,-.5).normalize().applyQuaternion(gq);
     trig=(!rel&&t!=='bow')?(G.mouse.l&&P.state==='ready'?.85:.32):-1}
+  if(BT){const ga=new V3(0,0,1).applyQuaternion(gun.quaternion),fd=R.clone().sub(arms.r.S).normalize(),f=fd.addScaledVector(ga,-fd.dot(ga)).normalize();arms.r.fingers=f;arms.r.palm=new V3().crossVectors(ga.clone().multiplyScalar(G._fistS||1),f.clone().negate()).normalize();
+    const hy=f.clone().negate(),hz=arms.r.palm,hx=new V3().crossVectors(hy,hz),hq=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(hx,hy,hz));R=R.clone().sub(new V3(0,-.078,.03).applyQuaternion(hq))}
   solveArm(arms.r,R,new V3(.8,-1,.3));solveArm(arms.l,Lh,new V3(-.8,-1,.2));if(P.slot){curl.l=.35}setCurl(arms.l.h,curl.l);setCurl(arms.r.h,curl.r,trig);
 }
 
@@ -279,10 +321,10 @@ G.updatePlayer=function(dt){
   const M=G.mouse;
   if(!P.alive){P.deadT+=dt;const k=Math.min(1,P.deadT/1.2);G.cam.position.set(P.x,P.y+lerp(P.eye,.25,k*k),P.z);G.cam.rotation.set(lerp(P.pitch,.4,k),P.yaw,lerp(0,1.2,k*k));vm.visible=false;return}
   if(P.ride&&G.rideUpdate(dt)){vm.visible=false;P.ads=0;S.cam.x=S.camY.x=0;return}
-  vm.visible=!(P.chute&&P.chute.t<1.9);
+  vm.visible=!(P.chute&&(P.chute.t<1.9||(P.chute.c&&P.chute.c.st<3)))&&!G.plf&&!(G.shed&&G.shed.t<2.9);
   if(!P.ride)movement(dt);weaponUpdate(dt);P.fireT=(P.fireT||0)-dt;
   const wantAds=M.r&&!P.slot&&!P.sprint&&P.state!=='reload'&&P.state!=='switch'&&P.state!=='throw';P.ads=clamp(P.ads+(wantAds?dt*6:-dt*7),0,1);
-  P.sprintB=lerp(P.sprintB||0,P.sprint?1:0,Math.min(1,dt*8));P.land=Math.max(0,P.land-dt*3);
+  P.sprintB=lerp(P.sprintB||0,P.sprint||P.swim?1:0,Math.min(1,dt*8));P.land=Math.max(0,P.land-dt*3);
   P.hurtT+=dt;if(P.hurtT>(G.diff.hard?9:4.5)&&P.hp<100)P.hp=Math.min(G.diff.hard?60:100,P.hp+9*dt*(G.diff.regen||1));
   P.supp=Math.max(0,(P.supp||0)-dt*.35);
   for(const k in S)S[k].step(dt);
@@ -303,6 +345,9 @@ G.updatePlayer=function(dt){
   const fov=72*(G.set.fov/75);const zoom=P.slot?fov:lerp(fov,weap.fov*(G.set.fov/75),P.ads)*(weap.type==='bow'?1-P.draw*.06:1);
   G.cam.fov+=(zoom-G.cam.fov)*Math.min(1,dt*14);G.cam.updateProjectionMatrix();
   G.cam.rotation.set(P.pitch+(P.swayY||0)+S.cam.x*.01+sh(1)*.04,P.yaw+(P.swayX||0)+S.camY.x*.01+sh(2)*.04,-P.lean*.12+sh(3)*.05+(P.moving?Math.sin(P.bob)*.004:0));
+  // hanging in the harness: the view swings with the canopy; the landing fall drops and rolls you
+  if(G.chuteSway){const w=G.chuteSway;G.cam.rotation.x+=w.x*.35;G.cam.rotation.z+=w.z*.45;if(w.shake){G.cam.rotation.x+=(Math.random()-.5)*w.shake;G.cam.rotation.z+=(Math.random()-.5)*w.shake}}
+  if(G.plf){const f=G.plf;f.t+=dt;const k=f.t/1.1;if(k>=1)G.plf=null;else{const dn=k<.3?k/.3:k<.6?1:1-(k-.6)/.4,e=dn*dn*(3-2*dn);G.cam.position.y-=e*1.15;G.cam.rotation.z+=Math.sin(Math.min(1,k/.75)*Math.PI)*.95;G.cam.rotation.x-=e*.35}}
   vmPose(dt);M.dx=M.dy=0;M.pressed=false;
   AU.listener(P.x,P.y+P.eye,P.z,P.yaw);
 };

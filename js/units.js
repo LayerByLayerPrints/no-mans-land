@@ -195,7 +195,7 @@ function holderPose(u,J){
 G.animateUnit=(u,dt)=>animate(u,dt);
 function animate(u,dt){
   const J=u.J;
-  if(!u.alive){deathAnim(u,dt);return}
+  if(!u.alive){if(u.rag&&G.rag.tick(u,dt))return;deathAnim(u,dt);return}
   const spd=u.mv,run=spd>3.1;u.ph+=dt*spd*(run?2.5:3.7);
   const s=Math.sin(u.ph),c=Math.cos(u.ph),amp=Math.min(1,spd/1.3)*(run?1.25:1);
   u.stB+=((u.st===1?1:0)-u.stB)*Math.min(1,dt*6);u.prB+=((u.st===2?1:0)-u.prB)*Math.min(1,dt*3);
@@ -235,7 +235,7 @@ function animate(u,dt){
 }
 function deathAnim(u,dt){
   const J=u.J,t=u.dT+=dt,k=Math.min(1,t/.85),e=k*k,typ=u.dType;
-  if(u.fling){const f=u.fling;f.vy-=14*dt;u.x+=f.vx*dt;u.z+=f.vz*dt;u.y+=f.vy*dt;const h=G.H(u.x,u.z);if(u.y<=h){u.y=h;f.vx*=.3;f.vz*=.3;if(Math.abs(f.vy)<2)u.fling=null;else f.vy*=-.2}u.root.position.set(u.x,u.y,u.z)}
+  if(u.fling){const f=u.fling;f.vy-=14*dt;u.x+=f.vx*dt;u.z+=f.vz*dt;u.y+=f.vy*dt;if(f.spin){u.yaw+=f.spin*dt;f.spin*=1-dt*1.5}const h=G.H(u.x,u.z);if(u.y<=h){u.y=h;f.vx*=.3;f.vz*=.3;if(f.spin)f.spin*=.4;if(Math.abs(f.vy)<2)u.fling=null;else f.vy*=-.2}u.root.position.set(u.x,u.y,u.z);if(f.spin)u.root.rotation.y=u.yaw}
   const kb=k<.45?k/.45:1-(k-.45)/.55*.7;
   J.lkn.rotation.x=J.rkn.rotation.x=lerp(.1,1.3,kb);J.lth.rotation.x=J.rth.rotation.x=lerp(0,-.6,kb)*(typ===1?1:.5);
   const fall=clamp((k-.25)/.75,0,1),ef=fall*fall;
@@ -298,6 +298,7 @@ function updateBullets(dt){
   for(let i=G.bullets.length-1;i>=0;i--){const b=G.bullets[i];b.life+=dt;
     b.vy-=b.g*dt;const sp=Math.hypot(b.vx,b.vy,b.vz),len=sp*dt,d=new V3(b.vx/sp,b.vy/sp,b.vz/sp),o=b.p;
     let hit=G.ray(o,d,len,{units:(oo,dd,l)=>rayUnits(oo,dd,l,b.team,b.owner)});
+    if(G.chutes&&G.chutes.length&&G.chuteRay)G.chuteRay(o,d,hit?hit.t:len);
     if(G.vehicles&&G.vehicles.length){const vh=G.rayVehicles(o,d,hit?hit.t:len,b);if(vh)hit=vh}
     if(b.team===1&&P.alive){playerCap(pa,pb);const e=o.clone().addScaledVector(d,len);const[d2,s]=segSeg(o,e,pa,pb);const r=P.prone>.5?.35:.3;if(d2<r*r&&(!hit||s*len<hit.t)){hit={t:s*len,kind:'player',p:o.clone().addScaledVector(d,s*len)}}
       if(!b.wh&&!hit){head.set(P.x,P.y+P.eye,P.z);const[h2]=segSeg(o,e,head,head);if(h2<9){b.wh=true;const rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw);const pan=clamp(((o.x-P.x)*rx+(o.z-P.z)*rz)/3,-1,1);if(b.kind==='arrow'||b.kind==='jav')AU.arrowWhoosh(o.x,o.y,o.z);else{AU.whiz(pan);if(h2<2)AU.crack(pan)}G.suppress&&G.suppress((1-Math.sqrt(h2)/3)*.35)}}}
@@ -305,15 +306,15 @@ function updateBullets(dt){
     if(G.crowdRay&&!(b.owner&&b.owner.crowd&&Math.random()<.5)){const ch=G.crowdRay(o,d,hit?hit.t:len,b.team);if(ch){if(b.ex){hit={t:ch.t,kind:'ground',p:ch.p,n:new V3(0,1,0)}}else{G.crowdHit(ch,d,b.owner);if(b.mesh)G.world.remove(b.mesh);G.bullets.splice(i,1);continue}}}
     if(hit){
       const p=hit.p||o.clone().addScaledVector(d,hit.t),dir=d;
-      if(b.ex){if(hit.kind==='veh')G.hitVehicle(hit.v,b.ap||0,'ap',b.owner);else if(hit.kind==='unit')G.hitUnit(hit.u,b.dmg,hit.zone,dir,b.owner,true);
+      if(b.ex){if(hit.kind==='veh')G.hitVehicle(hit.v,b.ap||0,'ap',b.owner);else if(hit.kind==='unit')G.hitUnit(hit.u,b.dmg,hit.zone,dir,b.owner,true,p);
         const ep=p.clone().addScaledVector(dir,-.3);G.explosion(ep.x,ep.y,ep.z,b.big||1);AU.boom(ep.x,ep.y,ep.z,(b.big||1)*1.3);G.blast(ep.x,ep.y+.3,ep.z,b.ex,b.exd,b.owner);
         if(hit.kind==='ground')G.addDecal(p,hit.n||new V3(0,1,0),.9*(b.big||1));if(b.mesh)G.world.remove(b.mesh);G.bullets.splice(i,1);continue}
       if(hit.kind==='veh'){G.hitVehicle(hit.v,b.kind==='ball'?b.dmg*.5:b.kind==='jav'?b.dmg*.1:b.dmg*(hit.v.armor?.035:.45),'bullet',b.owner);G.impact(p,hit.n,'metal');AU.impact('metal',p.x,p.y,p.z);if(b.mesh)G.world.remove(b.mesh);G.bullets.splice(i,1);continue}
-      if(b.pierce>0&&hit.kind==='unit'){G.hitUnit(hit.u,b.dmg,hit.zone,dir,b.owner,true);G.impact(p,dir.clone().negate(),'flesh');AU.impact('flesh',p.x,p.y,p.z);if(b.owner&&b.owner.isP)G.onPlayerHit&&G.onPlayerHit(hit.u,hit.zone);
+      if(b.pierce>0&&hit.kind==='unit'){G.hitUnit(hit.u,b.dmg,hit.zone,dir,b.owner,false,p);G.impact(p,dir.clone().negate(),'flesh');AU.impact('flesh',p.x,p.y,p.z);if(b.owner&&b.owner.isP)G.onPlayerHit&&G.onPlayerHit(hit.u,hit.zone);
         b.pierce--;const k=.6;b.vx*=k+.3;b.vy*=k+.3;b.vz*=k+.3;o.copy(p).addScaledVector(dir,.45);if(b.mesh)b.mesh.position.copy(o);continue}
       if(b.bounce>0&&hit.kind==='ground'){const n=hit.n||new V3(0,1,0),vn=b.vx*n.x+b.vy*n.y+b.vz*n.z;b.vx-=1.7*vn*n.x;b.vy-=1.7*vn*n.y;b.vz-=1.7*vn*n.z;b.vx*=.72;b.vy*=.5;b.vz*=.72;b.bounce--;
         G.impact(p,n,surfOfGround());AU.impact('sand',p.x,p.y,p.z);G.smoke(p.x,p.y,p.z,{s:1.3,s1:3,life:3,c:.55,a:.55,vy:1});G.addDecal(p,n,.5);o.copy(p).addScaledVector(n,.1);continue}
-      if(hit.kind==='unit'){const u=hit.u,res=G.hitUnit(u,b.dmg,hit.zone,dir,b.owner);
+      if(hit.kind==='unit'){const u=hit.u,res=G.hitUnit(u,b.dmg,hit.zone,dir,b.owner,false,p);
         if(res==='block'){if(b.kind==='arrow'){stickArrow(b,p,u)}AU.impact('wood',p.x,p.y,p.z)}
         else{G.impact(p,dir.clone().negate(),'flesh');AU.impact('flesh',p.x,p.y,p.z);if(b.kind==='arrow'||b.kind==='jav')stickArrow(b,p,u);if(b.owner&&b.owner.isP)G.onPlayerHit&&G.onPlayerHit(u,hit.zone)}}
       else if(hit.kind==='player'){G.hurtPlayer(b.dmg*G.diff.dmg*.42,dir,b.owner,b.kind)}
@@ -322,7 +323,7 @@ function updateBullets(dt){
       if(b.mesh)G.world.remove(b.mesh);G.bullets.splice(i,1);continue}
     o.addScaledVector(d,len);
     if(b.mesh){b.mesh.position.copy(o);b.mesh.lookAt(o.x+b.vx,o.y+b.vy,o.z+b.vz);if(b.tr)b.mesh.scale.set(1,1,Math.min(b.life*sp,b.tracer?9:4))}
-    if(b.life>3.5||o.y<-50){if(b.mesh)G.world.remove(b.mesh);G.bullets.splice(i,1)}}
+    if(b.life>(b.ex&&b.kind==='shell'?40:3.5)||o.y<-50){if(b.mesh)G.world.remove(b.mesh);G.bullets.splice(i,1)}}
 }
 G.throwGrenade=function(x,y,z,vx,vy,vz,team,type,owner){projGeos();
   const gk=type!=='smoke'&&A.grenadeModel?(owner&&owner.gk)||(window.NMLGUNS&&G.war?NMLGUNS.grenadeKind(G.war,team):null):null;const m=gk?A.grenadeModel(gk):new THREE.Mesh(grenGeo,A.mat(type==='smoke'?0x6a6a62:G.war.era===4?0x3a3a30:0x3a4430,{r:.7}));m.castShadow=true;m.position.set(x,y,z);G.world.add(m);
@@ -342,6 +343,7 @@ function updateShells(dt){for(let i=G.shells.length-1;i>=0;i--){const s=G.shells
   if(!s.wh&&s.t<1.7){s.wh=true;if(Math.hypot(s.x-G.P.x,s.z-G.P.z)<90)AU.whistle(s.x,0,s.z,1.7)}
   if(s.t<=0){const y=G.H(s.x,s.z);G.explosion(s.x,y,s.z,s.big);AU.boom(s.x,y,s.z,s.big*1.3);G.blast(s.x,y+.4,s.z,9*s.big,220*s.big,null);G.shells.splice(i,1)}}}
 G.blast=function(x,y,z,r,dmg,src){
+  if(G.rag)G.rag.blast(x,y,z,r*1.3,dmg);
   for(const u of G.units){if(!u.alive)continue;const d=Math.hypot(u.x-x,(u.y+1)-y,u.z-z);if(d>r)continue;let k=Math.pow(1-d/r,1.4);if(!G.los(x,y,z,u.x,u.y+1.2,u.z,false))k*=.25;
     const dir=new V3(u.x-x,0,u.z-z).normalize();u.ai.supp=1;if(G.hitUnit(u,dmg*k,'torso',dir,src,true)==='dead'&&k>.5){}}
   if(G.vehicles)for(const v of G.vehicles){if(!v.alive)continue;const d=Math.max(0,Math.hypot(v.x-x,(v.y+1)-y,v.z-z)-Math.min(v.hw,v.hl));if(d>r)continue;G.hitVehicle(v,dmg*Math.pow(1-d/r,1.2)*(v.armor?v.blastK:1),'blast',src)}
@@ -350,25 +352,29 @@ G.blast=function(x,y,z,r,dmg,src){
 };
 
 /* ---------------- damage ---------------- */
-G.hitUnit=function(u,dmg,zone,dir,src,blast){
+G.hitUnit=function(u,dmg,zone,dir,src,blast,pt){
   if(!u.alive)return;
   if(u.lo.shield&&zone!=='head'&&dir&&!blast){const fx=Math.sin(u.yaw),fz=Math.cos(u.yaw);if(-(dir.x*fx+dir.z*fz)>.35&&Math.random()<(zone==='limb'?.4:.7))return'block'}
   const mult=(zone==='head'?3:zone==='limb'?.6:1)*(G.diff&&G.diff.hard&&src===G.PT?1.8:1);u.hp-=dmg*mult;u.hitK=1;u.ai.supp=Math.min(1,u.ai.supp+.5);if(src&&(src.isP||src.alive)){u.ai.threat=src;u.ai.threatT=G.time;u.ai.pt=Math.min(u.ai.pt,.1)}
-  if(u.hp<=0){kill(u,dir,src,zone,blast);return'dead'}return zone};
-function kill(u,dir,src,zone,blast){
+  if(u.hp<=0){kill(u,dir,src,zone,blast,pt);return'dead'}return zone};
+function kill(u,dir,src,zone,blast,pt){
   u.alive=false;u.dT=0;u.dSide=Math.random()<.5?-1:1;u.relT=-1;u.swT=-1;u.thT=-1;if(u.props)for(const k in u.props)u.props[k].visible=false;
   const fx=Math.sin(u.yaw),fz=Math.cos(u.yaw),fromBehind=dir?(dir.x*fx+dir.z*fz)>.3:false;
   u.dType=blast?4:zone==='head'?(Math.random()<.6?3:0):fromBehind?1:pick([0,0,2,3,1]);
-  if(blast&&dir)u.fling={vx:dir.x*rand(4,8),vy:rand(3,6),vz:dir.z*rand(4,8)};
+  if(blast&&dir)u.fling={vx:dir.x*rand(4,8),vy:rand(3,6),vz:dir.z*rand(4,8),spin:rand(-4,4)};
+  else if(dir){const k=zone==='head'?rand(.6,1.2):rand(1,2.2);u.fling={vx:dir.x*k,vy:.6,vz:dir.z*k}}   // bullets knock the body back a step as it goes down
   if(u.ai.cover)u.ai.cover.taken=null;
   if(u.prB>.5)u.dType=1;
+  if(G.rag){G.rag.start(u,dir,zone,blast,pt);if(u.rag)u.fling=null}   // the body goes limp and falls the way the hit pushes it
   G.onKill&&G.onKill(u,src,zone,blast);
 }
 
 /* ---------------- perception and combat helpers ---------------- */
 G.PT={isP:true};
 const eyeH=u=>u.prB>.5?.45:u.stB>.5?1.12:1.6;
-function chest(t,o){if(t.isP){const P=G.P;o.x=P.x;o.y=P.y+(P.prone>.5?.3:P.eye-.35);o.z=P.z;o.vx=P.vx||0;o.vz=P.vz||0;o.mv=P.moving;return o}
+function chest(t,o){if(t.isP){const P=G.P;o.x=P.x;o.y=P.y+(P.prone>.5?.3:P.eye-.35);o.z=P.z;o.vx=P.vx||0;o.vz=P.vz||0;o.mv=P.moving;
+    // a man under a canopy is an easy target, and the canopy is an even bigger one
+    if(P.chute&&P.chute.c&&P.chute.c.st>=2.5&&Math.random()<.45){const c=P.chute.c.sp;o.x=c.x+rand(-2,2);o.y=c.y+rand(-.6,.6);o.z=c.z+rand(-2,2);o.mv=false}return o}
   o.x=t.x;o.y=t.y+(t.prB>.5?.3:t.stB>.5?.85:1.3);o.z=t.z;o.vx=t.vx;o.vz=t.vz;o.mv=t.mv>.5;return o}
 G.chest=chest;
 function foes(u){const r=[];for(const o of G.units)if(o.alive&&o.team!==u.team)r.push(o);if(u.team===1&&G.P.alive)r.push(G.PT);return r}
@@ -443,7 +449,7 @@ function tryFire(u,dt,p,opts={}){const nw=u.nw,ai=u.ai;if(!nw||u.relT>=0||ai.cd>
   if(u.mag<=0&&nw.rl)startReload(u);else if(u.mag<=0)u.mag=nw.mag;return true}
 function steer(u,gx,gz,speed,dt){
   const dx=gx-u.x,dz=gz-u.z,d=Math.hypot(dx,dz);if(d<.3){u.tmv=0;return true}
-  let vx=dx/d,vz=dz/d;const c=d>1.6&&G.blocked(u.x+vx*1.7,u.z+vz*1.7,.35);
+  let vx=dx/d,vz=dz/d;const c=d>1.6&&G.blocked(u.x+vx*1.7,u.z+vz*1.7,.35,true);
   if(c){const cx=(c.x0+c.x1)/2,cz=(c.z0+c.z1)/2,cross=(cx-u.x)*vz-(cz-u.z)*vx;const sd=cross>0?-1:1;if(u.avoid==null||Math.random()<.01)u.avoid=sd;vx=vx*.25-vz*u.avoid;vz=vz*.25+vx*0+dx/d*0+(dx/d)*u.avoid;const l=Math.hypot(vx,vz)||1;vx/=l;vz/=l}else u.avoid=null;
   for(const o of G.units)if(o!==u&&o.alive){const ex=u.x-o.x,ez=u.z-o.z,e2=ex*ex+ez*ez;if(e2<.6&&e2>1e-4){const e=Math.sqrt(e2);vx+=ex/e*(.78-e)*1.2;vz+=ez/e*(.78-e)*1.2}}
   if(G.P.alive){const ex=u.x-G.P.x,ez=u.z-G.P.z,e2=ex*ex+ez*ez;if(e2<.7&&e2>1e-4){const e=Math.sqrt(e2);vx+=ex/e*.8;vz+=ez/e*.8}}
@@ -655,7 +661,7 @@ G.startWave=function(n){
   else{ // guerrilla
     const spots=G.foliage.filter(f=>{const d=Math.hypot(f.x-0,f.z-36);return d>22&&d<62&&f.z<30}).sort(()=>Math.random()-.5);
     for(let i=0;i<N;i++){const f=spots[i%Math.max(1,spots.length)]||{x:rand(-50,50),z:rand(-30,0)};const u=add(null,'rifle',f.x+rand(-1,1),f.z+rand(-1,1),{style:'ambush'});u.ai.phase='hide';u.ai.t=rand(.5,4);u.ai.maxShots=ri(3,6);u.ai.prone=Math.random()<.4;u.ai.aggro=Math.random()<.3;u.yaw=Math.atan2(G.P.x-u.x,G.P.z-u.z)}}
-  G.flankTick(0,true);
+  if(n===1)G.flankTick(0,true);
 };
 G.updateBattle=function(dt){
   const B=G.battle;if(!B.wave)return;B.t+=dt;G.bt=B.t;
@@ -673,14 +679,16 @@ G.updateBattle=function(dt){
 };
 G.enemiesLeft=()=>G.units.filter(u=>u.team===1&&u.alive&&!u.flank).length;
 // flank battles: more soldiers of both sides fighting across the island on either side of your sector, reinforced as they fall
-G.flankTick=function(dt,fill){const B=G.battle;if(!B.wave)return;B.fT=(B.fT||0)-dt;if(B.fT>0&&!fill)return;B.fT=.5;const era=G.war.era,tac=G.war.tac,lowQ=G.quality&&G.quality().sh<=1024,target=lowQ?12:20;
+G.flankTick=function(dt,fill){const B=G.battle;if(!B.wave||!fill)return;   // no reinforcements: whoever falls stays down
+  B.fT=(B.fT||0)-dt;if(B.fT>0&&!fill)return;B.fT=.5;const era=G.war.era,tac=G.war.tac,lowQ=G.quality&&G.quality().sh<=1024,target=lowQ?12:20;
   for(const team of[0,1]){let live=G.units.filter(u=>u.flank&&u.team===team&&u.alive).length;let n=fill?target-live:Math.min(1,target-live);
     for(let i=0;i<n;i++){const side=Math.random()<.5?-1:1,x=side*rand(55,215),z=team?rand(-215,-150):rand(42,62);
       const melee=era<=1,role=melee?(Math.random()<.3?'archer':tac==='phalanx'?'spear':'melee'):(era>=4&&Math.random()<.08?'mg':'rifle');
       const st=melee&&role!=='archer'?'charge':'skirm';const u=G.spawn(team,role,x,z,{style:st});u.flank=true;if(st==='skirm'){u.ai.phase='fire';u.ai.t=rand(0,4);u.ai.chargeT=rand(90,170)}else u.ai.delay=fill?rand(2,12):0}}};
 
 /* ---------------- per-frame unit update ---------------- */
-G.updateUnits=function(dt){
+G.animUnit=(u,dt)=>animate(u,dt);
+G.updateUnits=function(dt){if(G.rag)G.rag.update(dt);
   G.dt=dt;updDrops(dt);
   for(const u of G.units){
     if(u.alive){const ai=u.ai;ai.pt-=dt;ai.cd-=dt;ai.supp=Math.max(0,ai.supp-dt*.25);
@@ -691,8 +699,9 @@ G.updateUnits=function(dt){
       const ox=u.x,oz=u.z;u.mv=lerp(u.mv,u.tmv||0,Math.min(1,dt*8));u.vx=(u.x-ox)/dt;u.vz=(u.z-oz)/dt;
       const ny=G.H(u.x,u.z);u.y+=(ny-u.y)*Math.min(1,dt*12);u.root.position.set(u.x,u.y,u.z);u.root.rotation.y=u.yaw;
       if(u.drawing==null)u.drawK=Math.max(0,u.drawK-dt*2)}
-    if(u.alive||u.dT<3||u.fling){animate(u,dt);u.root.updateMatrixWorld(true)}else if(u.dT<45){u.dT+=dt}else if(G.units.length>40)u.gone=1;
+    if(u.alive||u.dT<3||u.fling||(u.rag&&!u.rag.sleep)){animate(u,dt);u.root.updateMatrixWorld(true)}else if(u.dT<45){u.dT+=dt}else if(G.units.length>40)u.gone=1;
     if(u.alive)updateCaps(u);
+    if(u.alive&&u.mv>.4&&AU.foot&&Math.abs(u.x-G.P.x)<24&&Math.abs(u.z-G.P.z)<24){const a=u.stA=(u.stA||0)+dt*u.mv*1.8;const i=Math.floor(a/Math.PI);if(i!==u.stI){u.stI=i;AU.foot(u.x,u.y,u.z,G.war.t)}}
   }
   for(const u of G.units)if(u.gone&&u.root.parent)u.root.parent.remove(u.root);
   G.units=G.units.filter(u=>!u.gone);

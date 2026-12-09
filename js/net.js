@@ -14,14 +14,14 @@ function show(){const b=badge();if(!room){b.style.display='none';return}const s=
   let t='● '+lobbyN+' online';if(war&&inBattle())t+=' · '+(here?here+' other player'+(here>1?'s':'')+' in this war':'nobody else in this war yet');
   else if(G.war&&(s==='brief'||s==='menu')){const n=warCount[WI(G.war)]||0;if(n)t+=' · '+n+' fighting in '+G.war.n}
   b.textContent=t;b.style.display=(s==='play'||s==='pause')&&!here?'none':'block'}
-const WI=w=>window.NML&&NML.wars?NML.wars.indexOf(w):-1;
+const WI=w=>window.NML&&NML.wars&&w?NML.wars.indexOf(w.base||w):-1;
 
 // lobby: who is online and which war they are in
 function lobbyPresence(){if(!room)return;const w=inBattle()&&G.war?WI(G.war):-1,k=w+':'+st();if(k===lastLobby)return;lastLobby=k;room.presence({w,s:inBattle()?'battle':'menu'}).catch(()=>{})}
 function onLobby(ch){lobbyN=ch.peers.length;warCount={};for(const p of ch.peers){const w=p.presence&&typeof p.presence.w==='number'?p.presence.w:-1;if(w>=0&&!p.sameTab)warCount[w]=(warCount[w]||0)+1}show()}
 
 async function enter(){if(!room||joining)return;const w=WI(G.war);if(w<0)return;if(wr&&war===G.war)return;await leave();joining=true;
-  try{wr=await room.join('war-'+w);war=G.war;wr.onPeers(onPeers,()=>{wr=null});lastShots=G.stats?G.stats.shots:0}catch(e){wr=null}joining=false}
+  try{wr=await room.join('war-'+w+(G.war.battle?'-b'+G.war.bi:''));war=G.war;wr.onPeers(onPeers,()=>{wr=null});lastShots=G.stats?G.stats.shots:0}catch(e){wr=null}joining=false}
 async function leave(){for(const r of remotes.values())drop(r);remotes.clear();if(wr){const w=wr;wr=null;war=null;try{await w.leave()}catch(e){}}}
 
 function onPeers(ch){for(const p of ch.joined)if(!p.sameTab&&G.banner&&inBattle())G.banner('Another player is here','Someone else is fighting this war with you. Look for the blue tag.');

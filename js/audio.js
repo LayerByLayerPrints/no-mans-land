@@ -116,5 +116,43 @@ AU.neigh=function(x,y,z){if(!AU.on)return;const s=sp(x,y,z);const dst=chain(s,.4
   const lf=C.createOscillator();lf.frequency.value=22;const lg=C.createGain();lg.gain.value=60;lf.connect(lg);lg.connect(o.frequency);const bp=C.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1100;bp.Q.value=3;const gg=C.createGain();gg.gain.setValueAtTime(0,t);gg.gain.linearRampToValueAtTime(.18*s.g*2,t+.05);gg.gain.exponentialRampToValueAtTime(.0005,t+1);o.connect(bp);bp.connect(gg);gg.connect(dst);o.start(t);lf.start(t);o.stop(t+1.05);lf.stop(t+1.05)};
 AU.cannon=function(x,y,z,big=1){if(!AU.on)return;AU.boom(x,y,z,big);const s=sp(x,y,z);const dst=chain(s,.9),t=C.currentTime+s.delay;noise(dst,t,.35,'lowpass',2500,.7,Math.min(1.4,s.g*2.2*big),.001);tone(dst,t,.5,'sine',70,30,Math.min(1,s.g*1.6*big))};
 AU.metal=function(x,y,z){if(!AU.on)return;const s=sp(x,y,z);const dst=chain(s,.3),t=C.currentTime;tone(dst,t,.25,'triangle',1800,1500,.12*Math.min(1,s.g*2));noise(dst,t,.06,'highpass',3000,1,.2*Math.min(1,s.g*2))};
+// water: a splash for entering, wading strides and swim strokes
+AU.splash=function(x,y,z,k=1){if(!AU.on)return;const s=x==null?sp():sp(x,y,z);if(s.g<.04)return;const dst=chain(s,.25),t=C.currentTime+s.delay,a=Math.min(1,k)*s.g;
+  noise(dst,t,.18+.25*k,'bandpass',1500+Math.random()*600,.8,.45*a,.01);noise(dst,t+.03,.35*k+.1,'lowpass',700,.7,.35*a,.03);
+  for(let i=0;i<3+k*4;i++)tone(dst,t+.03+Math.random()*.25*k,.05,'sine',900+Math.random()*1500,1800+Math.random()*900,.05*a)};
+// a body hitting the ground
+AU.thud=function(x,y,z,k=1){if(!AU.on)return;const s=sp(x,y,z);if(s.g<.05)return;const dst=chain(s,.15),t=C.currentTime+s.delay,a=s.g*(.4+.6*k);
+  tone(dst,t,.18,'sine',95,45,.55*a);noise(dst,t,.12,'lowpass',420,.8,.5*a,.003);noise(dst,t+.02,.18,'bandpass',1600,1.2,.12*a,.01)};
+// a man's last cry: a short voiced, formant-filtered grunt or yell
+AU.cry=function(x,y,z,big){if(!AU.on)return;const s=sp(x,y,z);if(s.g<.06)return;const dst=chain(s,.4),t=C.currentTime+s.delay,a=s.g*(big?.55:.4),dur=big?.7:.25+Math.random()*.35;
+  const o=C.createOscillator();o.type='sawtooth';const f0=105+Math.random()*60;o.frequency.setValueAtTime(f0*(big?1.5:1.25),t);o.frequency.exponentialRampToValueAtTime(f0*.7,t+dur);
+  const g=C.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a,t+.03);g.gain.exponentialRampToValueAtTime(.0005,t+dur);o.connect(g);
+  [[650,6],[1100,8],[2500,10]].forEach(([f,q],i)=>{const b=C.createBiquadFilter();b.type='bandpass';b.frequency.value=f*(.85+Math.random()*.3);b.Q.value=q;const bg=C.createGain();bg.gain.value=[1,.7,.35][i];g.connect(b);b.connect(bg);bg.connect(dst)});
+  noise(dst,t,dur*.8,'bandpass',1800,1,a*.25,.02);o.start(t);o.stop(t+dur+.05)};
+// a body dragged over dirt
+AU.drag=function(x,y,z,k=1){if(!AU.on)return;const s=sp(x,y,z);if(s.g<.05)return;const dst=chain(s,.1),t=C.currentTime;noise(dst,t,.35,'bandpass',700,1.2,.22*s.g*k,.08);noise(dst,t,.3,'lowpass',260,.7,.2*s.g*k,.06)};
+// cloth and kit: a rustle (strap, helmet, canopy)
+AU.rustle=function(x,y,z,k=1){if(!AU.on)return;const s=x==null?sp():sp(x,y,z);if(s.g<.04)return;const dst=chain(s,.1),t=C.currentTime;noise(dst,t,.25*k+.1,'bandpass',3200,.9,.18*s.g,.05);noise(dst,t+.05,.2*k,'highpass',5000,.6,.08*s.g,.04)};
+// a canopy cracking open overhead
+AU.canopy=function(x,y,z){if(!AU.on)return;const s=x==null?sp():sp(x,y,z);const dst=chain(s,.35),t=C.currentTime;noise(dst,t,.5,'bandpass',500,1,.5*s.g,.08);noise(dst,t+.35,.12,'lowpass',900,.8,.9*s.g,.003);tone(dst,t+.35,.25,'sine',70,40,.4*s.g);
+  for(let i=0;i<6;i++)noise(dst,t+.5+i*.09,.08,'bandpass',800+Math.random()*500,2,.15*s.g,.01)};
+// flares: a pop and a hiss
+AU.flare=function(x,y,z){if(!AU.on)return;const s=x==null?sp():sp(x,y,z);if(s.g<.03)return;const dst=chain(s,.3),t=C.currentTime+s.delay;noise(dst,t,.05,'highpass',1800,.6,.6*s.g);noise(dst,t+.02,1.2,'highpass',4200,.5,.12*s.g,.05)};
+// a bomb or store coming off the rack: clunk, then the rush of air as it falls away
+AU.release=function(x,y,z){if(!AU.on)return;const s=x==null?sp():sp(x,y,z);const dst=chain(s,.2),t=C.currentTime;tone(dst,t,.12,'square',220,140,.18*s.g);noise(dst,t,.08,'bandpass',1400,3,.4*s.g);noise(dst,t+.05,.9,'bandpass',900,.8,.15*s.g,.15)};
+// an ejection seat: canopy charges, rocket, wind
+AU.ejectBang=function(){if(!AU.on)return;const dst=chain(sp(),.4),t=C.currentTime;noise(dst,t,.06,'highpass',1500,.6,1);tone(dst,t,.3,'sine',110,40,.8);noise(dst,t+.12,1,'lowpass',1600,.6,.9,.02);noise(dst,t+.4,2.2,'bandpass',600,.5,.5,.3)};
+// boots and hands on ladder rungs
+AU.rung=function(x,y,z){if(!AU.on)return;const s=x==null?sp():sp(x,y,z);if(s.g<.05)return;const dst=chain(s,.15),t=C.currentTime+s.delay;tone(dst,t,.12,'triangle',780+Math.random()*120,700,.12*s.g);noise(dst,t,.04,'bandpass',2500,2,.2*s.g)};
+// blades: the whip of a cut or thrust, and a knife spun in the hand
+AU.slash=function(x,y,z,heavy){if(!AU.on)return;const s=x==null?sp():sp(x,y,z);const dst=chain(s,.12),t=C.currentTime;const f=noise(dst,t,heavy?.3:.2,'bandpass',heavy?900:1600,2.5,.5*s.g,.05);f.frequency.exponentialRampToValueAtTime(heavy?350:600,t+(heavy?.28:.18))};
+AU.stab=function(x,y,z){if(!AU.on)return;const s=x==null?sp():sp(x,y,z);const dst=chain(s,.1),t=C.currentTime;const f=noise(dst,t,.12,'bandpass',2200,3,.38*s.g,.02);f.frequency.exponentialRampToValueAtTime(900,t+.11)};
+AU.flip=function(){if(!AU.on)return;const dst=chain(sp(),.05),t=C.currentTime;noise(dst,t,.12,'bandpass',3800,4,.14,.03);tone(dst,t+.11,.04,'square',2400,2300,.05);noise(dst,t+.11,.04,'highpass',3000,.8,.12)};
+AU.draw=function(){if(!AU.on)return;const dst=chain(sp(),.1),t=C.currentTime;const f=noise(dst,t,.4,'bandpass',4200,6,.16,.08);f.frequency.exponentialRampToValueAtTime(6500,t+.38);tone(dst,t+.38,.3,'sine',3300,3280,.04)};
+// wind: rushing air while falling or riding open cockpits, as a loop with a set(speed) control
+AU.wind=function(){if(!AU.on)return null;const n=C.createBufferSource();n.buffer=NB;n.loop=true;const f=C.createBiquadFilter();f.type='bandpass';f.Q.value=.6;f.frequency.value=600;const g=C.createGain();g.gain.value=0;
+  n.connect(f);f.connect(g);g.connect(master);n.start();return{set(v){const t=C.currentTime,k=Math.min(1,v/70);g.gain.setTargetAtTime(k*.35,t,.2);f.frequency.setTargetAtTime(300+k*1400,t,.2)},stop(){const t=C.currentTime;g.gain.setTargetAtTime(0,t,.2);setTimeout(()=>{try{n.stop()}catch(e){}},900)}}};
+// a soldier's tread nearby
+AU.foot=function(x,y,z,ter){if(!AU.on)return;const s=sp(x,y,z);if(s.g<.12)return;const dst=chain(s,.1),t=C.currentTime;noise(dst,t,.06,'lowpass',ter==='snow'?2600:ter==='desert'?2000:800,1,.16*s.g,.004)};
 window.NMLAU=AU;
 })();

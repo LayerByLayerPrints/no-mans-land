@@ -55,7 +55,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,#tl:focus-visible{
 #ovp h2{font-size:clamp(40px,6vw,60px);margin:4px 0 8px}#ovp h4{font-size:24px;color:var(--acc);margin:14px 0 2px}
 #ovp p{color:var(--dim);margin:0 0 10px}#ovp .yrs{font-size:15px}
 #ovp .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-#ovp.wide{max-width:980px}.divs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:14px 0 4px}
+#ovp.wide{max-width:980px}.bsel{display:flex;align-items:center;gap:10px;margin:10px 0 2px;font-size:13px;opacity:.9}.bsel select{flex:1;max-width:460px;background:rgba(0,0,0,.35);color:inherit;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:6px 8px;font:inherit}.divs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:14px 0 4px}
 .dv{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;padding:14px;border-radius:9px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--ink);font:inherit;cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
 .dv:hover,.dv:focus-visible{background:rgba(255,255,255,.1);border-color:var(--acc);transform:translateY(-2px);filter:none}.dv .db{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);font-weight:600}
 .dv b{font:400 24px/1.05 'Bebas Neue',Impact,sans-serif;letter-spacing:.02em}.dv .dd{font-size:13px;color:var(--dim);line-height:1.4}.dv small{margin-top:auto;padding-top:6px;font-size:12px;color:var(--ink);opacity:.75;line-height:1.45}
@@ -119,7 +119,7 @@ kbd{font:600 12px Inter,sans-serif;background:rgba(255,255,255,.08);border:1px s
 #breath{position:fixed;left:50%;top:calc(50% + 46px);transform:translateX(-50%);width:120px;height:3px;background:rgba(255,255,255,.18);opacity:0;transition:opacity .25s;pointer-events:none;z-index:6}
 #breath i{display:block;height:100%;width:100%;background:#e9e4d8}#breath em{position:absolute;top:7px;left:0;right:0;text-align:center;font:500 10px/1 system-ui;letter-spacing:.14em;text-transform:uppercase;color:#e9e4d8;font-style:normal;opacity:.75}
 #ammo{position:relative}
-.dv{position:relative;overflow:hidden}.dv canvas.pv{display:block;width:120px;height:150px;float:right;margin:-6px -8px 4px 10px;shape-outside:inset(0);background:radial-gradient(ellipse at 50% 85%,rgba(255,255,255,.08),transparent 70%)}
+.dv{position:relative;overflow:hidden}.dv canvas.pv{display:block;width:136px;height:170px;float:right;margin:-6px -8px 4px 10px;shape-outside:inset(0);background:radial-gradient(ellipse at 50% 85%,rgba(255,255,255,.08),transparent 70%)}
 body.hard #xh,body.hard #hm,body.hard #cmarks,body.hard #ally{display:none!important}
 #scope{display:none;position:fixed;inset:-40px;pointer-events:none;z-index:5}
 #scope .sc-ring{position:absolute;inset:0;background:radial-gradient(circle at center,transparent 0,transparent 33vmin,rgba(0,0,0,.55) 34vmin,#000 35.5vmin);box-shadow:inset 0 0 12vmin rgba(0,0,0,.4)}
@@ -161,11 +161,13 @@ body.hard #xh,body.hard #hm,body.hard #cmarks,body.hard #ally{display:none!impor
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script src="js/data.js"></script>
+<script src="js/battles.js"></script>
 <script src="js/assets.js"></script>
 <script src="js/guns.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/world.js"></script>
 <script src="js/units.js"></script>
+<script src="js/ragdoll.js"></script>
 <script src="js/player.js"></script>
 <script src="js/vehicles.js"></script>
 <script src="js/forces.js"></script>

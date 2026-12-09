@@ -213,7 +213,9 @@ function skinUV(g,mats,scale=1/6){g.updateMatrixWorld(true);const inv=new THREE.
       if(ay>=ax&&ay>=az){u=p.x;v=p.z}else if(ax>=az){u=p.z;v=p.y}else{u=p.x;v=p.y}uv[i*2]=u*scale;uv[i*2+1]=v*scale;const k=clamp((-n.y-.1)/.55,0,1);for(let q=0;q<3;q++)col[i*3+q]=1+(bel[q]-1)*k}
     geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.setAttribute('color',new THREE.BufferAttribute(col,3))})}
 // merge every static part that shares a material into one mesh (far fewer draw calls)
-function bake(g){g.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(g.matrixWorld).invert(),by=new Map(),list=[];
+const X_KEEP={on:false};
+function bake(g){if(X_KEEP.on&&!g.userData.storeBaked){const st=[];g.traverse(o=>{if(o.name&&o.name.startsWith('st_'))st.push(o)});for(const q of st){q.userData.storeBaked=1;q.userData.dyn=1;bake(q);q.traverse(m=>{if(m.isMesh)m.userData.anim=1})}}
+  g.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(g.matrixWorld).invert(),by=new Map(),list=[];
   const ok=o=>o.isMesh&&o.name!=='canopy'&&o.name!=='pilot'&&!o.userData.anim&&!o.material.transparent&&!o.material.isMeshBasicMaterial;
   const stat=o=>{for(let p=o.parent;p&&p!==g;p=p.parent)if(p.userData.dyn||p.name==='fixgear'||p.name==='canopy'||p.name==='pilot')return false;return true};
   g.traverse(o=>{if(ok(o)&&stat(o))list.push(o)});
@@ -242,17 +244,17 @@ function canopy(g,x,y,z,sx,sy,sz,gold,frames=[]){const gl=glassM(gold),c=A.mesh(
   const fr=M(0x22262a,{r:.5,m:.4});for(const fz of frames){const k=Math.sqrt(Math.max(.05,1-(fz/sz)**2)),t=new THREE.Mesh(new THREE.TorusGeometry(1,.03/Math.max(sx,.2),6,20,PI),fr);t.scale.set(sx*k*1.01,sy*k*1.01,1);t.position.set(x,y,z+fz);g.add(t);t.name='canopy'}
   const sill=new THREE.Mesh(new THREE.TorusGeometry(1,.025,6,28),fr);sill.rotation.x=PI/2;sill.scale.set(sx*1.01,sz*1.01,1);sill.position.set(x,y+.01,z);g.add(sill);sill.name='canopy';return c}
 // stores
-function aim9(p,x,y,z,s=1){const q=grp();q.position.set(x,y,z);q.scale.setScalar(s);p.add(q);const w=M(0xdcdcd4,{r:.45}),dk=M(0x15171a,{r:.4,m:.5}),l=2.9,r=.064;cylZ(r,r,l,w,q,0,0,0,12);
+function aim9(p,x,y,z,s=1){const q=grp();q.name='st_aam';q.position.set(x,y,z);q.scale.setScalar(s);p.add(q);const w=M(0xdcdcd4,{r:.45}),dk=M(0x15171a,{r:.4,m:.5}),l=2.9,r=.064;cylZ(r,r,l,w,q,0,0,0,12);
   const n=new THREE.Mesh(new THREE.ConeGeometry(r,.26,12),w);n.rotation.x=PI/2;n.position.z=l/2+.13;q.add(n);A.mesh(new THREE.SphereGeometry(r*.75,10,8),dk,q,0,0,l/2+.24);
   cylZ(r*1.02,r*1.02,.06,M(0xd8b83a,{r:.6}),q,0,0,l/2-.45,12);cylZ(r*1.02,r*1.02,.06,M(0x6a4a2a,{r:.6}),q,0,0,-l/2+.9,12);
   for(let k=0;k<4;k++){const a=k*PI/2+PI/4,cx=Math.cos(a),cy=Math.sin(a);const f=box(.006,.16,.14,w,q,cx*(r+.075),cy*(r+.075),l/2-.42);f.rotation.z=a-PI/2;const t=box(.006,.22,.3,w,q,cx*(r+.1),cy*(r+.1),-l/2+.2);t.rotation.z=a-PI/2;
     const ro=A.mesh(new THREE.CylinderGeometry(.04,.04,.01,10),dk,q,cx*(r+.19),cy*(r+.19),-l/2+.08);ro.rotation.set(0,0,a)}
   box(.05,.05,l*.6,dk,q,0,r+.04,0);return q}
-function aim120(p,x,y,z,s=1){const q=grp();q.position.set(x,y,z);q.scale.setScalar(s);p.add(q);const w=M(0xd4d6d2,{r:.45}),dk=M(0x2a2c2e,{r:.4,m:.5}),l=3.65,r=.089;cylZ(r,r,l,w,q,0,0,0,12);
+function aim120(p,x,y,z,s=1){const q=grp();q.name='st_aam';q.position.set(x,y,z);q.scale.setScalar(s);p.add(q);const w=M(0xd4d6d2,{r:.45}),dk=M(0x2a2c2e,{r:.4,m:.5}),l=3.65,r=.089;cylZ(r,r,l,w,q,0,0,0,12);
   const n=new THREE.Mesh(new THREE.ConeGeometry(r,.55,12),w);n.rotation.x=PI/2;n.position.z=l/2+.27;q.add(n);cylZ(r*1.02,r*1.02,.05,M(0xd8b83a,{r:.6}),q,0,0,l/2-.6,12);
   for(let k=0;k<4;k++){const a=k*PI/2+PI/4,cx=Math.cos(a),cy=Math.sin(a);const f=box(.006,.12,.45,w,q,cx*(r+.06),cy*(r+.06),.25);f.rotation.z=a-PI/2;const t=box(.006,.17,.32,w,q,cx*(r+.085),cy*(r+.085),-l/2+.2);t.rotation.z=a-PI/2}
   box(.06,.08,l*.4,dk,q,0,r+.05,0);return q}
-function bombMk(p,x,y,z,l=2.2,r=.14,col=0x5a6046,gbu=false){const q=grp();q.position.set(x,y,z);p.add(q);const b=M(col,{r:.6}),dk=M(0x2a2c2e,{r:.5,m:.4});
+function bombMk(p,x,y,z,l=2.2,r=.14,col=0x5a6046,gbu=false){const q=grp();q.name='st_bomb';q.position.set(x,y,z);p.add(q);const b=M(col,{r:.6}),dk=M(0x2a2c2e,{r:.5,m:.4});
   loft([[l/2+.1,0,0,0,2],[l/2,r*.9,r*.9,0,2],[l/4,r*2,r*2,0,2],[-l/6,r*2,r*2,0,2],[-l/2+.15,r*.9,r*.9,0,2],[-l/2,r*.5,r*.5,0,2]],b,q,16);cylZ(r*.35,r*.25,.16,dk,q,0,0,l/2+.12,8);
   cylZ(r*2.02,r*2.02,.05,M(0xd8b83a,{r:.6}),q,0,0,l/3,14);for(let k=0;k<4;k++){const a=k*PI/2+PI/4,f=box(.008,r*1.6,.38,b,q,Math.cos(a)*r*1.2,Math.sin(a)*r*1.2,-l/2+.2);f.rotation.z=a-PI/2}
   if(gbu){for(let k=0;k<4;k++){const a=k*PI/2+PI/4,f=box(.008,.12,.28,dk,q,Math.cos(a)*(r+.06),Math.sin(a)*(r+.06),l/2-.15);f.rotation.z=a-PI/2}cylZ(r*.6,r*.5,.3,dk,q,0,0,l/2+.15,10)}
@@ -261,7 +263,7 @@ function tank(p,x,y,z,l=4.2,r=.33,mat){const q=grp();q.position.set(x,y,z);p.add
   for(const a of[PI/4,3*PI/4,-PI/4,-3*PI/4]){const f=box(.012,.32,.4,mat,q,Math.cos(a)*r*.6,Math.sin(a)*r*.6,-l/2+.45);f.rotation.z=a-PI/2}return q}
 function pylon(p,x,ytop,z,h=.3,l=1.4,mat){const s=new THREE.Shape();s.moveTo(l/2,0);s.lineTo(-l/2,0);s.lineTo(-l/2+.2,-h);s.lineTo(l/2-.35,-h);s.lineTo(l/2,0);const geo=new THREE.ExtrudeGeometry(s,{depth:.08,bevelEnabled:false});geo.translate(0,0,-.04);geo.rotateY(-PI/2);
   const o=A.mesh(geo,mat,p,x,ytop,z);return o}
-function rocketPod(p,x,y,z){const q=grp();q.position.set(x,y,z);p.add(q);const w=M(0x5a6046,{r:.6}),dk=M(0x0c0c0c,{r:.9});cylZ(.21,.21,2.2,w,q,0,0,0,14);
+function rocketPod(p,x,y,z){const q=grp();q.name='st_pod';q.position.set(x,y,z);p.add(q);const w=M(0x5a6046,{r:.6}),dk=M(0x0c0c0c,{r:.9});cylZ(.21,.21,2.2,w,q,0,0,0,14);
   const n=new THREE.Mesh(new THREE.ConeGeometry(.21,.4,14,1,true),w);n.rotation.x=PI/2;n.position.z=1.3;q.add(n);for(let i=0;i<7;i++){const a=i/6*PI*2,rr=i?.12:0;cylZ(.045,.045,.05,dk,q,Math.cos(a)*rr,Math.sin(a)*rr,1.1,8)}return q}
 // engine exhaust: nozzle petals, turbine face and an afterburner plume with shock diamonds
 function nozzle(g,fx,x,y,z,r,l,mat,ab=true){cylZ(r,r*.94,l,mat,g,x,y,z,18);const q=grp();q.position.set(x,y,z-l/2);g.add(q);
@@ -420,7 +422,7 @@ function animPlane(m,dt,o={}){const fx=m.fx;if(!fx)return;fx.t=(fx.t||0)+dt;cons
   if(fx.beacon)fx.beacon.visible=(fx.t%1.3)<.12;if(m.prop&&m.prop.userData.disc){const d=m.prop.userData.disc;d.material.opacity=o.spin==null?.12:.12*o.spin}}
 
 // two crew per aircraft: a second seat behind the first, with the canopy stretched over both
-const SEATGAP={jet:1.05,fighter:.95,biplane:.95};
+const SEATGAP={jet:1.05,fighter:.95};
 function twoSeat(m,type){const g=m.g,gap=SEATGAP[type];if(!gap)return m;let pil=g.children.filter(c=>c.name==='pilot'&&!c.isMesh).sort((a,b)=>b.position.z-a.position.z);
   if(!pil.length)return m;m.pil0=pil.map(p=>p.position.clone());
   if(pil.length<2){const r=pil[0].clone();r.position.z-=gap;r.position.y+=type==='jet'?.1:0;g.add(r);pil=[pil[0],r];
@@ -456,6 +458,7 @@ const EMP={
   lewis:{n:'Observer\'s machine gun',proj:'bullet',kind:'mg',speed:740,dmg:48,rate:.1,mag:97,res:680,rl:4,spread:.012,arc:2.3,pmin:-1.35,pmax:.5,auto:1,tracer:3},
   broadside:{n:'Broadside cannon',proj:'ball',speed:180,dmg:400,pierce:6,bounce:2,rl:6,mag:1,res:30,spread:.006,arc:.6,pmin:-.25,pmax:.32,big:1.2},
   deckgun:{n:'Deck gun',proj:'he',speed:330,ex:8,exd:260,ap:320,rl:3.4,mag:1,res:40,spread:.003,arc:1.5,pmin:-.25,pmax:.45,big:1.25},
+  mortar:{n:'Mortar',proj:'mortar',speed:98,ex:6.5,exd:220,ap:200,rl:2.6,mag:1,res:24,spread:.012,arc:1.6,pmin:-.45,pmax:.2,big:.9},
   atgun:{n:'Anti-tank gun',proj:'he',speed:560,ex:5,exd:170,ap:380,rl:3.6,mag:1,res:18,spread:.0015,arc:.6,pmin:-.12,pmax:.3,big:.8}};
 function empModel(type,mode){const g=grp(),pivot=grp(),elev=grp(),muzzle=new THREE.Object3D(),wd=M(0x6e5034,{map:A.tex.wood}),dk=M(0x2a2622,{r:.7,m:.4,map:A.tex.metal}),
   st=M(0x3e4234,{map:A.tex.metal,r:.6,m:.45}),br=M(0xa07a38,{m:.85,r:.35}),ir=M(0x1e1e1e,{m:.7,r:.45});g.add(pivot);let spin=null,ph=1,back=1,eye=1.4,shield=false;
@@ -501,12 +504,27 @@ function empModel(type,mode){const g=grp(),pivot=grp(),elev=grp(),muzzle=new THR
   else if(type==='atgun'){ph=0;for(const s of[-1,1]){const t=box(.12,.12,1.9,st,pivot,s*.35,.3,-1.0);t.rotation.y=s*.22}for(const s of[-1,1])wheel(.45,.18,M(0x1a1a18,{r:.9}),pivot,s*.82,.45,.2,0,st);
     elev.position.set(0,.92,.25);pivot.add(elev);cylZ(.05,.07,3.0,st,elev,0,0,1.25,12);cylZ(.08,.08,.26,st,elev,0,0,2.75,10);box(.24,.22,.9,st,elev,0,-.12,.0);
     for(const s of[-1,1]){const sh=box(.72,.95,.05,st,pivot,s*.44,.98,.62);sh.rotation.x=-.18}box(1.6,.22,.05,st,pivot,0,.55,.66);muzzle.position.set(0,0,2.9);elev.add(muzzle);back=1.35;eye=1.16;shield=true}
+  else if(type==='mortar'){ph=0;const ww1=G.war.era===4;
+    // baseplate dug into the ground, tube at a fixed high angle (the crew sets range by the elevation screw), bipod with traverse handwheel
+    cyl(.34,.38,.06,st,pivot,0,.03,0,16);for(let i=0;i<6;i++){const r=box(.04,.05,.32,st,pivot,0,.04,0);r.rotation.y=i*PI/3}
+    const tb=grp();tb.position.set(0,.08,0);tb.rotation.x=-1.05;pivot.add(tb);cylZ(ww1?.055:.045,ww1?.055:.045,1.25,ir,tb,0,0,.62,14);cylZ(.06,.06,.06,dk,tb,0,0,1.24,14);
+    A.mesh(new THREE.SphereGeometry(.07,10,8),dk,tb,0,0,0);
+    const cl=grp();cl.position.set(0,0,.82);tb.add(cl);box(.12,.1,.1,dk,cl,0,0,0);
+    for(const s2 of[-1,1]){const lg=grp();lg.position.set(0,.54,.42);pivot.add(lg);cyl(.02,.025,.68,dk,lg,s2*.16,-.27,.18,6).rotation.set(.35,0,s2*.35);box(.08,.02,.08,dk,lg,s2*.3,-.55,.28)}
+    cylZ(.012,.012,.12,dk,pivot,0,.62,.32,6);const hw=new THREE.Mesh(new THREE.TorusGeometry(.06,.008,6,16),dk);hw.position.set(.12,.5,.4);hw.rotation.y=PI/2;pivot.add(hw);
+    // a few bombs laid out on a crate beside it
+    box(.5,.2,.32,wd,pivot,.75,.1,-.3);for(let i=0;i<4;i++){const b=cylZ(.04,.04,.3,M(0x4a5038,{m:.3,r:.6}),pivot,.6+i*.1,.24,-.3,8);b.rotation.x=0}
+    muzzle.position.set(0,0,1.28);tb.add(muzzle);elev.position.y=1.2;pivot.add(elev);back=1.5;eye=1.62}
   A.shade(g);return{g,pivot,elev,muzzle,spin,ph,back,eye,shield}}
 function addEmp(type,x,z,yawP,mode,mountG){const C=EMP[type],m=empModel(type,mode),y=mountG?0:G.H(x,z);if(mountG)mountG.add(m.g);else{m.g.position.set(x,y,z);m.g.rotation.y=yawP+PI;G.world.add(m.g)}
   if(type==='hmg'&&mode!=='trench'&&!mountG){const bm=M(0x7d6c4e,{map:A.tex.burlap,r:.97});for(let r=0;r<2;r++)for(let i=-3;i<=3;i++){const a=i*.34,b=box(.56,.2,.32,bm,m.g,Math.sin(a)*1.25,.1+r*.2,Math.cos(a)*1.25);b.rotation.y=a}
     G.addCol(x+(-Math.sin(yawP))*1.25,z+(-Math.cos(yawP))*1.25,1.2,.4,.45,'sand')}
   const e={type,cfg:C,g:m.g,pivot:m.pivot,elev:m.elev,muzzle:m.muzzle,spin:m.spin,x,z,y,yawP,back:m.back,eyeH:m.eye,mag:C.mag,res:C.res,rl:0,cd:0,kick:0,spinV:0,name:C.n,mount:mountG||null};
   e.hud=()=>({name:C.n+(e.rl>0?' — reloading':''),mag:e.mag,res:e.res,xh:true});G.emps.push(e);return e}
+function empLine(w){const e=w.era,g=w.tac==='guerrilla';if(e===0)return['scorpion','scorpion','scorpion','scorpion','scorpion','scorpion'];if(e===1)return['springald','springald','springald','springald','springald','springald'];
+  if(e===2)return['cannon','cannon','cannon','cannon','cannon','cannon','cannon','cannon'];if(e===3)return['fieldgun','gatling','cannon','fieldgun','gatling','fieldgun','cannon','gatling','fieldgun','cannon'];
+  if(e===4)return['hmg','mortar','fieldgun','hmg','mortar','hmg','fieldgun','mortar','hmg','fieldgun','mortar','hmg'];
+  return g?['hmg','mortar','hmg','mortar','hmg','mortar','hmg','hmg','mortar','hmg']:['hmg','mortar','atgun','hmg','mortar','atgun','hmg','mortar','fieldgun','hmg','atgun','mortar']}
 function empTypes(w){const e=w.era;if(e===0)return['scorpion','scorpion'];if(e===1)return['springald','springald'];if(e===2)return['cannon','cannon'];if(e===3)return['gatling','fieldgun'];if(e===4)return['hmg','fieldgun'];return w.tac==='guerrilla'?['hmg','hmg']:['hmg','atgun']}
 
 /* ================= vehicle records ================= */
@@ -621,6 +639,13 @@ function fireEmp(e){const C=e.cfg;e.mag--;e.beltPh=(e.beltPh||0)+.5;e.cd=C.rate|
   if(C.proj==='jav'){G.fireBullet(Object.assign(b,{kind:'jav',pierce:C.pierce}));AU.twang();AU.mech('string');e.kick=.4;G.shake(.08)}
   else if(C.proj==='ball'){const m=new THREE.Mesh(new THREE.SphereGeometry(.075,10,8),M(0x1a1a1a,{m:.7,r:.4}));G.fireBullet(Object.assign(b,{kind:'ball',meshObj:m,pierce:C.pierce,bounce:C.bounce}));bigShot(e,mz,d,1.3)}
   else if(C.proj==='he'){G.fireBullet(Object.assign(b,{kind:'shell',ex:C.ex,exd:C.exd,ap:C.ap,big:C.big,tracer:true}));bigShot(e,mz,d,C.big)}
+  else if(C.proj==='mortar'){// indirect fire: find where you are looking on the ground, then lob the bomb on a high arc to land there
+    const hit=G.ray(G.cam.position,cd,900);const T=hit?hit.p:G.cam.position.clone().addScaledVector(cd,400);const dx=T.x-mz.x,dz=T.z-mz.z,R=Math.max(8,Math.hypot(dx,dz)),dh=T.y-mz.y,v=C.speed,g=9.8;
+    const th=1.05,den=2*Math.cos(th)**2*(R*Math.tan(th)-dh),sp=den>0?Math.min(v*1.2,Math.sqrt(g*R*R/den)):v;b.speed=sp;const hd=new V3(dx/R,0,dz/R);
+    const jit=(Math.random()-.5)*C.spread;const dd=new V3(hd.x*Math.cos(th),Math.sin(th),hd.z*Math.cos(th));dd.x+=jit;dd.z+=jit*.7;dd.normalize();
+    const bm=new THREE.Group(),bb=new THREE.Mesh(new THREE.CylinderGeometry(.045,.03,.32,8),M(0x4a5038,{m:.3,r:.6}));bb.rotation.x=PI/2;bm.add(bb);
+    G.fireBullet(Object.assign(b,{dx:dd.x,dy:dd.y,dz:dd.z,kind:'shell',ex:C.ex,exd:C.exd,ap:C.ap,big:C.big,meshObj:bm}));G.muzzle&&G.muzzle(mz,dd,'he');G.smoke&&G.smoke(mz.x,mz.y,mz.z,{s:.6,s1:2.4,life:2.2,a:.5,c:.8,vy:1});
+    AU.cannon&&AU.cannon(mz.x,mz.y,mz.z,.5);e.kick=.6;G.shake&&G.shake(.15);G.banner&&!e.told&&(e.told=1,G.banner('Mortar','Look at the spot you want to hit and fire. The bomb arcs up and drops on it. Range '+Math.round(R)+' m.'));e.lastR=R}
   else{G.fireBullet(Object.assign(b,{kind:C.kind,tracer:C.tracer?e.mag%C.tracer===0:Math.random()<.2}));G.muzzle(mz,d,C.kind);AU.gun(C.kind==='mg'?'mg':'semi',mz.x,mz.y,mz.z,false);G.flashLight(mz.x,mz.y,mz.z,6,.05);e.kick=Math.min(1,e.kick+.25);G.shake(.03);
     if(Math.random()<.7)G.casings.push({x:mz.x,y:mz.y-.1,z:mz.z,vx:rand(-1.5,1.5),vy:rand(1,2.4),vz:rand(-1.5,1.5),rx:0,ry:rand(0,6),wr:rand(10,20),t:0})}}
 function bigShot(e,mz,d,big){G.muzzle(mz,d,'musket',true);AU.cannon(mz.x,mz.y,mz.z,big);G.flashLight(mz.x,mz.y,mz.z,26,.12);if(e)e.kick=1;G.shake(.32*big);
@@ -733,9 +758,17 @@ G.setupVehicles=function(w,sp){const e=w.era,trench=w.tac==='trench';
   empTypes(w).forEach((t,i)=>{let x=sp.x+spots[i][0],z=sp.z+spots[i][1],mode='field';
     if(trench&&t==='hmg'){const tr=G.L().trenches[0];z=G.trenchZ(tr,x)-.72;mode='trench'}
     for(let k=0;k<10&&G.blocked(x,z,1.4);k++)x+=(i?1:-1)*1.6;addEmp(t,x,z,0,mode)});
+  // and many more along the whole friendly line: what each army of the period actually had at the front
+  const X=[...empLine(w)];const slots=[-96,-78,-60,-42,-27,27,42,60,78,96,-112,112];X.forEach((t,i)=>{if(i>=slots.length)return;let x=sp.x+slots[i]+rand(-3,3),z=sp.z+(t==='mortar'?rand(11,16):rand(1,6)),mode='field';
+    if(trench&&t==='hmg'){const tr=G.L().trenches[0];if(tr){z=G.trenchZ(tr,x)-.72;mode='trench'}}
+    for(let k=0;k<12&&G.blocked(x,z,1.6);k++)x+=x>sp.x?1.8:-1.8;if(G.H(x,z)<G.SEA+.3)return;addEmp(t,x,z,rand(-.15,.15),mode)});
   const free=(x,z)=>{for(let k=0;k<12&&G.blocked(x,z,2.6);k++)x+=2;return x};
   if(e<=3&&!trench)[[5,7],[-5,8]].forEach(([dx,dz])=>addHorse(free(sp.x+dx,sp.z+dz),sp.z+dz,rand(-.4,.4)+PI));
-  if(e>=5){addJeep(free(sp.x+15,sp.z+11),sp.z+11,PI+.3);if(w.tac!=='guerrilla')addTank(free(sp.x-16,sp.z+13),sp.z+13,PI,e===6?'modern':'ww2',0)}
+  if(e<=3&&!trench)[[-34,9],[36,8],[-70,10],[72,9],[-100,8],[104,10]].forEach(([dx,dz])=>addHorse(free(sp.x+dx,sp.z+dz),sp.z+dz,rand(-.4,.4)+PI));
+  if(e>=5){addJeep(free(sp.x+15,sp.z+11),sp.z+11,PI+.3);if(w.tac!=='guerrilla')addTank(free(sp.x-16,sp.z+13),sp.z+13,PI,e===6?'modern':'ww2',0);
+    // a troop of tanks and a few more light vehicles spread along the line
+    const tk=w.tac==='guerrilla'?1:3;for(let i=0;i<tk;i++){const dx=[-52,48,-88,86][i];addTank(free(sp.x+dx,sp.z+15),sp.z+15,PI+rand(-.2,.2),e===6?'modern':'ww2',0)}
+    for(const dx of[-35,34,70])addJeep(free(sp.x+dx,sp.z+12),sp.z+12,PI+rand(-.4,.4))}
   G.airT=rand(20,40)};
 G.updateVehicles=function(dt){
   for(const v of G.vehicles){if(v.team===1)aiTank(v,dt);else if(!(P.ride&&P.ride.obj===v)&&v.alive){v.spd*=1-Math.min(1,dt*2);if(Math.abs(v.spd)>.05){moveVeh(v,dt,v.type==='tank'?2.3:1.25);align(v,dt)}crush(v,dt)}}
@@ -807,8 +840,8 @@ function posIntro(dt){const T=clamp(I.t/I.dur,0,1),uu=easeU(T);
   G.cam.fov+=(70*(G.set.fov/75)-G.cam.fov)*.1;G.cam.updateProjectionMatrix();AU.listener(w.x,w.y,w.z,base+I.ly)}
 G.updateIntro=function(dt){if(!I)return;I.t+=dt;if(I.fadeOut<0)G.U.fade.value=Math.max(0,1-I.t/1.2);posIntro(dt);
   if(I.fadeOut<0&&I.t>I.dur+1.3)I.fadeOut=0;if(I.fadeOut>=0){I.fadeOut+=dt;G.U.fade.value=Math.min(1,I.fadeOut/.7);if(I.fadeOut>=.8)endIntro(false)}};
-G.skipIntro=()=>{if(I&&I.fadeOut<0)I.fadeOut=0};
+G.skipIntro=()=>{if(G.carrier)return;if(I&&I.fadeOut<0)I.fadeOut=0};
 G.introLook=(dx,dy)=>{if(!I)return;const k=.0021*G.set.sens;I.ly=clamp(I.ly-dx*k,-2.6,2.6);I.lp=clamp(I.lp-dy*k*(G.set.inv?-1:1),-.9,.7)};
-G.VX={animPlane,grp,M,box,cyl,cylX,cylZ,sprof,plan,crew,heli,truck,jeep,horse,animHorse,wheel,plane:planeTwo,addEmp,addTank,addLight,addHorse,align,groundPath,easeU,EMP,seatPos,bigShot,introLook:()=>I&&{ly:I.ly,lp:I.lp},endIntro:s=>I&&endIntro(s)};
+G.VX={X_KEEP,animPlane,grp,M,box,cyl,cylX,cylZ,sprof,plan,crew,heli,truck,jeep,horse,animHorse,wheel,plane:planeTwo,addEmp,addTank,addLight,addHorse,align,groundPath,easeU,EMP,seatPos,bigShot,introLook:()=>I&&{ly:I.ly,lp:I.lp},endIntro:s=>I&&endIntro(s)};
 function endIntro(silent){const i=I;I=null;if(i.finish)try{i.finish()}catch(e){}i.snd.forEach(s=>s&&s.stop());i.objs.forEach(o=>o.parent&&o.parent.remove(o));if(!silent&&i.done)i.done()}
 })();

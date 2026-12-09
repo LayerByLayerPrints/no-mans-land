@@ -8,15 +8,17 @@ let seed=1;const srnd=()=>{seed=(seed*16807)%2147483647;return(seed-1)/214748364
 const pick=a=>a[Math.floor(srnd()*a.length)];
 
 /* ---------------- renderer and post ---------------- */
-const GRADE={uniforms:{tDiffuse:{value:null},exposure:{value:1},sat:{value:1.05},vig:{value:.35},grain:{value:.035},time:{value:0},hurt:{value:0},lowhp:{value:0},supp:{value:0},fade:{value:0},tint:{value:new THREE.Vector3(1,1,1)},ca:{value:.0012},flash:{value:0}},
+const GRADE={uniforms:{tDiffuse:{value:null},px:{value:new THREE.Vector2(1/1280,1/720)},sharp:{value:.32},exposure:{value:1},sat:{value:1.05},vig:{value:.35},grain:{value:.035},time:{value:0},hurt:{value:0},lowhp:{value:0},supp:{value:0},fade:{value:0},tint:{value:new THREE.Vector3(1,1,1)},ca:{value:.0012},flash:{value:0}},
 vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-fragmentShader:`uniform sampler2D tDiffuse;uniform float exposure,sat,vig,grain,time,hurt,lowhp,supp,fade,ca,flash;uniform vec3 tint;varying vec2 vUv;
+fragmentShader:`uniform sampler2D tDiffuse;uniform vec2 px;uniform float sharp,exposure,sat,vig,grain,time,hurt,lowhp,supp,fade,ca,flash;uniform vec3 tint;varying vec2 vUv;
 float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 void main(){vec2 c=vUv-.5;float k=ca+supp*.006+hurt*.004;
  vec3 col=vec3(texture2D(tDiffuse,vUv-c*k).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv+c*k).b);
+ {vec3 n=texture2D(tDiffuse,vUv+vec2(0.,px.y)).rgb+texture2D(tDiffuse,vUv-vec2(0.,px.y)).rgb+texture2D(tDiffuse,vUv+vec2(px.x,0.)).rgb+texture2D(tDiffuse,vUv-vec2(px.x,0.)).rgb;
+  vec3 mn=min(col,n*.25),d=col-n*.25;col=max(col+d*sharp*clamp(1.-length(d)*4.,0.,1.),vec3(0.));}
  if(supp>0.){vec3 b=texture2D(tDiffuse,vUv+c*.012).rgb+texture2D(tDiffuse,vUv-c*.012).rgb;col=mix(col,b*.5,supp*smoothstep(.1,.6,length(c))*.8);}
- col=col*exposure+flash;col=aces(col);col=pow(col,vec3(1./2.2));
+ col=col*exposure+flash;col=aces(col);col=pow(col,vec3(1./2.2));col=max(col-.012,0.)*1.014;
  float l=dot(col,vec3(.299,.587,.114));col=mix(vec3(l),col,sat*(1.-lowhp*.85));col*=tint;
  col=mix(col,col*col*(3.-2.*col),.22);
  float v=smoothstep(.85,.2,length(c*vec2(1.,.85)));col*=mix(1.,v,clamp(vig+supp*.35+lowhp*.3,0.,1.));
@@ -39,7 +41,7 @@ G.initRenderer=function(el){
   G.resize();addEventListener('resize',G.resize);
 };
 G.quality=function(){return({low:{pr:.7,sh:1024,bloom:0,grass:5000,veg:.5,soft:0},medium:{pr:1,sh:2048,bloom:1,grass:16000,veg:.8,soft:1},high:{pr:Math.min(devicePixelRatio,1.6),sh:4096,bloom:1,grass:38000,veg:1,soft:1}})[G.set.q]||{pr:1,sh:2048,bloom:1,grass:16000,veg:.8,soft:1}};
-G.resize=function(){const R=G.R,q=G.quality();R.setPixelRatio(q.pr);R.setSize(innerWidth,innerHeight);G.cam.aspect=innerWidth/innerHeight;G.cam.updateProjectionMatrix();
+G.resize=function(){const R=G.R,q=G.quality();R.setPixelRatio(q.pr);R.setSize(innerWidth,innerHeight);if(G.U&&G.U.px){G.U.px.value.set(1/(innerWidth*q.pr),1/(innerHeight*q.pr));G.U.sharp.value=q.pr<.9?.45:q.pr>1.2?.25:.34}G.cam.aspect=innerWidth/innerHeight;G.cam.updateProjectionMatrix();
   if(G.comp){G.comp.setPixelRatio(q.pr);G.comp.setSize(innerWidth,innerHeight);G.bloom.enabled=!!q.bloom}R.shadowMap.type=q.soft?THREE.PCFSoftShadowMap:THREE.PCFShadowMap};
 G.render=function(){if(G.comp){G.U.time.value=(G.U.time.value+.017)%100;G.comp.render()}else G.R.render(G.scene,G.cam)};
 
@@ -127,7 +129,7 @@ function buildTerrain(ter){
     pos;col[k*3]=r;col[k*3+1]=g;col[k*3+2]=b;k++}
   const idx=[];for(let j=0;j<nz-1;j++)for(let i=0;i<nx-1;i++){const a=j*nx+i,b=a+1,c=a+nx,d=c+1;idx.push(a,c,b,b,c,d)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setAttribute('sand',new THREE.BufferAttribute(sandA,1));g.setAttribute('rock',new THREE.BufferAttribute(rockA,1));g.setAttribute('dirt',new THREE.BufferAttribute(dirtA,1));
-  g.setIndex(idx);g.computeVertexNormals();
+  g.setIndex(idx);g.computeVertexNormals();g.userData.grid={xs,zs};
   const tex=A.groundTex(ter);G._groundTex=tex;
   const m=new THREE.MeshStandardMaterial({map:tex.col,bumpMap:tex.bump,bumpScale:ter.snow?.12:.25,roughness:ter.wet?.82:.96,metalness:0,vertexColors:true});
   // on the beach the grass texture is turned grey so the sand colour carries the hue
@@ -176,21 +178,32 @@ function addCol(x,z,hw,hd,h,mat,o={}){const y0=G.H(x,z)-.4;const c={x0:x-hw,x1:x
   for(let i=Math.floor(c.x0/CS);i<=Math.floor(c.x1/CS);i++)for(let j=Math.floor(c.z0/CS);j<=Math.floor(c.z1/CS);j++){const k=ck(i,j);if(!G.cg.has(k))G.cg.set(k,[]);G.cg.get(k).push(c)}return c}
 function near(x,z,r){const out=[];stamp++;for(let i=Math.floor((x-r)/CS);i<=Math.floor((x+r)/CS);i++)for(let j=Math.floor((z-r)/CS);j<=Math.floor((z+r)/CS);j++){const a=G.cg.get(ck(i,j));if(a)for(const c of a)if(c.st!==stamp){c.st=stamp;out.push(c)}}return out}
 G.near=near;
+// contact shading baked into the ground: walls, sandbags, crates, rocks and wrecks darken the earth at their feet, and tree canopies shade what's under them
+function bakeContactAO(){const gm=G.ground&&G.ground.geometry,gr=gm&&gm.userData.grid;if(!gr)return;const{xs,zs}=gr,nx=xs.length,col=gm.attributes.color,ao=new Float32Array(col.count).fill(1);
+  const lb=(a,v)=>{let lo=0,hi=a.length-1;while(lo<hi){const m=(lo+hi)>>1;if(a[m]<v)lo=m+1;else hi=m}return lo};
+  const each=(x0,x1,z0,z1,f)=>{const i0=lb(xs,x0),i1=lb(xs,x1),j0=lb(zs,z0),j1=lb(zs,z1);for(let j=j0;j<=j1&&j<zs.length;j++)for(let i=i0;i<=i1&&i<nx;i++)f(j*nx+i,xs[i],zs[j])};
+  for(const c of G.cols){if(c.soft&&!c.hedge)continue;const h=c.y1-c.y0-.4;if(h<.25)continue;const R=Math.min(2.4,.6+h*.7),str=Math.min(.55,.22+h*.16);
+    each(c.x0-R,c.x1+R,c.z0-R,c.z1+R,(k,x,z)=>{const dx=Math.max(c.x0-x,0,x-c.x1),dz=Math.max(c.z0-z,0,z-c.z1),d=Math.hypot(dx,dz);const o=d<=0?1-str*1.1:1-str*Math.exp(-d/(R*.38));if(o<ao[k])ao[k]=o})}
+  for(const f of G.foliage){const R=f.r*1.15;each(f.x-R,f.x+R,f.z-R,f.z+R,(k,x,z)=>{const d=Math.hypot(x-f.x,z-f.z)/R;if(d<1){const o=1-.3*(1-d*d);ao[k]*=Math.max(.6,o)}})}
+  for(let k=0;k<col.count;k++)if(ao[k]<1){col.array[k*3]*=ao[k];col.array[k*3+1]*=ao[k];col.array[k*3+2]*=ao[k]*1.02}
+  col.needsUpdate=true}
 function buildCover(){
   G.cover=[];
-  for(const c of G.cols){if(c.soft&&!c.hedge)continue;const h=c.h;if(h<.75)continue;const w=c.x1-c.x0,d=c.z1-c.z0;if(Math.max(w,d)<.8)continue;
+  const inB=(x,z)=>(L.blds||[]).some(b=>x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1);
+  for(const c of G.cols){if(c.soft&&!c.hedge)continue;if(c.hi||c.floor)continue;const h=c.h;if(h<.75)continue;const w=c.x1-c.x0,d=c.z1-c.z0;if(Math.max(w,d)<.8)continue;
     const low=h<1.6;const faces=[[0,-1,w,(c.x0+c.x1)/2,c.z0],[0,1,w,(c.x0+c.x1)/2,c.z1],[-1,0,d,c.x0,(c.z0+c.z1)/2],[1,0,d,c.x1,(c.z0+c.z1)/2]];
     for(const[nx,nz,len,fx,fz]of faces){const n=Math.max(1,Math.floor(len/1.6));for(let i=0;i<n;i++){const t=(i+.5)/n-.5,x=fx+nx*.75+(nz?t*len:0),z=fz+nz*.75+(nx?t*len:0);
-      if(G.blocked(x,z,.35))continue;G.cover.push({x,z,nx,nz,low,h,taken:null,edge:!low?(i===0?-1:i===n-1?1:0):0,tx:nz?1:0,tz:nx?1:0})}}}
+      if(G.blocked(x,z,.35,true)||inB(x,z))continue;G.cover.push({x,z,nx,nz,low,h,taken:null,edge:!low?(i===0?-1:i===n-1?1:0):0,tx:nz?1:0,tz:nx?1:0})}}}
   for(const c of L.craters)if(c.r>2.2)for(let a=0;a<4;a++){const an=a*Math.PI/2;G.cover.push({x:c.x+Math.sin(an)*c.r*.45,z:c.z+Math.cos(an)*c.r*.45,nx:-Math.sin(an),nz:-Math.cos(an),low:true,h:1,crater:1,taken:null,edge:0})}
   for(const t of L.trenches)for(let x=-60;x<=60;x+=2.2){const z=G.trenchZ(t,x)-t.dir*.75;G.cover.push({x,z,nx:t.dir,nz:t.dir,low:true,h:1.2,trench:t,taken:null,edge:0,nzOnly:1,nxT:0,nzT:t.dir})}
+  for(const f of L.fox||[])G.cover.push({x:f.x,z:f.z,nx:0,nz:-f.face,low:true,h:1,crater:1,fox:1,taken:null,edge:0});
   for(const c of G.cover){if(c.trench){c.nx=0;c.nz=c.trench.dir}}
 };
-G.blocked=(x,z,r=.3)=>{for(const c of near(x,z,r)){if(c.soft&&!c.hedge)continue;if(x>c.x0-r&&x<c.x1+r&&z>c.z0-r&&z<c.z1+r)return c}return null};
-G.pushOut=function(o,r,feet){for(const c of near(o.x,o.z,r+.1)){if(c.soft&&!c.hedge)continue;if(feet!=null&&feet>c.y1-.35)continue;
+G.blocked=(x,z,r=.3,walk)=>{for(const c of near(x,z,r)){if(c.soft&&!c.hedge)continue;if(walk&&(c.floor||c.hi))continue;if(x>c.x0-r&&x<c.x1+r&&z>c.z0-r&&z<c.z1+r)return c}return null};
+G.pushOut=function(o,r,feet){for(const c of near(o.x,o.z,r+.1)){if(c.soft&&!c.hedge)continue;if(c.floor)continue;if(c.hi&&(feet!=null?feet:G.H(o.x,o.z))+1.85<c.y0)continue;if(feet!=null&&feet>c.y1-.35)continue;
   if(o.x>c.x0-r&&o.x<c.x1+r&&o.z>c.z0-r&&o.z<c.z1+r){const l=o.x-(c.x0-r),rr=c.x1+r-o.x,f=o.z-(c.z0-r),b=c.z1+r-o.z,m=Math.min(l,rr,f,b);if(m===l)o.x-=l;else if(m===rr)o.x+=rr;else if(m===f)o.z-=f;else o.z+=b}}
-  if(!G.carrier){o.x=clamp(o.x,-1400,1400);o.z=clamp(o.z,-1250,300);
-    if(L.sea&&G.H(o.x,o.z)<G.SEA-1.15){const dx=ISL.cx-o.x,dz=ISL.cz-o.z,l=Math.hypot(dx,dz)||1;for(let i=0;i<12&&G.H(o.x,o.z)<G.SEA-1.15;i++){o.x+=dx/l*.4;o.z+=dz/l*.4}}}};
+  if(!G.carrier){const me=o===G.P;o.x=clamp(o.x,me?-5200:-1400,me?5200:1400);o.z=clamp(o.z,me?-5200:-1250,me?5200:300);   // you can wade and swim out to sea; soldiers keep to the land
+    if(!me&&L.sea&&G.H(o.x,o.z)<G.SEA-1.15){const dx=ISL.cx-o.x,dz=ISL.cz-o.z,l=Math.hypot(dx,dz)||1;for(let i=0;i<12&&G.H(o.x,o.z)<G.SEA-1.15;i++){o.x+=dx/l*.4;o.z+=dz/l*.4}}}};
 G.floorAt=function(x,z,feet){let h=G.H(x,z);for(const c of near(x,z,.1)){if(c.soft)continue;if(x>c.x0&&x<c.x1&&z>c.z0&&z<c.z1&&c.y1<=feet+.5&&c.y1>h)h=c.y1}return h};
 
 /* ---------------- ray queries ---------------- */
@@ -441,11 +454,11 @@ G.build=async function(war,progress,menu){
   const tick=async(s)=>{progress&&progress(s);await new Promise(r=>setTimeout(r,0))};
   if(G.world){G.scene.remove(G.world);G.world.traverse(o=>{if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose()})}
   const era=ERAS[war.era],ter=TER[war.t],tod=TOD[war.tod],q=G.quality();
-  seed=Math.floor((war.s+5000)*97+war.n.length*13)||7;
+  seed=Math.floor((war.s+5000)*97+war.n.length*13+(war.battle?(war.bi+1)*7919+war.battle.n.length*31:0))%2147483646||7;
   G.war=war;G.ter=ter;G.tod=tod;G.eraD=era;G.wire=[];G.cols=[];G.cg=new Map();G.foliage=[];G.smokes=[];G.fires=[];G.columns=[];
   const W=G.world=new THREE.Group();G.scene.add(W);
   const tac=war.tac;
-  L={relief:ter.relief*(tac==='trench'?.4:1),craters:[],trenches:[],flat:[],sea:true};G.SEA=-.55;
+  L={relief:ter.relief*(tac==='trench'?.4:1),craters:[],trenches:[],flat:[],sea:true,blds:[],fox:[]};G.SEA=-.55;
   if(['phalanx','legion','shieldwall','knights','volley','horde'].includes(tac))L.flat.push({z:-20,w:80,k:.35});
   if(tac==='trench'){L.trenches.push({z:34,dir:1,depth:1.7,ph:0},{z:-78,dir:-1,depth:1.7,ph:2.1});for(let i=0;i<55;i++){const r=1.6+srnd()*3.4;L.craters.push({x:(srnd()-.5)*160,z:-70+srnd()*98,r,d:r*.42,rim:.35})}}
   if(tac==='maneuver'||(war.era>=4&&tac!=='trench'))for(let i=0;i<18;i++){const r=1.5+srnd()*2.5;L.craters.push({x:(srnd()-.5)*150,z:-80+srnd()*100,r,d:r*.35,rim:.3})}
@@ -464,7 +477,7 @@ G.build=async function(war,progress,menu){
   if(!G.pmrem)G.pmrem=new THREE.PMREMGenerator(G.R);if(G.envRT)G.envRT.dispose();G.envRT=G.pmrem.fromScene(envScene,.04,.1,2000);
   G.scene.environment=G.envRT.texture;W.add(sky);
   const fogC=new THREE.Color(...tod.hor).multiplyScalar(tod.over?.95:.9);G.scene.fog=new THREE.FogExp2(fogC,tod.fog*(war.wx==='dust'?1.6:1)*(menu?.8:1)*(!menu&&G.div&&G.div.far?(G.div.start==='pilot'?.07:G.div.start==='air'?.2:.3):1));G.cam.far=(!menu&&G.div&&G.div.far)?12000:6000;G.cam.near=(!menu&&G.div&&G.div.start==='pilot')?.06:.03;G.cam.updateProjectionMatrix();G.scene.background=fogC;
-  const sun=G.sun=new THREE.DirectionalLight(new THREE.Color(...tod.sun),tod.sunI*.9);sun.castShadow=true;const sc=sun.shadow.camera;sc.left=sc.bottom=-48;sc.right=sc.top=48;sc.near=1;sc.far=300;
+  const sun=G.sun=new THREE.DirectionalLight(new THREE.Color(...tod.sun),tod.sunI*.9);sun.castShadow=true;const sc=sun.shadow.camera;{const SR=q.sh>=4096?80:q.sh>=2048?60:48;sc.left=sc.bottom=-SR;sc.right=sc.top=SR}sc.near=1;sc.far=360;
   sun.shadow.mapSize.set(q.sh,q.sh);sun.shadow.bias=-.0004;sun.shadow.normalBias=.03;W.add(sun);W.add(sun.target);
   const hemi=new THREE.HemisphereLight(new THREE.Color(...tod.zen),new THREE.Color(ter.g[0]).convertSRGBToLinear(),tod.amb*.5);W.add(hemi);
   fLights=[];for(let i=0;i<3;i++){const l=new THREE.PointLight(new THREE.Color(1,.7,.4),0,40,2);W.add(l);fLights.push({light:l,t:0})}
@@ -485,7 +498,7 @@ G.build=async function(war,progress,menu){
   await tick('Planting vegetation');
   vegetation(war,ter,W,tc,q);
   makeGrass(ter,Math.floor(q.grass*ter.grass*1.65*(menu?.7:1)),W);shoreFoam(W);
-  buildCover();
+  buildCover();{const t0=performance.now();bakeContactAO();G._aoMs=performance.now()-t0}
   // ambience: smoke columns from distant fires
   const nc=war.era>=2?3:1;for(let i=0;i<nc;i++){const a=rand(-1.2,1.2);G.columns.push({x:Math.sin(a)*rand(120,180),y:rand(0,6),z:-Math.cos(a)*rand(120,170),c:war.era>=4?.12:.3})}
   // weather
@@ -536,6 +549,68 @@ function trenchDressing(t,W,war){
   // dugout supports and ladders
   for(let i=0;i<8;i++){const x=-60+i*17+srnd()*4,z=G.trenchZ(t,x);const lad=new THREE.Group();for(const s of[-1,1])A.box(.05,2.4,.05,plank,lad,s*.22,1.1,0);for(let k=0;k<6;k++)A.box(.44,.04,.04,plank,lad,0,.2+k*.38,0);lad.position.set(x,G.H(x,z),z-t.dir*.48);lad.rotation.x=-t.dir*.35;W.add(lad);lad.traverse(o=>{if(o.isMesh)o.castShadow=true})}
 }
+/* ---------------- places to fight from: foxholes, bunkers and little houses ----------------
+   walls are built from box colliders with real gaps, so you can walk in through the door and shoot out of the windows or the firing slit.
+   pieces above an opening are flagged hi (you pass under them); floors are flagged floor (you stand on them, nobody is pushed off them). */
+function colAbs(x0,x1,z0,z1,y0,y1,mat,o={}){const c=addCol((x0+x1)/2,(z0+z1)/2,(x1-x0)/2,(z1-z0)/2,0,mat,o);c.y0=y0;c.y1=y1;c.h=y1-(o.base!=null?o.base:y0+.4);return c}
+function siteOK(x,z,hw,hd,maxStep){if(Math.abs(x)<9&&z>28)return null;if(G.blocked(x,z,Math.max(hw,hd)+1.6))return null;
+  if(L.trenches.some(t=>Math.abs(z-G.trenchZ(t,x))<hd+4))return null;if(L.craters.some(c=>Math.hypot(c.x-x,c.z-z)<c.r+Math.max(hw,hd)+1))return null;
+  if((L.blds||[]).some(b=>x+hw+3>b.x0&&x-hw-3<b.x1&&z+hd+3>b.z0&&z-hd-3<b.z1))return null;
+  let lo=1e9,hi=-1e9;for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const h=G.H(x+i*hw,z+j*hd);lo=Math.min(lo,h);hi=Math.max(hi,h);if(L.sea&&(h<G.SEA+.6||G.coast(x+i*hw,z+j*hd)>.72))return null}
+  return hi-lo>maxStep?null:{lo,hi}}
+// walls with openings. ops per side: [offset along the wall, width, bottom, top] above the floor
+function shell(x,z,hw,hd,H,th,lo,base,mat,W,ops,g){
+  const seg=(axis,fixed,a,b,y0,y1)=>{if(b-a<.03||y1-y0<.03)return;const yy0=y0<=0?lo-.4:base+y0,yy1=base+y1;
+    const [x0,x1,z0,z1]=axis==='x'?[a,b,fixed-th/2,fixed+th/2]:[fixed-th/2,fixed+th/2,a,b];
+    colAbs(x0,x1,z0,z1,yy0,yy1,mat.k,{hi:y0>0,bld:1,base});A.box(x1-x0,yy1-yy0,z1-z0,mat.m,g,(x0+x1)/2,(yy0+yy1)/2,(z0+z1)/2)};
+  const wall=(axis,fixed,from,to,list,c0)=>{let cur=from;for(const[o,w,y0,y1]of(list||[]).slice().sort((p,q)=>p[0]-q[0])){const a=c0+o-w/2,b=c0+o+w/2;seg(axis,fixed,cur,a,0,H);seg(axis,fixed,a,b,0,y0);seg(axis,fixed,a,b,y1,H);cur=b}seg(axis,fixed,cur,to,0,H)};
+  wall('x',z-hd+th/2,x-hw,x+hw,ops.n,x);wall('x',z+hd-th/2,x-hw,x+hw,ops.s,x);
+  wall('z',x-hw+th/2,z-hd+th,z+hd-th,ops.w,z);wall('z',x+hw-th/2,z-hd+th,z+hd-th,ops.e,z);
+  colAbs(x-hw+th,x+hw-th,z-hd+th,z+hd-th,lo-.4,base,mat.k,{floor:1,bld:1,base});
+  L.blds.push({x0:x-hw,x1:x+hw,z0:z-hd,z1:z+hd})}
+const BMAT={};function bmat(hex,tex,k){const key=hex+k;return BMAT[key]||(BMAT[key]={m:A.mat(hex,{map:A.tex[tex],r:.92}),k})}
+// a small house: door at the back, windows all round, a pitched (or, in hot dry country, flat) roof
+function house(x,z,face,W,war){const e=war.era,hot=['desert','sand'].includes(war.t)&&e<6||e===0;
+  const hw=2.6+srnd()*.8,hd=2.1+srnd()*.5,H=hot?2.6:2.7,th=.3,s=siteOK(x,z,hw,hd,.42);if(!s)return false;const base=s.hi+.06;
+  const wallM=hot?bmat(0xb9a07a,'stone','stone'):e===1?bmat(0x9a9282,'stone','stone'):e<=3?bmat(srnd()<.5?0xd6cbb2:0x9a9282,'stone','stone'):bmat(srnd()<.6?0xa06a50:0xcfc4ad,'stone','stone');
+  const g=new THREE.Group();W.add(g);const win=(o)=>[o,.95,.95,1.95],door=(o)=>[o,1.05,0,2.1];const f=face<0?'n':'s',b=face<0?'s':'n';
+  const ops={[f]:[win(-hw*.45),win(hw*.45)],[b]:[door(-hw*.35+srnd()*.4),win(hw*.45)],w:[win(0)],e:[win((srnd()-.5)*.6)]};
+  shell(x,z,hw,hd,H,th,s.lo,base,wallM,W,ops,g);
+  A.box(hw*2-th*2,.08,hd*2-th*2,A.mat(e<=1?0x6a5a44:0x7a5a3a,{map:A.tex.wood,r:.9}),g,x,base-.04,z);
+  if(hot){A.box(hw*2+.3,.3,hd*2+.3,wallM.m,g,x,base+H+.15,z);colAbs(x-hw-.15,x+hw+.15,z-hd-.15,z+hd+.15,base+H,base+H+.3,'stone',{hi:1,bld:1,base});
+    for(let i=0;i<3;i++)A.box(.12,.12,hd*2+.6,A.mat(0x5a4632,{map:A.tex.wood}),g,x-hw*.6+i*hw*.6,base+H-.1,z)}
+  else{const rh=1.5+srnd()*.4,ov=.35,run=hd+ov,ang=Math.atan2(rh,run),len=Math.hypot(rh,run)+.05;
+    const roofM=A.mat(e===1?0xa48a52:e<=3?0x8a4a34:srnd()<.5?0x7a4434:0x4a4e55,{map:e===1?A.tex.burlap:A.tex.wood,r:.9});
+    for(const sd of[-1,1]){const r=A.box(hw*2+.5,.14,len,roofM,g,x,base+H+rh/2,z+sd*run/2);r.rotation.x=sd*ang}
+    const sh=new THREE.Shape();sh.moveTo(-hd,0);sh.lineTo(hd,0);sh.lineTo(0,rh);const geo=new THREE.ExtrudeGeometry(sh,{depth:th,bevelEnabled:false});geo.rotateY(Math.PI/2);
+    for(const sd of[-1,1]){const m=new THREE.Mesh(geo,wallM.m);m.position.set(x+sd*(hw-th/2)-th/2,base+H,z);g.add(m)}
+    colAbs(x-hw-.2,x+hw+.2,z-hd-.2,z+hd+.2,base+H,base+H+rh*.75,'wood',{hi:1,bld:1,base})}
+  // a table and a chair inside, a shutter or two hanging open
+  const wd=A.mat(0x6a4a2e,{map:A.tex.wood,r:.85});A.box(1.1,.06,.7,wd,g,x+hw*.3,base+.74,z);for(const a of[-1,1])for(const c of[-1,1])A.box(.06,.72,.06,wd,g,x+hw*.3+a*.48,base+.36,z+c*.28);
+  for(const a of[-1,1])A.box(.45,1,.04,wd,g,x+hw*.45+a*.75,base+1.45,z+face*(hd+.03));
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});return true}
+// a pillbox: thick walls, a wide firing slit at eye height toward the enemy, narrow ones at the sides, a doorway at the back
+function bunker(x,z,face,W,war){const logs=war.era>=5&&['jungle','forest'].includes(war.t)&&srnd()<.7;const hw=2.5,hd=2,H=2.25,th=logs?.5:.6,s=siteOK(x,z,hw+.4,hd+.4,.4);if(!s)return false;
+  const base=s.hi+.05,mat=logs?bmat(0x6a5238,'wood','wood'):bmat(0xa9a69c,'concrete','concrete'),g=new THREE.Group();W.add(g);
+  const slit=(o,w)=>[o,w,1.3,1.72],f=face<0?'n':'s',b=face<0?'s':'n';
+  shell(x,z,hw,hd,H,th,s.lo,base,mat,W,{[f]:[slit(0,2.8)],[b]:[[-.9,1.05,0,2.1]],w:[slit(-.2,1)],e:[slit(-.2,1)]},g);
+  A.box(hw*2-th*2,.1,hd*2-th*2,mat.m,g,x,base-.05,z);
+  A.box(hw*2+.5,.55,hd*2+.5,logs?A.mat(0xb8a27a,{map:A.tex.burlap,r:.95}):mat.m,g,x,base+H+.27,z);colAbs(x-hw-.25,x+hw+.25,z-hd-.25,z+hd+.25,base+H,base+H+.55,mat.k,{hi:1,bld:1,base});
+  // earth banked against the walls up to the slit
+  const bank=A.mat(0x5e5442,{map:A.tex.grass,r:1});for(const sd of[-1,1]){const k=A.box(1.3,1.25,hd*2+1,bank,g,x+sd*(hw+.45),s.lo+.25,z);k.rotation.z=sd*.6}{const k=A.box(hw*2+2.2,1.25,1.3,bank,g,x,s.lo+.25,z+face*(hd+.45));k.rotation.x=-face*.6}
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});return true}
+// a one- or two-man foxhole: a pit in the ground with a low sandbag parapet toward the enemy
+function foxhole(x,z,face,W){if(G.blocked(x,z,3)||L.trenches.some(t=>Math.abs(z-G.trenchZ(t,x))<5)||(L.blds||[]).some(b=>x>b.x0-3&&x<b.x1+3&&z>b.z0-3&&z<b.z1+3))return false;
+  if(Math.abs(x)<5&&z>30)return false;if(L.craters.some(c=>Math.hypot(c.x-x,c.z-z)<c.r+2))return false;if(L.sea&&(G.H(x,z)<G.SEA+1||G.coast(x,z)>.7))return false;
+  L.craters.push({x,z,r:1.15,d:.95,rim:.22,fox:1});
+  const r=srnd()<.5;sandbags(x,z+face*1.5,2.6,2,false,W);if(r)sandbags(x-1.55,z+face*.6,1.4,2,true,W);else sandbags(x+1.55,z+face*.6,1.4,2,true,W);
+  (L.fox||(L.fox=[])).push({x,z,face});return true}
+function fortify(war,e,W){L.blds=L.blds||[];L.fox=L.fox||[];const mod=e>=4,rifle=e>=3;
+  const tryN=(n,fn,x0,x1,z0,z1,face)=>{let made=0;for(let a=0;a<n*14&&made<n;a++){const x=x0+srnd()*(x1-x0),z=z0+srnd()*(z1-z0);if(fn(x,z,face,W,war))made++}return made};
+  // houses: one near your line, a couple out in the middle, one on the enemy side
+  tryN(1,house,-70,70,14,30,-1);tryN(2+(srnd()<.5?1:0),house,-75,75,-55,8,-1);tryN(1,house,-70,70,-88,-60,1);
+  if(mod){tryN(srnd()<.5?2:1,bunker,-60,60,16,28,-1);tryN(2,bunker,-65,65,-90,-62,1)}
+  if(rifle){const nF=war.tac==='trench'?3:6;tryN(nF,foxhole,-55,55,22,31,-1);tryN(nF-1,foxhole,-60,60,-82,-60,1);tryN(3,foxhole,-70,70,-50,5,-1)}}
 function layoutProps(war,era,ter,W,tc){
   const tac=war.tac,e=war.era;
   const scatter=(n,fn,zmin=-80,zmax=22,xr=80)=>{for(let i=0;i<n;i++){const x=(srnd()-.5)*2*xr,z=zmin+srnd()*(zmax-zmin);if(G.blocked(x,z,3))continue;if(L.trenches.some(t=>Math.abs(z-t.z)<5))continue;fn(x,z,srnd()<.5)}};
@@ -576,12 +651,13 @@ function layoutProps(war,era,ter,W,tc){
     for(let i=0;i<4;i++)sandbags(-18+i*12,34,3.6,5,false,W);scatter(10,(x,z,r)=>coverLow(x,z,r),-75,20,85);
     if(e>=5)for(let i=0;i<2;i++){const x=(srnd()-.5)*100,z=-60+srnd()*50;if(!G.blocked(x,z,4)){wreck(x,z,srnd()<.5,W,'truck');G.fires.push({x,y:G.H(x,z)+1.6,z,r:.6,s:1})}}
   }
-  outerField(war,e,ter,W,tc,coverLow);
+  fortify(war,e,W);outerField(war,e,ter,W,tc,coverLow);
 }
 // the wider island around your sector: farms, ruins, walls, wrecks and cover out to the flanks and inland
 function outerField(war,e,ter,W,tc,coverLow){const tac=war.tac,pick=()=>{for(let a=0;a<20;a++){const x=(srnd()-.5)*440,z=-240+srnd()*300;if(Math.abs(x)<88&&z>-100)continue;if(G.coast(x,z)>.78||G.blocked(x,z,4))continue;if(L.trenches.some(t=>Math.abs(z-G.trenchZ(t,x))<5))continue;return[x,z]}return null};
   for(let i=0;i<46;i++){const p=pick();if(p)coverLow(p[0],p[1],srnd()<.5)}
   for(let i=0;i<9;i++){const p=pick();if(p)ruin(p[0],p[1],W,e>=2&&srnd()<.5)}
+  for(let i=0,m=0;i<30&&m<6;i++){const p=pick();if(p&&house(p[0],p[1],srnd()<.5?-1:1,W,war))m++}
   for(let i=0;i<10;i++){const p=pick();if(!p)continue;if(e<=3||srnd()<.4)(srnd()<.5?fence(p[0],p[1],8+srnd()*8,srnd()<.4,W):stoneWall(p[0],p[1],6+srnd()*8,1+srnd()*.4,srnd()<.4,W));else if(war.t==='grass')hedge(p[0],p[1],10+srnd()*14,srnd()<.35,W,tc)}
   if(e>=4)for(let i=0;i<6;i++){const p=pick();if(!p)continue;wreck(p[0],p[1],srnd()<.5,W,srnd()<.5?'tank':'truck');if(srnd()<.6)G.fires.push({x:p[0],y:G.H(p[0],p[1])+1.6,z:p[1],r:.7,s:1})}
   if(e<=2)for(let i=0;i<5;i++){const p=pick();if(p)(srnd()<.5?hay:(x,z,w)=>cart(x,z,srnd()<.5,w))(p[0],p[1],W)}

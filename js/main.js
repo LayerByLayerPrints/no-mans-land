@@ -121,34 +121,45 @@ function overlay(h){$('ovp').innerHTML=h;$('ov').style.display='grid'}
 function hideOv(){$('ov').style.display='none'}
 
 /* ---------------- deploy and battle flow ---------------- */
-let wavePause=0,introT=0,picks=[];
-function chooseDiv(i){const w=WARS[i],L=G.divisionsFor(w);
+let wavePause=0,introT=0,picks=[],battleSel=-1,lastWarSel=-1;
+/* real battles: pick one (or the chosen one), and the operation your arm of service carried out there */
+const BATS=window.NMLBAT||{};const battlesOf=w=>BATS[w.n]||[];
+const ROLEFB={snp:['inf'],mg:['inf'],lt:['inf'],sharp:['snp','inf'],mech:['arm','inf'],tank:['arm'],arm:['tank'],door:['air','para'],aa:['art'],mar:['inf'],para:['inf'],char:['cav'],arch:['inf']};
+function opFor(b,id){const o=b.o||{};if(o[id])return o[id];for(const r of ROLEFB[id]||[])if(o[r])return o[r];return o._||b.n+'|Hold the line through three waves.'}
+function battleWar(i,pickK){const w=WARS[i],BL=battlesOf(w);if(!BL.length)return w;
+  const k=pickK!=null&&pickK>=0&&pickK<BL.length?pickK:Math.floor(Math.random()*BL.length),b=BL[k];
+  const op=opFor(b,G.div&&G.div.id||'inf').split('|');
+  return Object.assign({},w,{base:w,bi:k,battle:b,bn:b.n,by:b.y,p:b.p,d:b.d,t:b.t||w.t,tod:b.tod||w.tod,wx:b.wx===undefined?w.wx:b.wx,tac:b.tac||w.tac,opn:op[0],opo:op[1]||'Hold the line through three waves.'})}
+const yr=w=>w.battle?fmt(w.by):span(w);
+function chooseDiv(i){const w=WARS[i],L=G.divisionsFor(w),BL=battlesOf(w);if(lastWarSel!==i){battleSel=-1;lastWarSel=i}
   overlay(`<span class="yrs">${esc(span(w))} · ${esc(w.p)}</span><h2>Choose your division</h2><p>${esc(w.n)}. Each choice changes how you get to the battle, where you fight from and what you carry.</p>
+   ${BL.length?`<label class="bsel">Battlefield <select id="bsel"><option value="-1">Random battle</option>${BL.map((b,k)=>`<option value="${k}"${k===battleSel?' selected':''}>${esc(b.n)} · ${esc(fmt(b.y))}</option>`).join('')}</select></label>`:''}
    <div class="divs">${L.map((d,k)=>`<button type="button" class="dv" data-k="${k}"><canvas class="pv" width="240" height="300" aria-hidden="true"></canvas><span class="db">${esc(d.b)}</span><b>${esc(d.n)}</b><span class="dd">${esc(d.d)}</span><small>${esc(d.tr)}<br>${esc(d.kit||d.wn)}</small></button>`).join('')}</div>
    <div class="row"><button class="ghost" id="back">Back to the timeline</button></div>`);
+  {const bs=$('bsel');if(bs){if(battleSel<0)bs.value='-1';bs.onchange=()=>{battleSel=+bs.value}}}
   $('ovp').classList.add('wide');$('ovp').querySelector('.divs').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;stopPv();G.div=L[+b.dataset.k];$('ovp').classList.remove('wide');deploy(i)};
   $('back').onclick=()=>{$('ovp').classList.remove('wide');hideOv();stopPv()};const f=$('ovp').querySelector('.dv');f&&f.focus();
   requestAnimationFrame(()=>previews(w,L))}
 /* division previews: your soldier and kit, lit like a studio portrait; the hovered card turns slowly */
 let PV=null,pvRAF=0;function stopPv(){cancelAnimationFrame(pvRAF);pvRAF=0}
 function pvInit(){if(PV)return PV;const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setSize(240,300,false);r.setPixelRatio(1);r.outputEncoding=THREE.sRGBEncoding;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.05;r.shadowMap.enabled=true;
-  const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(26,240/300,.1,50);cam.position.set(0,1.1,4.3);cam.lookAt(0,.93,0);
+  const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(25,240/300,.1,50);cam.position.set(0,1.6,2.25);cam.lookAt(0,1.47,0);
   const key=new THREE.DirectionalLight(0xfff1dd,2.4);key.position.set(2.5,4,3);key.castShadow=true;key.shadow.mapSize.set(512,512);const sc2=key.shadow.camera;sc2.left=sc2.bottom=-1.5;sc2.right=sc2.top=1.5;sc.add(key);
-  const rim=new THREE.DirectionalLight(0xbcd2ff,1.6);rim.position.set(-3,2.5,-3);sc.add(rim);sc.add(new THREE.HemisphereLight(0xdfe6f0,0x3a3328,.75));
+  const rim=new THREE.DirectionalLight(0xbcd2ff,1.6);rim.position.set(-3,2.5,-3);sc.add(rim);sc.add(new THREE.HemisphereLight(0xdfe6f0,0x3a3328,.75));const face=new THREE.DirectionalLight(0xffeedd,1.1);face.position.set(.6,1.7,3);sc.add(face);
   const fl=new THREE.Mesh(new THREE.CircleGeometry(1.1,40),new THREE.ShadowMaterial({opacity:.35}));fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;sc.add(fl);
   return PV={r,sc,cam,cur:null}}
 function pvPose(J,role){const d=Math.PI/180;const set=(j,x,y,z)=>{if(J[j])J[j].rotation.set(x*d,y*d,z*d)};
   if(role==='melee'||role==='spear'){set('rsh',-20,0,8);set('rel',-35,0,0);set('lsh',-35,15,-10);set('lel',-40,0,0)}
   else if(role==='archer'){set('lsh',-15,0,-8);set('lel',-20,0,0);set('rsh',-10,0,8);set('rel',-25,0,0)}
   else{set('rsh',-38,-6,10);set('rel',-70,0,0);set('lsh',-52,30,-8);set('lel',-62,0,0)}
-  set('lth',-4,0,-3);set('rth',3,0,3);set('lkn',6,0,0);set('rkn',3,0,0);set('neck',4,0,0)}
+  set('lth',-4,0,-3);set('rth',3,0,3);set('lkn',6,0,0);set('rkn',3,0,0);set('neck',-4,0,0)}
 function pvModel(w,d){pvInit();const m=G.previewSoldier(w,d);const g=new THREE.Group();m.root.position.set(0,0,0);m.root.rotation.set(0,0,0);g.add(m.root);m.root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false}});return g}
 function previews(w,L){const P0=pvInit();const cvs=[...document.querySelectorAll('#ovp .dv canvas.pv')];const models=[];
   cvs.forEach((c,k)=>{const g=pvModel(w,L[k]);models.push(g);P0.sc.add(g);g.rotation.y=-.5;P0.r.render(P0.sc,P0.cam);c.getContext('2d').drawImage(P0.r.domElement,0,0);P0.sc.remove(g)});
   let hov=-1,t0=performance.now();document.querySelectorAll('#ovp .dv').forEach((b,k)=>{b.onmouseenter=b.onfocus=()=>{hov=k;t0=performance.now()};b.onmouseleave=b.onblur=()=>{if(hov===k)hov=-1}});
   stopPv();const loop=()=>{pvRAF=requestAnimationFrame(loop);if(!document.querySelector('#ovp .dv')){stopPv();return}if(hov<0)return;const g=models[hov];P0.sc.add(g);g.rotation.y=-.5+(performance.now()-t0)/1000*.7;P0.r.render(P0.sc,P0.cam);const c=cvs[hov].getContext('2d');c.clearRect(0,0,240,300);c.drawImage(P0.r.domElement,0,0);P0.sc.remove(g)};loop()}
-async function deploy(i){
-  AU.init();G.clearVehicles();cur=WARS[i];state='loading';$('menu').classList.remove('on');hideOv();load('Travelling to '+fmt(cur.s),.05);
+async function deploy(i,keepK){
+  AU.init();G.clearVehicles();cur=battleWar(i,keepK!=null?keepK:battleSel);state='loading';$('menu').classList.remove('on');hideOv();load('Travelling to '+(cur.battle?cur.p+', '+fmt(cur.by):fmt(cur.s)),.05);
   await G.build(cur,s=>load(s,{'Shaping the ground':.2,'Laying out the battlefield':.35,'Raising the terrain':.6,'Planting vegetation':.8,'Ready':1}[s]||.5));
   G.clearUnits();G.squads=[];G.battle={};picks.forEach(p=>G.world.remove(p.g));picks=[];
   const tac=cur.tac;let sx=0,sz=41;if(tac==='trench'){const t=G.L().trenches[0];sx=2;sz=G.trenchZ(t,2)-.72}else if(tac==='volley'){sx=1.2;sz=36}
@@ -157,9 +168,9 @@ async function deploy(i){
   loaded();state='brief';$('hud').classList.add('on');$('hud').classList.add('dim');
   AU.ambient(cur.t,cur.tod,cur.wx,cur.era);
   const E=ERAS[cur.era],W=WEAPONS[G.pw()],M=MELEE[G.pm()],D=G.div,post=P.ride&&P.ride.obj&&P.ride.obj.name;
-  overlay(`<span class="yrs">${esc(span(cur))} · ${esc(cur.p)}</span><h2>${esc(cur.n)}</h2><p>${esc(cur.d)}</p>
+  overlay(`<span class="yrs">${esc(cur.n)} · ${esc(yr(cur))} · ${esc(cur.p)}</span><h2>${esc(cur.bn||cur.n)}</h2><p>${esc(cur.d)}</p>${cur.opn?`<h4>Your operation: ${esc(cur.opn)}</h4><p>${esc(cur.opo)}</p>`:''}
    <h4>${esc(TACN[tac])}</h4><p>${esc(TACTIC[tac])}</p>
-   <dl class="kit">${D?`<dt>Division</dt><dd>${esc(D.b)} · ${esc(D.n)}</dd><dt>Transport</dt><dd>${esc(D.tr)}</dd>`:''}${post?`<dt>Your post</dt><dd>${esc(post[0].toUpperCase()+post.slice(1))}</dd>`:''}<dt>Weapon</dt><dd>${esc(W.n)}${W.mag>1?`, ${W.mag}-round`:''}${E.w==='musket'?' — about five seconds to reload':''}${E.w==='bow'?' — hold to draw, release to loose':''}</dd><dt>Sidearm</dt><dd>${esc(M.n)}</dd>${cur.era>=4?'<dt>Grenades</dt><dd>2 per wave</dd>':''}<dt>Objective</dt><dd>${P.off?'Support the troops ashore through three waves':'Hold the line through three waves'}</dd><dt>Nearby</dt><dd>${esc(NEARBY[cur.era](cur))}</dd></dl>
+   <dl class="kit">${D?`<dt>Division</dt><dd>${esc(D.b)} · ${esc(D.n)}</dd><dt>Transport</dt><dd>${esc(D.tr)}</dd>`:''}${post?`<dt>Your post</dt><dd>${esc(post[0].toUpperCase()+post.slice(1))}</dd>`:''}<dt>Weapon</dt><dd>${esc(W.n)}${W.mag>1?`, ${W.mag}-round`:''}${E.w==='musket'?' — about five seconds to reload':''}${E.w==='bow'?' — hold to draw, release to loose':''}</dd><dt>Sidearm</dt><dd>${esc(M.n)}</dd>${cur.era>=4?'<dt>Grenades</dt><dd>2 per wave</dd>':''}<dt>Objective</dt><dd>${cur.opo?esc(cur.opo.replace(/\.$/,''))+'. Three waves.':P.off?'Support the troops ashore through three waves':'Hold the line through three waves'}</dd><dt>Nearby</dt><dd>${esc(NEARBY[cur.era](cur))}</dd></dl>
    <p class="keys"><kbd>WASD</kbd> move <kbd>Shift</kbd> sprint <kbd>Space</kbd> jump or climb <kbd>C</kbd> crouch <kbd>Z</kbd> prone <kbd>Q</kbd>/<kbd>E</kbd> lean <kbd>R</kbd> reload <kbd>1</kbd>/<kbd>2</kbd> weapons <kbd>F</kbd> melee${cur.era>=4?' <kbd>G</kbd> grenade':''} <kbd>E</kbd> man guns, ride and drive · right-click to aim${cur.era<=1?' or block':''}</p>
    <div class="row"><button id="go">Deploy</button><button class="ghost" id="back">Back to the timeline</button></div>`);
   $('go').onclick=start;$('back').onclick=toMenu;$('go').focus();
@@ -167,15 +178,15 @@ async function deploy(i){
 function lock(){try{const r=G.R.domElement.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}}
 function start(){AU.init();hideOv();lock();state='intro';$('hud').classList.add('dim');$('lb').classList.add('on');
   const cap=G.startIntro(cur,{x:P.x,z:P.z},()=>{$('icap').className='';$('lb').classList.remove('on');state='play';$('hud').classList.remove('dim');introT=0;G.U.fade.value=1;
-    const c=$('card');c.innerHTML=`<b>${esc(cur.n)}</b><span>${esc(cur.p)}</span><small>${esc(span(cur))}</small>`;c.className='show'});
-  const ic=$('icap');ic.querySelector('b').textContent=cap[0];ic.querySelector('span').textContent=cap[1];ic.querySelector('em').textContent=`${cur.p} · ${fmt(cur.s)}`;ic.className='show'}
-function pauseMenu(){state='pause';overlay(`<h2>Paused</h2><p>${esc(cur.n)} · wave ${Math.max(1,G.battle.wave||1)} of 3</p><div class="row"><button id="res">Resume</button><button class="ghost" id="set">Settings</button><button class="ghost" id="back">Retreat to the timeline</button></div>`);
+    const c=$('card');c.innerHTML=`<b>${esc(cur.bn||cur.n)}</b><span>${esc(cur.opn?cur.opn+' · ':'')}${esc(cur.p)}</span><small>${esc(yr(cur))}</small>`;c.className='show'});
+  const ic=$('icap');ic.querySelector('b').textContent=cap[0];ic.querySelector('span').textContent=cap[1];ic.querySelector('em').textContent=`${cur.p} · ${cur.battle?fmt(cur.by):fmt(cur.s)}`;ic.className='show'}
+function pauseMenu(){state='pause';overlay(`<h2>Paused</h2><p>${esc(cur.bn||cur.n)}${cur.opn?' · '+esc(cur.opn):''} · wave ${Math.max(1,G.battle.wave||1)} of 3</p><div class="row"><button id="res">Resume</button><button class="ghost" id="set">Settings</button><button class="ghost" id="back">Retreat to the timeline</button></div>`);
   $('res').onclick=()=>{hideOv();state='play';lock()};$('set').onclick=()=>settings('pause');$('back').onclick=toMenu}
 function end(win){state='end';G.muteVehicles();if(document.pointerLockElement)document.exitPointerLock();const s=G.stats,acc=s.shots?Math.round(s.hits/s.shots*100)+'%':'—',m=Math.floor(s.t/60),sec=String(Math.floor(s.t%60)).padStart(2,'0');
-  overlay(`<span class="yrs">${esc(cur.n)} · ${esc(span(cur))}</span><h2>${win?'The line held':'Killed in action'}</h2><p>${win?'All three waves were driven back.':`You fell during wave ${Math.max(1,G.battle.wave)} of 3.`}</p>
+  overlay(`<span class="yrs">${esc(cur.bn?cur.bn+' · '+cur.n:cur.n)} · ${esc(yr(cur))}</span><h2>${win?(cur.opn?'Operation complete':'The line held'):'Killed in action'}</h2>${cur.opn?`<p>${esc(cur.opn)}</p>`:''}<p>${win?'All three waves were driven back.':`You fell during wave ${Math.max(1,G.battle.wave)} of 3.`}</p>
   <div class="stats"><div><b>${s.kills}</b><span>Enemies downed</span></div><div><b>${s.heads}</b><span>Headshots</span></div><div><b>${acc}</b><span>Accuracy</span></div><div><b>${s.long?Math.round(s.long)+' m':'—'}</b><span>Longest kill</span></div><div><b>${win?3:Math.max(0,G.battle.wave-1)}</b><span>Waves held</span></div><div><b>${m}:${sec}</b><span>Time in the field</span></div></div>
-  <div class="row"><button id="again">Fight again</button><button class="ghost" id="back">Back to the timeline</button></div>`);
-  $('again').onclick=()=>deploy(cur.i);$('back').onclick=toMenu}
+  <div class="row"><button id="again">Fight again</button>${cur.battle?'<button class="ghost" id="nextb">Another battle</button>':''}<button class="ghost" id="back">Back to the timeline</button></div>`);
+  const wi=WARS.indexOf(cur.base||cur);$('again').onclick=()=>deploy(wi,cur.bi);if($('nextb'))$('nextb').onclick=()=>deploy(wi,-1);$('back').onclick=toMenu}
 async function toMenu(){hideOv();if(document.pointerLockElement)document.exitPointerLock();$('hud').classList.remove('on');AU.stopAmbient();state='loading';load('Returning to the timeline',.3);await backdrop(menuWar||WARS[0]);loaded();state='menu';$('menu').classList.add('on')}
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&state==='play'&&P.alive)pauseMenu()});
 
@@ -265,7 +276,7 @@ function loop(now){
     if(B.wave===0){wavePause-=dt;if(wavePause<=0){G.startWave(1);waveBanner(1)}}
     else if(G.enemiesLeft()===0&&state==='play'&&P.alive){if(B.wave>=3){if(!B.done){B.done=1;banner('Victory','The enemy has been driven from the field',3);setTimeout(()=>{if(state==='play')end(true)},3200)}}
       else{if(!B.clear){B.clear=1;wavePause=10;G.stats.waves=B.wave;banner(`Wave ${B.wave} repelled`,'Resupplying. Reinforcements are moving up.');P.res=Math.max(P.res,WEAPONS[G.pw()].res);if(cur.era>=4)P.gren=Math.max(P.gren,2);P.hp=Math.min(100,P.hp+30)}
-        wavePause-=dt;if(wavePause<=0){B.clear=0;G.setupAllies();G.startWave(B.wave+1);waveBanner(B.wave)}}}
+        wavePause-=dt;if(wavePause<=0){B.clear=0;G.startWave(B.wave+1);waveBanner(B.wave)}}}
     hud(dt);
   }else if(state==='intro'){G.time+=dt;G.windU.value=G.time;G.updateFoam&&G.updateFoam(G.time);G.updateUnits(dt);G.updateIntro(dt);G.updateFX(dt);ambience(dt)
   }else if(state==='menu'||state==='brief'){
@@ -287,9 +298,9 @@ addEventListener('keydown',e=>{
   if(state==='play'&&e.code===(G.set.binds.help||'KeyH')&&!e.repeat){helpCard();return}
   const codes=mapKey(e.code);if(codes.length>1||codes[0]!==e.code){for(const c of codes)dispatchKey(c,e);e.preventDefault();return}
   dispatchKey(e.code,e)});
-function dispatchKey(code,e){e={code,repeat:e.repeat,preventDefault:()=>e.preventDefault()};
+function dispatchKey(code,e0){const e={code,repeat:e0.repeat,preventDefault:()=>e0.preventDefault()};
   if(state==='intro'&&!G.introPlay){if(['Space','Enter','Escape'].includes(e.code)){e.preventDefault();G.skipIntro()}return}
-  if(state==='intro'&&G.introPlay&&e.code==='Escape'){G.skipIntro();return}
+  if(state==='intro'&&G.introPlay&&!G.carrier&&(e.code==='Escape'||e.code==='Space')){e.preventDefault();G.skipIntro();return}
   if(state!=='play'&&!G.introPlay){if(e.code==='Escape'&&state==='pause'){hideOv();state='play';lock()}return}
   if(e.code==='KeyE'&&!e.repeat&&G.interact()){G.keys.KeyE=false;return}
   G.keys[e.code]=true;
@@ -304,6 +315,6 @@ addEventListener('mouseup',e=>{if(e.button===0)G.mouse.l=false;if(e.button===2&&
 addEventListener('contextmenu',e=>{if(state==='play')e.preventDefault()});
 addEventListener('wheel',e=>{if(state==='play')G.playerAction('swap')},{passive:true});
 addEventListener('mousemove',e=>{if(!document.pointerLockElement)return;if(state==='play'||G.introPlay)G.look(e.movementX,e.movementY);else if(state==='intro')G.introLook(e.movementX,e.movementY)});
-window.NML={deploy:i=>deploy(i),div:(i,id)=>{G.div=G.divisionsFor(WARS[i]).find(d=>d.id===id)||null;return deploy(i)},divs:i=>G.divisionsFor(WARS[i]).map(d=>d.id+':'+d.b+':'+d.n),start:()=>start(),wars:WARS,G,state:()=>state};
+window.NML={pick:i=>chooseDiv(i),deploy:(i,k)=>deploy(i,k),div:(i,id,k)=>{G.div=G.divisionsFor(WARS[i]).find(d=>d.id===id)||null;return deploy(i,k)},battles:i=>battlesOf(WARS[i]).map(b=>b.n),cur:()=>cur,divs:i=>G.divisionsFor(WARS[i]).map(d=>d.id+':'+d.b+':'+d.n),start:()=>start(),wars:WARS,G,state:()=>state};
 boot().catch(err=>{console.error(err);$('ldt').textContent='Something went wrong while loading: '+err.message});
 })();
