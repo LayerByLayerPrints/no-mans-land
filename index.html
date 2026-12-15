@@ -55,7 +55,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,#tl:focus-visible{
 #ovp h2{font-size:clamp(40px,6vw,60px);margin:4px 0 8px}#ovp h4{font-size:24px;color:var(--acc);margin:14px 0 2px}
 #ovp p{color:var(--dim);margin:0 0 10px}#ovp .yrs{font-size:15px}
 #ovp .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-#ovp.wide{max-width:980px}.bsel{display:flex;align-items:center;gap:10px;margin:10px 0 2px;font-size:13px;opacity:.9}.bsel select{flex:1;max-width:460px;background:rgba(0,0,0,.35);color:inherit;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:6px 8px;font:inherit}.divs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:14px 0 4px}
+#ovp.wide{max-width:980px}.bsel{display:flex;align-items:center;gap:10px;margin:10px 0 2px;font-size:13px;opacity:.9}.bsel .tsel{max-width:460px}.form .tsel-b{min-height:44px;font:500 16px Inter,sans-serif}.bsel select{flex:1;max-width:460px;background:rgba(0,0,0,.35);color:inherit;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:6px 8px;font:inherit}.divs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:14px 0 4px}
 .dv{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;padding:14px;border-radius:9px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--ink);font:inherit;cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
 .dv:hover,.dv:focus-visible{background:rgba(255,255,255,.1);border-color:var(--acc);transform:translateY(-2px);filter:none}.dv .db{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);font-weight:600}
 .dv b{font:400 24px/1.05 'Bebas Neue',Impact,sans-serif;letter-spacing:.02em}.dv .dd{font-size:13px;color:var(--dim);line-height:1.4}.dv small{margin-top:auto;padding-top:6px;font-size:12px;color:var(--ink);opacity:.75;line-height:1.45}
@@ -94,7 +94,7 @@ kbd{font:600 12px Inter,sans-serif;background:rgba(255,255,255,.08);border:1px s
 #vitals .sbar{height:3px;background:rgba(0,0,0,.4);border-radius:2px;overflow:hidden}#stb{display:block;height:100%;background:#a9c5d8;width:100%}
 #ammo{position:absolute;right:24px;bottom:18px;text-align:right}#am{font:400 62px/0.9 'Bebas Neue',sans-serif}#ar{font:400 26px 'Bebas Neue',sans-serif;opacity:.75;margin-left:6px}#an{display:block;font-size:13px;font-weight:600;opacity:.9}
 #gr{display:flex;gap:5px;justify-content:flex-end;margin-top:6px}#gr i{width:10px;height:14px;border-radius:3px 3px 4px 4px;background:#b7c29a}
-#ally i{position:absolute;left:0;top:0;width:0;height:0;display:none}#ally i::before{content:'';position:absolute;left:-6px;top:-8px;border:6px solid transparent;border-top:8px solid #6fa8ff}
+#bstamp{position:fixed;right:22px;bottom:96px;z-index:5;font:600 14px/1.25 'Courier New',monospace;color:#f2f2f2;text-shadow:0 0 2px #000,1px 1px 0 #000;letter-spacing:1px;opacity:.85;text-align:right;pointer-events:none;display:none}#posm .pm{position:absolute;left:0;top:0;display:none;text-align:center;white-space:nowrap;pointer-events:none;font-size:12px;text-shadow:0 1px 2px #000;margin-left:-60px;width:120px}#posm .pm b{display:block;font-size:16px}#posm .own b{color:#6fa8ff}#posm .foe b{color:#ff6a5a}#posm .hot b{color:#ffd24a}#posm small{display:block;opacity:.75;font-size:10px}.dv.off{opacity:.35;filter:grayscale(1);cursor:not-allowed}.bnote{font-size:12px;opacity:.7;margin:2px 0 8px}.bsel input{flex:0 0 220px;background:rgba(0,0,0,.35);color:inherit;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:6px 8px;font:inherit}body.hard #posm{display:none!important}#ally i{position:absolute;left:0;top:0;width:0;height:0;display:none}#ally i::before{content:'';position:absolute;left:-6px;top:-8px;border:6px solid transparent;border-top:8px solid #6fa8ff}
 #lb::before,#lb::after{content:'';position:fixed;left:0;right:0;height:0;background:#000;transition:height .6s}#lb::before{top:0}#lb::after{bottom:0}#lb.on::before,#lb.on::after{height:6vh}
 #banner{position:absolute;left:0;right:0;top:30%;text-align:center;opacity:0;transition:opacity .6s,transform .6s;transform:translateY(10px)}#banner.on{opacity:1;transform:none}
 #banner h2{font-size:clamp(48px,8vw,96px);letter-spacing:.02em}#banner p{font-size:17px;max-width:60ch;margin:6px auto 0;opacity:.9}
@@ -119,7 +119,7 @@ kbd{font:600 12px Inter,sans-serif;background:rgba(255,255,255,.08);border:1px s
 #breath{position:fixed;left:50%;top:calc(50% + 46px);transform:translateX(-50%);width:120px;height:3px;background:rgba(255,255,255,.18);opacity:0;transition:opacity .25s;pointer-events:none;z-index:6}
 #breath i{display:block;height:100%;width:100%;background:#e9e4d8}#breath em{position:absolute;top:7px;left:0;right:0;text-align:center;font:500 10px/1 system-ui;letter-spacing:.14em;text-transform:uppercase;color:#e9e4d8;font-style:normal;opacity:.75}
 #ammo{position:relative}
-.dv{position:relative;overflow:hidden}.dv canvas.pv{display:block;width:136px;height:170px;float:right;margin:-6px -8px 4px 10px;shape-outside:inset(0);background:radial-gradient(ellipse at 50% 85%,rgba(255,255,255,.08),transparent 70%)}
+.dv{position:relative;overflow:hidden}.dv canvas.pv{display:block;width:calc(100% + 28px);height:auto;aspect-ratio:8/5;margin:-14px -14px 6px;border-bottom:1px solid var(--line);background:#1a1a18;-webkit-mask-image:linear-gradient(#000 82%,rgba(0,0,0,.55));mask-image:linear-gradient(#000 82%,rgba(0,0,0,.55))}
 body.hard #xh,body.hard #hm,body.hard #cmarks,body.hard #ally{display:none!important}
 #scope{display:none;position:fixed;inset:-40px;pointer-events:none;z-index:5}
 #scope .sc-ring{position:absolute;inset:0;background:radial-gradient(circle at center,transparent 0,transparent 33vmin,rgba(0,0,0,.55) 34vmin,#000 35.5vmin);box-shadow:inset 0 0 12vmin rgba(0,0,0,.4)}
@@ -143,7 +143,7 @@ body.hard #xh,body.hard #hm,body.hard #cmarks,body.hard #ally{display:none!impor
   <div id="lb"></div>
   <div id="compass"><div id="cstrip"></div><div id="cmarks"></div></div>
   <div id="obj"><b id="ow"></b><span id="oi"></span></div>
-  <div id="feed"></div><div id="ally"></div>
+  <div id="feed"></div><div id="ally"></div><div id="posm"></div>
   <div id="xh"><i></i><i></i><i></i><i></i><b></b></div><div id="hm"></div><div id="gm"></div><div id="dmg"></div><div id="nade"></div>
   <div id="rl"><i id="rlb"></i></div><div id="prompt"></div>
   <div id="vitals"><div class="lab"><span>Health</span><span id="hpn">100</span></div><div class="bar"><i id="hpb"></i></div><div class="sbar"><i id="stb"></i></div></div>
@@ -162,16 +162,29 @@ body.hard #xh,body.hard #hm,body.hard #cmarks,body.hard #ally{display:none!impor
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script src="js/data.js"></script>
 <script src="js/battles.js"></script>
+<script src="js/battles2.js"></script>
+<script src="js/geo2.js"></script>
+<script src="js/airbase.js"></script>
 <script src="js/assets.js"></script>
 <script src="js/guns.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/world.js"></script>
 <script src="js/units.js"></script>
 <script src="js/ragdoll.js"></script>
+<script src="js/reloads.js"></script>
 <script src="js/player.js"></script>
 <script src="js/vehicles.js"></script>
 <script src="js/forces.js"></script>
+<script src="js/airliner.js"></script>
+<script src="js/medic.js"></script>
+<script src="js/vws.js"></script>
+<script src="js/fpbody.js"></script>
+<script src="js/inv.js"></script>
+<script src="js/glass.js"></script>
 <script src="js/crowd.js"></script>
+<script src="js/damage.js"></script>
 <script src="js/net.js"></script>
+<script src="js/pvscene.js"></script>
 <script src="js/main.js"></script>
+<script src="js/uiselect.js"></script>
 </body></html>

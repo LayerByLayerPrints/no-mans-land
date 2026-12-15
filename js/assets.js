@@ -67,6 +67,9 @@ A.makeTextures=function(){
   T.burlap=canvasTex(256,(u,v,i,j)=>{const w=(i%4<2)^(j%4<2)?1:.8,n=tfbm(u*6,v*6,6,4);const k=(.7+n*.4)*w;return[200*k,180*k,130*k]});
   T.metal=canvasTex(128,(u,v)=>{const n=tfbm(u*2,v*32,2,4);const k=.7+n*.35;return[255*k,255*k,255*k]});
   T.concrete=canvasTex(256,(u,v)=>{const n=tfbm(u*8,v*8,8,6),p=tnoise(u*128,v*128,128);const k=.65+n*.4-(p>.9?.2:0);return[170*k,168*k,160*k]});
+  T.stoneN=normalTex(256,(u,v)=>{const c=tnoise(u*24,v*24,24);return tfbm(u*6,v*6,6,6)*1.4-(Math.abs(c-.5)<.03?.6:0)},1.8);
+  T.concreteN=normalTex(256,(u,v)=>tfbm(u*8,v*8,8,6)*.7+(tnoise(u*128,v*128,128)>.9?-.5:0),1.3);
+  T.barkN=normalTex(256,(u,v)=>{const s=tnoise(u*32,v*4,32);return tfbm(u*4,v*24,4,5)*1.2-(s>.7?.8:0)},2.4);
   T.leaf=canvasTex(128,(u,v)=>{const n=tfbm(u*8,v*8,8,4);const k=.6+n*.6;return[255*k,255*k,255*k]});
   // particle atlas 4x2: 0 smoke 1 smoke2 2 fire 3 flash 4 spark 5 debris 6 mist 7 glow
   {const S=128,c=document.createElement('canvas');c.width=S*4;c.height=S*2;const x=c.getContext('2d');const img=x.createImageData(S*4,S*2),d=img.data;
@@ -89,7 +92,7 @@ const mcache={};
 A.mat=function(hex,o={}){const key=hex+JSON.stringify(o,(k,v)=>v&&v.isTexture?v.uuid:v);if(mcache[key])return mcache[key];
   const m=new THREE.MeshStandardMaterial({color:lin(hex),roughness:o.r!=null?o.r:.85,metalness:o.m||0,map:o.map||null,flatShading:!!o.flat,side:o.side||THREE.FrontSide,transparent:!!o.tr,alphaTest:o.at||0,emissive:o.em?lin(o.em):new THREE.Color(0),emissiveIntensity:o.ei||1,bumpMap:o.bump||null,bumpScale:o.bs||1});
   if(o.vc)m.vertexColors=true;
-  const T=A.tex;if(!o.flat&&m.map){const nm=m.map===T.fabric?[T.fabricN,.7]:m.map===T.wood?[T.woodN,.18]:m.map===T.metal?[T.metalN,.3]:m.map===T.burlap?[T.fabricN,1]:null;if(nm&&nm[0]){m.normalMap=nm[0];m.normalScale=new THREE.Vector2(nm[1],nm[1])}}
+  const T=A.tex;if(!o.flat&&m.map){const nm=m.map===T.fabric?[T.fabricN,.7]:m.map===T.wood?[T.woodN,.18]:m.map===T.metal?[T.metalN,.3]:m.map===T.burlap?[T.fabricN,1]:m.map===T.stone?[T.stoneN,.9]:m.map===T.concrete?[T.concreteN,.6]:m.map===T.bark?[T.barkN,1]:m.map===T.skin?[T.skinN,.35]:null;if(nm&&nm[0]){m.normalMap=nm[0];m.normalScale=new THREE.Vector2(nm[1],nm[1])}}
   return mcache[key]=m};
 const shade=m=>{m.castShadow=true;m.receiveShadow=true;return m};
 A.shade=shade;

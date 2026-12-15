@@ -55,17 +55,29 @@ AU.gun=function(kind,x,y,z,player){
 };
 AU.flintPan=function(){if(!AU.on)return;const dst=chain(sp(),.2),t=C.currentTime;noise(dst,t,.03,'highpass',4000,.5,.5);noise(dst,t+.01,.12,'bandpass',2500,1,.35,.01)};
 AU.whiz=function(pan){if(!AU.on)return;const s={d:0,pan:pan,g:1,lp:16000},dst=chain(s,.1),t=C.currentTime;const f=noise(dst,t,.22,'bandpass',3500,6,.45,.02);f.frequency.setValueAtTime(4200,t);f.frequency.exponentialRampToValueAtTime(900,t+.22)};
+AU.rico=function(x,y,z){if(!AU.on)return;const s=sp(x,y,z);if(s.g<.05)return;const dst=chain(s,.25),t=C.currentTime,f0=2600+Math.random()*1800;tone(dst,t,.35+Math.random()*.2,'sine',f0,f0*.42,.22*s.g,.003);noise(dst,t,.05,'highpass',3500,.6,.35*s.g)};
 AU.crack=function(pan){if(!AU.on)return;const dst=chain({d:0,pan,g:1,lp:18000},.1),t=C.currentTime;noise(dst,t,.025,'highpass',3000,.5,.6)};
+// glass: the sharp crack, the crash of the pane going, then the pieces tinkling down (bigger panes, longer fall)
+AU.glass=function(x,y,z,size=1){if(!AU.on)return;const s=sp(x,y,z);if(s.g<.03)return;const dst=chain(s,.3),t=C.currentTime+s.delay;const a=Math.min(1,.5+size*.35)*s.g;
+  noise(dst,t,.05,'highpass',3500,1,.9*a);tone(dst,t,.03,'square',2400,1800,.12*a);noise(dst,t+.01,.35+size*.15,'bandpass',4200,1.4,.55*a,.003);noise(dst,t+.01,.22,'bandpass',1800,1,.3*a,.003);
+  const n=8+Math.round(size*10);for(let i=0;i<n;i++){const tt=t+.05+Math.random()*(.35+size*.35),f=2600+Math.random()*4800;tone(dst,tt,.05+Math.random()*.08,'sine',f,f*(1+Math.random()*.04),(.05+Math.random()*.08)*a)}};
 AU.impact=function(kind,x,y,z){if(!AU.on)return;const s=sp(x,y,z);if(s.g<.05)return;const dst=chain(s,.2),t=C.currentTime+s.delay*.5;
   if(kind==='flesh'){noise(dst,t,.08,'lowpass',600,1,.7*s.g);tone(dst,t,.08,'sine',140,70,.5*s.g)}
   else if(kind==='metal'){[1800,2650,3900].forEach((f,i)=>tone(dst,t,.25-i*.05,'sine',f,f*.98,.18*s.g))}
   else if(kind==='wood'){noise(dst,t,.06,'bandpass',900,2,.5*s.g);tone(dst,t,.07,'triangle',300,180,.25*s.g)}
   else{noise(dst,t,.09,'lowpass',kind==='snow'?2500:1400,.8,.4*s.g)}};
+// engine start: a jet's starter whine winds up, the igniters tick and it lights with a deep whump; a piston engine grinds, coughs and catches
+AU.engStart=function(jet){if(!AU.on)return;const dst=chain(sp(),.12),t=C.currentTime;
+  if(jet){tone(dst,t+.3,6,'sine',170,1350,.1,1.2);tone(dst,t+.3,6,'triangle',340,2700,.03,1.5);noise(dst,t+.5,5.5,'bandpass',900,.6,.08,2);
+    for(let i=0;i<10;i++)noise(dst,t+1.6+i*.11,.03,'highpass',4000,1,.12);noise(dst,t+2.8,1.4,'lowpass',160,1,.5,.05);tone(dst,t+2.8,1.2,'sine',55,38,.35,.02);noise(dst,t+3,3.2,'bandpass',2400,.5,.12,1.5)}
+  else{for(let i=0;i<6;i++)tone(dst,t+i*.22,.2,'sawtooth',38+i*3,44+i*3,.12,.01);
+    for(const k of[1.5,1.9,2.2])noise(dst,t+k,.18,'lowpass',260,1,.55,.005);tone(dst,t+2.5,1.6,'sawtooth',48,92,.18,.05);noise(dst,t+2.5,1.8,'lowpass',700,1,.35,.05)}};
 AU.tick=function(head){if(!AU.on)return;const dst=chain(sp(),0),t=C.currentTime;tone(dst,t,.05,'square',head?2600:1900,head?2600:1900,.07);if(head)tone(dst,t+.03,.12,'sine',3400,3200,.08)};
 AU.step=function(ter,run){if(!AU.on)return;const dst=chain(sp(),.05),t=C.currentTime;const f=ter==='snow'?3000:ter==='mud'?400:ter==='desert'||ter==='sand'?2200:900;
   noise(dst,t,run?.09:.07,ter==='snow'?'highpass':'lowpass',f,1,run?.22:.13,.005);if(ter==='mud')tone(dst,t,.1,'sine',90,60,.08)};
 AU.mech=function(k,x,y,z){if(!AU.on)return;const S=x==null?sp():sp(x,y,z);if(S.g<.06)return;const dst=chain(S,.05),t=C.currentTime+S.delay,gg=x==null?1:S.g;
-  const f={out:[1200,.06],in:[2200,.05],bolt:[1600,.08],click:[3200,.03],cock:[2600,.05],ram:[700,.12],string:[500,.15],lever:[1900,.06]}[k]||[2000,.05];
+  if(k==='ping'){tone(dst,t,.5,'sine',3950,3900,.11*gg);tone(dst,t,.35,'sine',5600,5500,.05*gg);noise(dst,t,.04,'bandpass',4000,4,.3*gg);return}
+  const f={out:[1200,.06],in:[2200,.05],bolt:[1600,.08],click:[3200,.03],cock:[2600,.05],ram:[700,.12],string:[500,.15],lever:[1900,.06],drop:[420,.09],slap:[900,.05],paper:[3400,.16],pour:[5200,.35],rounds:[2600,.16]}[k]||[2000,.05];
   noise(dst,t,f[1],'bandpass',f[0],3,.5*gg);tone(dst,t,f[1],'square',f[0]*.5,f[0]*.45,.05*gg)};
 AU.twang=function(x,y,z){if(!AU.on)return;const s=x==null?sp():sp(x,y,z);if(s.g<.03)return;const dst=chain(s,.2),t=C.currentTime+s.delay;
   tone(dst,t,.22,'sawtooth',180,120,.18*s.g);noise(dst,t,.25,'bandpass',900,1.5,.25*s.g,.03)};
@@ -107,7 +119,7 @@ AU.loop=function(kind){if(!AU.on)return null;
   if(kind==='train'){am(nz('bandpass',900,.8,1),2,.9);nz('lowpass',140,1,.4)}
   if(kind==='jet'){nz('bandpass',2600,.5,1);nz('lowpass',260,1,.7)}
   if(kind==='wheels'){am(nz('bandpass',500,2,.6),3,.5)}
-  return{set(x,y,z,th=0,vol=1){const s=sp(x,y,z),t=C.currentTime;g.gain.setTargetAtTime(Math.min(1.1,s.g*2.4)*vol*(.55+.45*th),t,.12);f.frequency.setTargetAtTime(Math.min(s.lp,kind==='jet'?9000:2600),t,.12);if(p)p.pan.setTargetAtTime(s.pan,t,.1);
+  return{set(x,y,z,th=0,vol=1){if(!isFinite(x+y+z+th+vol))return;const s=sp(x,y,z),t=C.currentTime;g.gain.setTargetAtTime(Math.min(1.1,s.g*2.4)*vol*(.55+.45*th),t,.12);f.frequency.setTargetAtTime(Math.min(s.lp,kind==='jet'?9000:2600),t,.12);if(p)p.pan.setTargetAtTime(s.pan,t,.1);
       if(o1){o1.frequency.setTargetAtTime(base*(1+th*.9),t,.25);o2.frequency.setTargetAtTime(base*1.5*(1+th*.9),t,.25)}if(lfo&&kind!=='heli')lfo.frequency.setTargetAtTime(kind==='train'?.8+th*4:1+th*4,t,.3)},
     stop(){const t=C.currentTime;g.gain.setTargetAtTime(0,t,.15);setTimeout(()=>{srcs.forEach(s=>{try{s.stop()}catch(e){}});try{g.disconnect();f.disconnect()}catch(e){}},900)}};
 };

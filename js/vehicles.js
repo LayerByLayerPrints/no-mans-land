@@ -100,7 +100,7 @@ function flatcar(){const g=grp(),bk=M(0x2a2622,{m:.4,r:.6,map:A.tex.metal}),wd=M
 function truck(o={}){const g=grp(),c=M(o.col||0x4b5131,{map:A.tex.metal,r:.7,m:.25}),dk=M(0x1b1a18,{r:.9}),wd=M(0x6a5038,{map:A.tex.wood,r:.9}),gl=M(0x223038,{r:.15,m:.5});
   box(1.1,.25,6.2,dk,g,0,.75,0);box(1.5,.85,1.5,c,g,0,1.3,2.35);box(1.32,.78,.08,dk,g,0,1.3,3.12);for(const s of[-1,1])box(.5,.08,1.3,c,g,s*.98,1.05,2.4);
   if(o.ww1){box(2.0,.7,1.3,c,g,0,1.25,.95);box(1.9,.06,.06,dk,g,0,2.05,1.55);for(const s of[-1,1])box(.06,.9,.06,dk,g,s*.95,1.65,1.55)}
-  else{box(2.0,1.35,1.45,c,g,0,1.72,.9);box(1.75,.55,.05,gl,g,0,2.05,1.63)}
+  else{box(2.0,1.35,1.45,c,g,0,1.72,.9);box(1.75,.55,.05,gl,g,0,2.05,1.63);if(G.glass){G.glass.flat(g,new THREE.Vector3(0,2.05,1.665),new THREE.Quaternion(),1.75,.55);for(const sd of[-1,1]){box(.05,.5,.7,gl,g,sd*1.0,2.0,1.05);G.glass.flat(g,new THREE.Vector3(sd*1.035,2.0,1.05),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI/2),.7,.5)}}}
   box(2.3,.12,4.0,wd,g,0,1.2,-1.3);for(const s of[-1,1]){box(.06,.55,4.0,wd,g,s*1.15,1.5,-1.3);box(.32,.06,3.8,wd,g,s*.85,1.6,-1.3)}box(2.3,.55,.06,wd,g,0,1.5,.68);
   const wh=[];for(const s of[-1,1])for(const z of[2.3,-1.55,-2.65])wh.push(wheel(.5,.32,dk,g,s*1.0,.5,z,o.ww1?8:0,M(0x2a2a26)));
   A.shade(g);return{g,wheels:wh,hl:3.2,hw:1.2}}
@@ -113,14 +113,107 @@ function heli(o={}){const g=grp(),c=M(o.col||0x48502f,{map:A.tex.metal,r:.6,m:.3
   const tr=grp();tr.position.set(.18,2.75,-8.0);g.add(tr);box(.04,1.7,.16,dk,tr,0,0,0);
   for(const s of[-1,1]){cylZ(.05,.05,3.6,dk,g,s*.98,.08,.1,6);for(const z of[.9,-.8]){const st=cyl(.04,.04,.6,dk,g,s*.9,.38,z,6);st.rotation.z=s*.3}}
   A.shade(g);return{g,rotor,tr,hl:3,hw:1.2}}
+let JD=null;function jeepDash(){if(JD)return JD;const c=document.createElement('canvas');c.width=512;c.height=132;const x=c.getContext('2d');x.fillStyle='#3d4230';x.fillRect(0,0,512,132);
+  const dial=(cx,r,lab,ticks)=>{x.fillStyle='#0e0f0c';x.beginPath();x.arc(cx,66,r,0,7);x.fill();x.strokeStyle='#8a8a80';x.lineWidth=4;x.stroke();x.fillStyle='#e8e4d0';x.strokeStyle='#e8e4d0';x.lineWidth=2;
+    for(let i=0;i<=ticks;i++){const a=-2.2+i*4.4/ticks;x.beginPath();x.moveTo(cx+Math.sin(a)*r*.82,66-Math.cos(a)*r*.82);x.lineTo(cx+Math.sin(a)*r*.95,66-Math.cos(a)*r*.95);x.stroke()}x.font='bold 13px sans-serif';x.textAlign='center';x.fillText(lab,cx,66+r*.55)};
+  dial(80,56,'MPH',12);dial(205,34,'FUEL',4);dial(300,34,'TEMP',4);dial(395,34,'AMP',4);x.fillStyle='#c8c2a8';x.font='bold 12px sans-serif';x.fillText('LIGHTS',470,40);x.fillText('IGN',470,96);
+  x.fillStyle='#222';x.beginPath();x.arc(470,60,9,0,7);x.fill();x.beginPath();x.arc(470,112,9,0,7);x.fill();JD=new THREE.CanvasTexture(c);JD.encoding=THREE.sRGBEncoding;return JD}
 function jeep(col){const g=grp(),c=M(col,{map:A.tex.metal,r:.7,m:.2}),dk=M(0x1a1a18,{r:.9}),st=M(0x2a2a26,{r:.6});
   box(1.55,.55,2.2,c,g,0,.95,-.3);box(1.3,.45,1.1,c,g,0,1.0,1.25);box(1.22,.5,.06,dk,g,0,.95,1.82);for(const s of[-1,1]){box(.34,.08,.95,c,g,s*.72,1.02,1.2);box(.34,.08,.8,c,g,s*.72,1.02,-1.15)}
-  const ws=grp();ws.position.set(0,1.24,.68);ws.rotation.x=-.12;g.add(ws);box(1.42,.05,.05,c,ws,0,0,0);box(1.42,.05,.05,c,ws,0,.48,0);for(const s of[-1,1])box(.05,.5,.05,c,ws,s*.69,.24,0);
+  const ws=grp();ws.position.set(0,1.24,.68);ws.rotation.x=-.12;g.add(ws);box(1.42,.05,.05,c,ws,0,0,0);box(1.42,.05,.05,c,ws,0,.48,0);for(const s of[-1,1])box(.05,.5,.05,c,ws,s*.69,.24,0);box(.04,.46,.04,c,ws,0,.24,0);if(G.glass)for(const s of[-1,1])G.glass.flat(ws,new THREE.Vector3(s*.345,.24,.0),new THREE.Quaternion(),.62,.43);
   for(const s of[-1,1]){box(.45,.1,.45,st,g,s*.33,1.12,-.05);box(.45,.45,.08,st,g,s*.33,1.36,-.3)}box(1.2,.1,.4,st,g,0,1.12,-1.0);
-  const sw=new THREE.Mesh(new THREE.TorusGeometry(.17,.02,5,14),dk);sw.position.set(-.33,1.5,.38);sw.rotation.x=-1.1;g.add(sw);
+  // the driver's place: dashboard and gauges, a three-spoke wheel on its column, gear and transfer levers, floor and pedals
+  box(1.38,.22,.08,c,g,0,1.3,.66);box(1.3,.05,.2,c,g,0,1.42,.6);const gt=jeepDash();const dp=new THREE.Mesh(new THREE.PlaneGeometry(.62,.16),new THREE.MeshStandardMaterial({map:gt,roughness:.6}));dp.position.set(.08,1.31,.615);dp.rotation.y=PI;g.add(dp);
+  const ndl=grp();ndl.position.set(.27,1.31,.61);g.add(ndl);box(.004,.045,.004,M(0xffffff,{r:.4}),ndl,0,.02,0);
+  box(1.4,.04,1.3,M(0x2a2a26,{r:.9}),g,0,.72,.05);for(const x of[.42,.24,.0])box(.06,.03,.1,st,g,x,.82,.48);
+  const col0=cylZ(.025,.03,.5,dk,g,.33,1.32,.52,8);col0.rotation.x=PI/2-1.1+PI/2;
+  const sw=grp();sw.position.set(.33,1.47,.36);sw.rotation.x=-1.0;g.add(sw);const swi=grp();sw.add(swi);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(.19,.016,8,28),M(0x151514,{r:.5}));swi.add(rim);cyl(.035,.035,.04,dk,swi,0,0,0,10).rotation.x=PI/2;
+  for(let i=0;i<3;i++){const sp=box(.012,.17,.01,M(0x4a4a46,{m:.6,r:.4}),swi,0,0,0);const a=i*2*PI/3+PI;sp.position.set(Math.sin(a)*.095,Math.cos(a)*.095,0);sp.rotation.z=-a}
+  for(const[x,z,r]of[[-.05,.05,.2],[.05,-.05,-.15]]){const l=cyl(.012,.012,.42,st,g,x,1.0,z,6);l.rotation.x=r;cyl(.03,.03,.04,dk,g,x,1.2,z+r*.4,8)}
+  const lvr=cyl(.012,.012,.38,st,g,.04,.98,.15,6);lvr.rotation.x=.25;
   const wh=[];for(const s of[-1,1])for(const z of[1.2,-1.15])wh.push(wheel(.38,.26,dk,g,s*.74,.38,z,0,M(0x3a3a34)));cylZ(.36,.36,.24,dk,g,0,1.0,-1.55,14);
-  A.shade(g);return{g,wheels:wh,hl:1.9,hw:.9,h:1.8}}
-function tankModel(kind,team){const g=grp(),era=G.war.era,col=team?(kind==='modern'?0x7d735c:0x5b5e57):(G.war.t==='desert'?0xa8946c:kind==='modern'?0x4d5236:0x4b5131);
+  A.shade(g);return{g,wheels:wh,hl:1.9,hw:.9,h:1.8,sw:swi,swG:sw,ndl}}
+
+/* ---------- tanks after the Great War, modelled on the real machines of each side ----------
+   WWII: a cast-turret medium with vertical-volute bogies (Sherman type) for your side; a slab-sided medium with small paired
+   road wheels, return rollers, side skirts and a long muzzle-braked 75 mm (Panzer IV type) for the enemy.
+   Modern: an angular-turret MBT with full skirts and a 120 mm (Abrams type) for your side; a dome-turret MBT with reactive
+   armour blocks, fuel drums and an unditching log (T-72 type) for the enemy. Forward is +z. */
+let TRK=null;function trackTex(){if(TRK)return TRK;const c=document.createElement('canvas');c.width=64;c.height=64;const x=c.getContext('2d');x.fillStyle='#1d1c1a';x.fillRect(0,0,64,64);
+  for(let i=0;i<4;i++){x.fillStyle='#34322e';x.fillRect(0,i*16+2,64,10);x.fillStyle='#4a4741';x.fillRect(4,i*16+4,24,3);x.fillRect(36,i*16+4,24,3);x.fillStyle='#121110';x.fillRect(30,i*16,4,16)}
+  TRK=new THREE.CanvasTexture(c);TRK.wrapS=TRK.wrapT=THREE.RepeatWrapping;TRK.encoding=THREE.sRGBEncoding;return TRK}
+// a closed track run through the given side-profile points [z,y]
+function trackLoop(g,x,pts,w,th){const t=trackTex();for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);const m=new THREE.MeshStandardMaterial({color:0xffffff,map:t.clone(),roughness:.95,metalness:.2});m.map.needsUpdate=true;m.map.repeat.set(1,L/.16);
+    const s=box(w,th,L,m,g,x,(a[1]+b[1])/2,(a[0]+b[0])/2);s.rotation.x=-Math.atan2(b[1]-a[1],b[0]-a[0])}}
+function rwheel(g,x,y,z,r,w,mat,hub,wheels){const wg=grp();wg.position.set(x,y,z);g.add(wg);cylX(r,r,w,mat,wg,0,0,0,16);cylX(r*.92,r*.92,w+.02,M(0x161616,{r:.95}),wg,0,0,0,16);cylX(r*.55,r*.55,w+.04,hub,wg,0,0,0,10);
+  for(let i=0;i<5;i++){const b=box(w+.05,r*.1,r*.1,hub,wg,0,Math.cos(i*1.257)*r*.38,Math.sin(i*1.257)*r*.38)}wheels.push(wg);return wg}
+function sprocket(g,x,y,z,r,w,mat,wheels){const wg=grp();wg.position.set(x,y,z);g.add(wg);cylX(r,r,w,mat,wg,0,0,0,18);for(let i=0;i<12;i++){const t=box(w*.7,.09,.06,mat,wg,0,Math.cos(i*PI/6)*(r+.03),Math.sin(i*PI/6)*(r+.03));t.rotation.x=-i*PI/6}cylX(r*.45,r*.45,w+.06,M(0x2a2a26,{m:.5,r:.5}),wg,0,0,0,10);wheels.push(wg);return wg}
+function hatch(p,x,y,z,r,m){cyl(r,r,.06,m,p,x,y,z,14);const h=box(r*.15,.04,r*.5,m,p,x,y+.05,z-r*.5)}
+function tankModel2(kind,team){const g=grp(),modern=kind==='modern',desert=/desert|sand/.test(G.war.t);
+  const col=team?(modern?0x6e6a4c:0x5e6158):(desert?0xa8946c:modern?0x4d5236:0x4e5434);
+  const c=M(col,{map:A.tex.metal,r:.62,m:.3}),dk=M(0x2a2926,{r:.85,map:A.tex.metal}),wm=M(new THREE.Color(col).multiplyScalar(.9).getHex(),{r:.6,m:.3,map:A.tex.metal}),st=M(0x3a3a36,{m:.6,r:.45}),gl=M(0x1a2228,{r:.1,m:.6});
+  const wheels=[];let turret=grp(),gun=grp(),muzzle=new THREE.Object3D(),coax=new THREE.Object3D(),d;
+  if(!modern&&!team){// ---- Sherman type ----
+    const TX=1.12;for(const s of[-1,1]){const x=s*TX;trackLoop(g,x,[[-2.75,.62],[-2.45,.06],[2.25,.06],[2.95,.66],[2.7,1.05],[-2.5,1.02]],.42,.09);
+      for(const bz of[-1.55,0,1.55]){box(.22,.42,.62,st,g,x,.62,bz);rwheel(g,x,.33,bz-.32,.27,.2,wm,st,wheels);rwheel(g,x,.33,bz+.32,.27,.2,wm,st,wheels);cylX(.09,.09,.16,st,g,x,.97,bz-.15,10)}
+      sprocket(g,x,.7,2.62,.36,.3,st,wheels);rwheel(g,x,.6,-2.55,.28,.2,wm,st,wheels)}
+    sprof([[-2.7,.42],[2.4,.42],[2.95,1.0],[-2.85,1.0]],1.7,c,g);
+    sprof([[-2.85,.98],[2.95,.98],[2.98,1.12],[1.45,1.98],[-2.55,1.98],[-2.88,1.6]],2.62,c,g);
+    for(const s of[-1,1]){box(.12,.12,.12,gl,g,s*1.0,1.25,2.7);box(.2,.04,.2,st,g,s*1.0,1.33,2.7);hatch(g,s*.45,1.99,1.25,.3,c)}
+    const bm=new THREE.Mesh(new THREE.SphereGeometry(.17,12,8),c);bm.position.set(.55,1.55,2.3);g.add(bm);cylZ(.025,.025,.4,dk,g,.55,1.55,2.55,6);
+    box(2.3,.06,1.6,dk,g,0,2.01,-1.8);for(let i=0;i<5;i++)box(1.9,.03,.08,st,g,0,2.05,-1.2-i*.25);box(1.6,.3,.25,st,g,0,1.1,-2.95);
+    box(.08,.08,1.3,M(0x5a4630,{r:.8}),g,1.2,2.02,-.4);box(.18,.05,.5,st,g,-1.2,2.02,.6);
+    turret.position.set(0,1.98,.05);g.add(turret);const tm=new THREE.Mesh(new THREE.SphereGeometry(1,20,12,0,PI*2,0,PI/2),c);tm.scale.set(.92,.72,1.18);tm.position.z=-.15;turret.add(tm);
+    cyl(.95,.98,.1,c,turret,0,.04,-.1,20);box(.95,.55,.3,c,turret,0,.36,1.0);box(.3,.25,.25,c,turret,0,.36,1.2);
+    cyl(.32,.34,.22,c,turret,-.38,.78,-.35,14);hatch(turret,-.38,.9,-.35,.28,c);hatch(turret,.4,.73,-.25,.24,c);
+    cyl(.02,.02,.5,dk,turret,-.38,1.1,-.05,6);const mg=box(.06,.08,.6,dk,turret,-.38,1.12,.15);
+    gun.position.set(0,.36,1.2);turret.add(gun);const bl=2.4;cylZ(.065,.075,bl,st,gun,0,0,bl/2+.1,12);cylZ(.08,.08,.14,st,gun,0,0,bl+.05,12);muzzle.position.set(0,0,bl+.15);coax.position.set(.22,.02,.15);
+    d={hl:3.05,hw:1.4,h:2.75}}
+  else if(!modern){// ---- Panzer IV type ----
+    const TX=1.22;for(const s of[-1,1]){const x=s*TX;trackLoop(g,x,[[-2.75,.66],[-2.45,.06],[2.4,.06],[2.95,.72],[2.7,1.0],[-2.55,1.0]],.4,.08);
+      for(let i=0;i<4;i++){const bz=-1.85+i*1.12;box(.1,.3,.6,st,g,x-s*.2,.48,bz);rwheel(g,x,.28,bz-.26,.235,.18,wm,st,wheels);rwheel(g,x,.28,bz+.26,.235,.18,wm,st,wheels)}
+      for(let i=0;i<4;i++)cylX(.095,.095,.16,st,g,x,.93,-1.7+i*1.08,10);sprocket(g,x,.72,2.65,.34,.28,st,wheels);rwheel(g,x,.62,-2.6,.3,.18,wm,st,wheels);
+      // side skirts on their rails
+      box(.03,.62,5.0,c,g,s*1.5,.98,.05);for(let i=0;i<5;i++)box(.04,.05,.05,st,g,s*1.48,1.31,-2+i*1)}
+    box(1.75,.55,5.4,c,g,0,.72,0);box(2.85,.06,5.5,c,g,0,1.02,.05);box(2.05,.75,3.4,c,g,0,1.42,.65);box(2.05,.6,2.0,c,g,0,1.35,-1.7);
+    sprof([[2.35,1.0],[2.95,.72],[2.95,1.0]],1.75,c,g);box(.4,.1,.08,gl,g,-.55,1.62,2.36);const bm=new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),c);bm.position.set(.55,1.55,2.37);g.add(bm);
+    for(const s of[-1,1])hatch(g,s*.55,1.81,1.5,.22,c);box(1.9,.04,1.4,dk,g,0,1.66,-1.8);box(.5,.3,.3,st,g,.7,1.0,-2.85);
+    turret.position.set(0,1.8,.2);g.add(turret);sprof([[-1.3,0],[1.05,0],[1.1,.62],[.85,.82],[-1.2,.82],[-1.35,.5]],1.75,c,turret);
+    for(const s of[-1,1])box(.03,.62,2.2,c,turret,s*1.1,.42,-.15);box(1.7,.04,.04,st,turret,0,.75,-1.25);
+    cyl(.3,.32,.32,c,turret,0,.98,-.75,14);hatch(turret,0,1.15,-.75,.26,c);box(.6,.45,.3,c,turret,0,.38,1.15);
+    gun.position.set(0,.38,1.3);turret.add(gun);const bl=3.4;cylZ(.055,.065,bl,st,gun,0,0,bl/2+.1,12);cylZ(.1,.1,.3,st,gun,0,0,bl+.2,12);box(.26,.13,.24,st,gun,0,0,bl+.2);muzzle.position.set(0,0,bl+.35);coax.position.set(.2,.02,.1);
+    d={hl:3.05,hw:1.55,h:2.7}}
+  else if(!team){// ---- Abrams type ----
+    const TX=1.52;for(const s of[-1,1]){const x=s*TX;trackLoop(g,x,[[-3.75,.72],[-3.35,.06],[3.3,.06],[3.85,.62],[3.6,.98],[-3.55,1.0]],.62,.1);
+      for(let i=0;i<7;i++)rwheel(g,x,.36,-2.75+i*.94,.32,.24,wm,st,wheels);sprocket(g,x,.72,-3.6,.36,.36,st,wheels);rwheel(g,x,.6,3.55,.3,.24,wm,st,wheels);
+      box(.08,.72,6.6,c,g,s*1.86,.82,.2);box(.14,.76,1.5,c,g,s*1.88,.82,3.05)}
+    sprof([[-3.8,.5],[3.2,.5],[3.95,.85],[3.6,1.05],[2.4,1.42],[-3.7,1.45],[-3.9,1.1]],2.85,c,g);box(3.7,.08,7.2,c,g,0,1.05,0);
+    box(2.6,.06,1.7,dk,g,0,1.47,-2.7);for(let i=0;i<6;i++)box(2.3,.03,.06,st,g,0,1.5,-2.0-i*.25);box(.7,.08,.22,gl,g,0,1.44,2.35);
+    turret.position.set(0,1.45,-.35);g.add(turret);
+    sprof([[-2.0,0],[1.55,0],[2.35,.22],[2.2,.72],[1.1,.85],[-2.0,.85],[-2.15,.4]],2.9,c,turret);sprof([[-3.0,.12],[-2.0,.12],[-2.0,.8],[-3.0,.8]],2.4,dk,turret);
+    for(const s of[-1,1]){box(.04,.5,1.0,st,turret,s*1.2,.5,-2.5);for(let i=0;i<6;i++){const t=cylZ(.035,.035,.16,dk,turret,s*(1.25+i%2*.08),.7+(i/2|0)*.06,1.25);t.rotation.y=s*.4}}
+    box(.4,.3,.38,c,turret,.75,.98,.8);box(.32,.18,.04,gl,turret,.75,1.0,1.0);box(.3,.34,.3,c,turret,-.3,1.0,.3);
+    cyl(.36,.38,.22,c,turret,.7,.96,-.5,14);hatch(turret,.7,1.08,-.5,.3,c);box(.1,.12,1.1,dk,turret,.7,1.22,-.2);hatch(turret,-.7,.88,-.5,.3,c);box(.08,.1,.9,dk,turret,-.7,1.02,-.25);cyl(.015,.015,.6,dk,turret,-.1,1.15,-1.6,6);
+    box(1.1,.62,.42,c,turret,0,.42,2.2);
+    gun.position.set(0,.42,2.3);turret.add(gun);const bl=5.0;cylZ(.1,.115,bl,c,gun,0,0,bl/2+.1,14);cylZ(.15,.15,.7,c,gun,0,0,2.4,14);for(const z of[1.0,3.6])cylZ(.122,.122,.06,dk,gun,0,0,z,14);muzzle.position.set(0,0,bl+.15);coax.position.set(.3,.08,.1);
+    d={hl:3.95,hw:1.95,h:2.45}}
+  else{// ---- T-72 type ----
+    const TX=1.42;for(const s of[-1,1]){const x=s*TX;trackLoop(g,x,[[-3.35,.72],[-3.05,.06],[2.85,.06],[3.4,.62],[3.15,1.0],[-3.2,1.0]],.58,.09);
+      for(let i=0;i<6;i++)rwheel(g,x,.4,-2.55+i*.98,.37,.22,wm,st,wheels);for(let i=0;i<3;i++)cylX(.1,.1,.2,st,g,x,.93,-1.6+i*1.3,10);sprocket(g,x,.72,-3.2,.34,.32,st,wheels);rwheel(g,x,.6,3.1,.3,.22,wm,st,wheels);
+      const sk=box(.03,.32,6.3,M(0x1c1c1a,{r:.95}),g,s*1.73,.98,0);for(let i=0;i<6;i++)box(.06,.14,.24,c,g,s*1.76,.98,-2.6+i*1.04)}
+    sprof([[-3.4,.5],[2.75,.5],[3.45,.85],[3.15,1.15],[2.2,1.42],[-3.3,1.42],[-3.45,1.1]],3.25,c,g);box(3.55,.06,6.6,c,g,0,1.05,0);
+    for(let i=0;i<5;i++)for(let j=0;j<3;j++){const b=box(.55,.08,.34,c,g,-1.2+i*.6,1.2+j*.1,2.85-j*.32);b.rotation.x=-.85}
+    box(.5,.3,1.0,st,g,0,1.3,2.15);for(const s of[-1,1]){const dr=cylX(.28,.28,.95,M(0x4a4a40,{m:.4,r:.6}),g,s*.6,1.72,-3.3,14)}cylX(.13,.13,3.3,M(0x5a4630,{r:.9}),g,0,1.62,-3.62,8);
+    turret.position.set(0,1.42,-.1);g.add(turret);const tm=new THREE.Mesh(new THREE.SphereGeometry(1,22,12,0,PI*2,0,PI/2),c);tm.scale.set(1.18,.66,1.32);tm.position.z=-.1;turret.add(tm);cyl(1.15,1.18,.1,c,turret,0,.04,0,22);
+    for(const s of[-1,1])for(let i=0;i<4;i++){const b=box(.32,.3,.12,c,turret,s*(.35+i*.18),.42,1.08-i*.12);b.rotation.y=s*(.25+i*.12)}
+    box(.26,.2,.26,M(0x2a2a26,{r:.4}),turret,-.62,.62,.85);cyl(.12,.12,.04,gl,turret,-.62,.62,1.0,12);
+    cyl(.32,.34,.2,c,turret,-.45,.68,-.35,14);hatch(turret,-.45,.8,-.35,.28,c);cyl(.02,.02,.3,dk,turret,-.45,.95,-.1,6);box(.08,.1,1.2,dk,turret,-.45,1.02,.2);hatch(turret,.5,.64,-.4,.26,c);
+    cyl(.07,.07,1.4,M(0x4a4a40,{r:.6}),turret,.9,.5,-.95,10).rotation.x=PI/2;
+    gun.position.set(0,.42,1.3);turret.add(gun);box(.7,.5,.3,c,gun,0,0,0);const bl=5.6;cylZ(.1,.12,bl,c,gun,0,0,bl/2+.1,14);cylZ(.16,.16,.75,c,gun,0,0,2.1,14);for(const z of[1.2,3.9])cylZ(.125,.125,.06,dk,gun,0,0,z,14);muzzle.position.set(0,0,bl+.15);coax.position.set(.3,.05,.1);
+    d={hl:3.55,hw:1.8,h:2.25}}
+  gun.add(muzzle);gun.add(coax);A.shade(g);return Object.assign({g,turret,gun,muzzle,muzzle2:null,coax,wheels},d)}
+function tankModel(kind,team){if(kind==='ww2'||kind==='modern')return tankModel2(kind,team);const g=grp(),era=G.war.era,col=team?(kind==='modern'?0x7d735c:0x5b5e57):(G.war.t==='desert'?0xa8946c:kind==='modern'?0x4d5236:0x4b5131);
   const c=M(col,{map:A.tex.metal,r:.65,m:.3}),dk=M(0x1f1e1b,{r:.9,map:A.tex.metal}),wm=M(0x2c2c28,{r:.7,m:.3});let turret=null,gun=null,muzzle=new THREE.Object3D(),muzzle2=null,coax=new THREE.Object3D(),wheels=[],d;
   if(kind==='ww1'){for(const s of[-1,1])sprof([[-2.8,0],[2.4,0],[4.0,2.35],[3.3,2.6],[-3.4,2.45],[-3.9,1.2]],.62,dk,g,s*1.32,0,0);
     box(2.0,1.6,5.4,c,g,0,1.45,0);box(1.3,.6,1.4,c,g,0,2.5,1.6);for(const s of[-1,1]){box(.75,1.0,1.8,c,g,s*1.95,1.35,.3);const b=cylZ(.06,.07,1.1,dk,g,s*2.15,1.45,1.6,8);b.rotation.y=s*.15}
@@ -457,6 +550,7 @@ const EMP={
   waist:{n:'Waist gun',proj:'bullet',kind:'mg',speed:820,dmg:55,rate:.1,mag:200,res:1000,rl:5,spread:.011,arc:1.35,pmin:-1.35,pmax:.3,auto:1,tracer:3},
   lewis:{n:'Observer\'s machine gun',proj:'bullet',kind:'mg',speed:740,dmg:48,rate:.1,mag:97,res:680,rl:4,spread:.012,arc:2.3,pmin:-1.35,pmax:.5,auto:1,tracer:3},
   broadside:{n:'Broadside cannon',proj:'ball',speed:180,dmg:400,pierce:6,bounce:2,rl:6,mag:1,res:30,spread:.006,arc:.6,pmin:-.25,pmax:.32,big:1.2},
+  navalgun:{n:'Main battery',proj:'he',speed:520,ex:16,exd:620,ap:900,rl:8.5,mag:1,res:20,spread:.0035,arc:1.4,pmin:-.12,pmax:.5,big:2.6},
   deckgun:{n:'Deck gun',proj:'he',speed:330,ex:8,exd:260,ap:320,rl:3.4,mag:1,res:40,spread:.003,arc:1.5,pmin:-.25,pmax:.45,big:1.25},
   mortar:{n:'Mortar',proj:'mortar',speed:98,ex:6.5,exd:220,ap:200,rl:2.6,mag:1,res:24,spread:.012,arc:1.6,pmin:-.45,pmax:.2,big:.9},
   atgun:{n:'Anti-tank gun',proj:'he',speed:560,ex:5,exd:170,ap:380,rl:3.6,mag:1,res:18,spread:.0015,arc:.6,pmin:-.12,pmax:.3,big:.8}};
@@ -499,7 +593,7 @@ function empModel(type,mode){const g=grp(),pivot=grp(),elev=grp(),muzzle=new THR
     elev.position.y=ph;pivot.add(elev);box(.16,.17,.48,dk,elev,0,0,-.12);for(const s of[-1,1])box(.03,.12,.03,dk,elev,s*.08,-.02,-.42);
     if(ww1){cylZ(.068,.068,.78,M(0x5a5a50,{m:.6,r:.4}),elev,0,0,.5,12);cylZ(.02,.02,.2,ir,elev,0,0,.98,6)}else{cylZ(.045,.045,.7,dk,elev,0,0,.45,10);cylZ(.018,.018,1.05,ir,elev,0,0,.62,6)}
     box(.14,.18,.24,M(0x4a4f3a,{map:A.tex.metal}),elev,.18,-.08,-.05);muzzle.position.set(0,0,1.12);elev.add(muzzle);back=mt?.72:.85;eye=ph+(mt?.36:.2)}
-  else if(type==='deckgun'){ph=0;cyl(.35,.45,.7,st,pivot,0,.35,0,12);elev.position.set(0,1.05,.1);pivot.add(elev);cylZ(.08,.1,3.4,st,elev,0,0,1.6,12);box(.5,.45,.9,st,elev,0,0,-.1);
+  else if(type==='deckgun'||type==='navalgun'){ph=0;cyl(.35,.45,.7,st,pivot,0,.35,0,12);elev.position.set(0,1.05,.1);pivot.add(elev);cylZ(.08,.1,3.4,st,elev,0,0,1.6,12);box(.5,.45,.9,st,elev,0,0,-.1);
     box(1.9,.95,.06,st,pivot,0,.82,1.05);for(const s of[-1,1]){const sd=box(.06,.95,.55,st,pivot,s*.95,.82,.8);sd.rotation.y=s*.12}box(1.9,.06,.5,st,pivot,0,1.32,.82);muzzle.position.set(0,0,3.35);elev.add(muzzle);back=1.15;eye=1.62;shield=true}
   else if(type==='atgun'){ph=0;for(const s of[-1,1]){const t=box(.12,.12,1.9,st,pivot,s*.35,.3,-1.0);t.rotation.y=s*.22}for(const s of[-1,1])wheel(.45,.18,M(0x1a1a18,{r:.9}),pivot,s*.82,.45,.2,0,st);
     elev.position.set(0,.92,.25);pivot.add(elev);cylZ(.05,.07,3.0,st,elev,0,0,1.25,12);cylZ(.08,.08,.26,st,elev,0,0,2.75,10);box(.24,.22,.9,st,elev,0,-.12,.0);
@@ -540,9 +634,14 @@ function addTank(x,z,yaw,kind,team,o={}){const m=tankModel(kind,team);G.world.ad
   v.max=v.hp;align(v,0,true);
   v.hud=()=>({name:(v.cd>0?'Main gun — loading':'Main gun — ready')+' · Space: machine gun',mag:v.shells,res:v.coaxA,xh:true});
   G.vehicles.push(v);if(team===1){v.snd=AU.loop('tank')}return v}
+function jeepHandsOff(){for(const v of G.vehicles)if(v.hands&&v.handT!==G.time&&!(P.ride&&P.ride.obj===v))v.hands.H.visible=false}
 function addJeep(x,z,yaw){const m=jeep(G.war.t==='desert'?0xa8946c:0x4b5131);G.world.add(m.g);
   const v=Object.assign(m,{type:'jeep',team:0,x,z,yaw,spd:0,steer:0,hp:260,armor:false,blastK:1,alive:true,counts:false,name:'Jeep'});v.max=v.hp;align(v,0,true);
-  v.hud=()=>({name:'Jeep · '+Math.round(Math.abs(v.spd)*3.6)+' km/h',mag:'—',res:'',xh:false});G.vehicles.push(v);return v}
+  v.hud=()=>({name:'Jeep · '+Math.round(Math.abs(v.spd)*3.6)+' km/h',mag:'—',res:'',xh:false});G.vehicles.push(v);
+  // a pedestal-mounted heavy machine gun between the front seats and the back, fired standing in the rear
+  {const pm=M(0x2a2a26,{m:.6,r:.5,map:A.tex.metal});cyl(.045,.06,1.24,pm,m.g,0,1.36,-.45,10);cyl(.12,.14,.04,pm,m.g,0,.76,-.45,12);
+   const e=addEmp('hmg',0,0,0,'mount',m.g);e.g.position.set(0,1.98,-.45);e.jeep=v;e.name='Jeep machine gun';v.mg=e;A.shade(e.g)}
+  v.crew={drive:null,pass:null,gun:null};return v}
 function addHorse(x,z,yaw){const h=horse();h.x=x;h.z=z;h.yaw=yaw;h.y=G.H(x,z);h.g.position.set(x,h.y,z);h.g.rotation.y=yaw;G.world.add(h.g);h.type='horse';h.name='horse';G.horses.push(h);return h}
 
 /* ================= bullets vs vehicles ================= */
@@ -567,24 +666,27 @@ function destroyVeh(v,src){v.alive=false;v.spd=0;G.explosion(v.x,v.y+1.3,v.z,2);
 /* ================= riding ================= */
 function seatPos(e){const u=e.yawP+PI+(e.rel||0);return{x:e.x-Math.sin(u)*e.back,z:e.z-Math.cos(u)*e.back}}
 function exitRide(){const r=P.ride;if(!r)return;const o=r.obj;let ex,ez;
-  if(r.type==='emp'){const s=seatPos(o);ex=s.x;ez=s.z;if(o.hands)o.hands.H.visible=false}else{const c=Math.cos(o.yaw),s=Math.sin(o.yaw),off=(o.hw||.6)+.9;ex=o.x-c*off;ez=o.z+s*off;if(G.blocked(ex,ez,.4)){ex=o.x+c*off;ez=o.z-s*off}}
-  if(o.snd&&o.team===0){o.snd.stop();o.snd=null}
+  if(r.type==='emp'&&o.jeep){const v=o.jeep,c=Math.cos(v.yaw),s=Math.sin(v.yaw);ex=v.x-s*2.6;ez=v.z-c*2.6;if(o.hands)o.hands.H.visible=false;jeepCrewOff(v)}
+  else if(r.type==='emp'){const s=seatPos(o);ex=s.x;ez=s.z;if(o.hands)o.hands.H.visible=false}else{const c=Math.cos(o.yaw),s=Math.sin(o.yaw),off=(o.hw||.6)+.9;ex=o.x-c*off;ez=o.z+s*off;if(G.blocked(ex,ez,.4)){ex=o.x+c*off;ez=o.z-s*off}}
+  if(o.snd&&o.team===0&&!(o.crew&&o.crew.drive)){o.snd.stop();o.snd=null}if(o.crew&&r.type==='jeep')jeepCrewOff(o);
   P.ride=null;P.x=ex;P.z=ez;G.pushOut(P,.32,P.y);P.y=G.floorAt(P.x,P.z,(o.y||P.y)+2);P.ground=P.y;P.eye=1.66;P.vx=P.vz=P.vy=0;P.state='ready';P.stance=0;P.ads=0;G.gunMark=null;AU.mech('out');
   if(G.vm)G.vm.visible=true}
 G.exitRide=exitRide;
 function nearest(){let best=null,bd=2.4;const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);
   const test=(x,z,r,o,type,verb)=>{const dx=x-P.x,dz=z-P.z,d=Math.hypot(dx,dz)-r;if(d<bd&&(d<.8||(dx*fx+dz*fz)/Math.max(.01,Math.hypot(dx,dz))>.2)){bd=d;best={o,type,verb}}};
-  for(const e of G.emps){const s=seatPos(e);test(s.x,s.z,0,e,'emp',`man the ${e.name.toLowerCase()}`)}
+  for(const e of G.emps){if(e.jeep)continue;const s=seatPos(e);test(s.x,s.z,0,e,'emp',`man the ${e.name.toLowerCase()}`)}
   for(const h of G.horses)test(h.x,h.z,.7,h,'horse','mount the horse');
-  for(const v of G.vehicles)if(v.alive&&v.team===0)test(v.x,v.z,Math.min(v.hw,v.hl)+.6,v,v.type,v.light?'climb into the '+v.name.toLowerCase():v.type==='tank'?'climb into the '+(v.kind==='ww1'?'landship':'tank'):'drive the jeep');
+  for(const v of G.vehicles)if(v.alive&&v.team===0&&v.crew){for(const k of['drive','pass','gun']){const d=jeepDoor(v,k);const b0=best;test(d.x,d.z,.2,v,'jeep',JVERB[k]);if(best!==b0&&best)best.seat=k}}
+  for(const v of G.vehicles)if(v.alive&&v.team===0&&!v.crew)test(v.x,v.z,Math.min(v.hw,v.hl)+.6,v,v.type,v.light?'climb into the '+v.name.toLowerCase():v.type==='tank'?'climb into the '+(v.kind==='ww1'?'landship':'tank'):'drive the jeep');
   return best}
-G.interact=function(){if(!P.alive)return false;if(P.ride){if(!P.ride.obj.locked)exitRide();return true}const n=nearest();if(!n)return false;
+G.interact=function(){if(!P.alive)return false;if(P.seatV){jeepLeave();return true}if(P.ride){if(!P.ride.obj.locked)exitRide();return true}const n=nearest();if(!n)return false;
+  if(n.seat){jeepTake(n.o,n.seat);return true}
   P.ride={type:n.type,obj:n.o,hud:n.o.hud||null};P.state='ready';P.ads=0;P.stance=0;P.lean=0;
   if(n.type==='emp'){const e=n.o;e.rel=0;P.yaw=e.yawP;P.pitch=0;AU.mech('in')}
   else if(n.type==='horse'){AU.neigh(n.o.x,n.o.y+2,n.o.z);n.o.spd=0}
   else{if(!n.o.snd)n.o.snd=AU.loop(n.o.light?'truck':n.o.type==='tank'?'tank':'jeep');AU.mech('in')}
   return true};
-function regen(dt){P.hurtT+=dt;if(P.hurtT>4.5&&P.hp<100)P.hp=Math.min(100,P.hp+9*dt);P.supp=Math.max(0,(P.supp||0)-dt*.35)}
+function regen(dt){P.hurtT+=dt;const hd=G.diff&&G.diff.hard;if(P.hurtT>(hd?4.5:3)&&P.hp<100)P.hp=Math.min(hd?60:100,P.hp+(hd?9:18)*dt);P.supp=Math.max(0,(P.supp||0)-dt*.35)}
 function camShake(){return(Math.random()-.5)*.004}
 G.rideUpdate=function(dt){const r=P.ride,o=r.obj;
   if(r.type==='horse')return horseRide(o,dt);
@@ -664,7 +766,27 @@ function jeepRide(v,dt){const k=G.keys,thr=(k.KeyW?1:0)-(k.KeyS?1:0),st=(k.KeyA?
   const pyaw=v.yaw;v.yaw+=v.spd/2.4*Math.tan(v.steer)*dt;P.yaw+=v.yaw-pyaw;
   if(moveVeh(v,dt,1.25)&&Math.abs(v.spd)>3){G.shake(Math.min(.6,Math.abs(v.spd)/20));AU.metal(v.x,v.y+1,v.z);G.hitVehicle(v,Math.abs(v.spd)*3,'crash');v.spd*=-.25}
   align(v,dt);v.wheels.forEach(w=>w.rotation.x+=v.spd*dt/.38);crush(v,dt);
-  if(v.snd)v.snd.set(v.x,v.y+1,v.z,Math.min(1,Math.abs(v.spd)/15),1);driveCam(v,new V3(-.33,1.88,-.08),2.3)}
+  if(v.snd)v.snd.set(v.x,v.y+1,v.z,Math.min(1,Math.abs(v.spd)/15),1);jeepCab(v,dt);driveCam(v,new V3(.33,1.88,-.08),2.3)}
+// the wheel turns about three times the road-wheel angle; both hands stay on the rim at ten-to-two, arms back to the shoulders
+function jeepCab(v,dt){if(!v.sw)return;const ang=-v.steer*2.4;v.sw.rotation.z=ang;if(v.ndl)v.ndl.rotation.z=-(-2.2+Math.min(1,Math.abs(v.spd)/22)*4.4);
+  if(!v.hands&&G.fpHand){const era=G.war.era,sl=M(era>=5?0x4f5338:NMLDATA.ERAS[era].uni[0],{map:A.tex.fabric,r:.95}),gl=era>=6?M(0x3a3a2c,{r:.85,map:A.tex.fabric}):G.fpSkin(),cf=M(era>=5?0x45482f:0x6a5a3a,{map:A.tex.fabric,r:.95});
+    const H=grp();v.g.add(H);const seg=(r0,r1,m)=>{const g=new THREE.CylinderGeometry(r1,r0,1,14,3,true);g.translate(0,.5,0);const o=new THREE.Mesh(g,m);H.add(o);return o};
+    const mk=sd=>({h:G.fpHand(gl,cf,sd>0?'l':'r'),f:seg(.05,.038,sl),u:seg(.058,.05,sl),sd});v.hands={H,L:mk(-1),R:mk(1)};H.add(v.hands.L.h,v.hands.R.h);v.hands.L.h.scale.setScalar(.8);v.hands.R.h.scale.setScalar(.8);
+    H.traverse(o=>{if(o.isMesh){o.castShadow=false;o.frustumCulled=false}})}
+  const Hs=v.hands;if(!Hs)return;Hs.H.visible=true;v.handT=G.time;v.g.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(v.g.matrixWorld).invert();
+  const pl=(o,a,b)=>{o.position.copy(a);const d=b.clone().sub(a);o.scale.set(1,d.length(),1);o.quaternion.setFromUnitVectors(new V3(0,1,0),d.normalize())};
+  const ctr=v.swG.localToWorld(new V3()).applyMatrix4(inv),axis=new V3(0,0,1).applyQuaternion(v.swG.quaternion).normalize();
+  // the hands turn with the wheel up to about 35 degrees, then slide on the rim (push-pull steering), so neither comes up into your face
+  const ha=clamp(ang,-.3,.3)-ang;
+  for(const A_ of[Hs.L,Hs.R]){const sd=A_.sd,a=sd*1.05+ha,r=.19;
+    const W=v.sw.localToWorld(new V3(Math.sin(a)*r,Math.cos(a)*r,0)).applyMatrix4(inv);
+    const S=new V3(.33+sd*.21,1.6,-.25),E=S.clone().lerp(W,.5).add(new V3(sd*.1,-.16,-.02));pl(A_.u,S,E);
+    // the hand wraps the rim: fingers run around it toward the centre-front, palm on the rim, forearm into the wrist
+    // knuckles toward you, fingers reaching over the rim and curling round behind it, palm against the rim facing the hub
+    const toC=ctr.clone().sub(W).normalize(),away=axis.clone();if(away.z<0)away.negate();
+    const fing=away.clone().multiplyScalar(.8).addScaledVector(toC,.35).normalize(),palm=toC.clone().addScaledVector(fing,-toC.dot(fing)).normalize(),wr=W.clone().addScaledVector(fing,-.075).addScaledVector(toC,-.03);
+    pl(A_.f,E,wr.clone().addScaledVector(fing,-.02));const yl=fing.clone().negate(),xl=new V3().crossVectors(yl,palm);
+    A_.h.position.copy(wr);A_.h.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xl,yl,palm));G.fpCurl(A_.h,.85)}}
 function tankRide(v,dt){const k=G.keys,Mo=G.mouse,thr=(k.KeyW?1:0)-(k.KeyS?1:0),st=(k.KeyA?1:0)-(k.KeyD?1:0),mx=v.light?12:v.kind==='modern'?11:v.kind==='ww1'?2.2:8;
   if(thr>0)v.spd=Math.min(mx,v.spd+3*dt);else if(thr<0)v.spd=Math.max(-3,v.spd-4*dt);else v.spd*=1-Math.min(1,dt*1.5);
   v.yaw+=st*dt*(.75-Math.abs(v.spd)/mx*.25);if(moveVeh(v,dt,2.3))v.spd*=.6;align(v,dt);v.wheels.forEach(w=>w.rotation.x+=v.spd*dt/.34);crush(v,dt);
@@ -691,7 +813,7 @@ function crush(v,dt){const c=Math.cos(v.yaw),s=Math.sin(v.yaw),ex=v.hw+.35,ez=v.
   for(const u of G.units){if(!u.alive)continue;const dx=u.x-v.x,dz=u.z-v.z;if(Math.abs(dx)>ez+1||Math.abs(dz)>ez+1)continue;const lx=dx*c-dz*s,lz=dx*s+dz*c;
     if(Math.abs(lx)<ex&&Math.abs(lz)<ez){if(Math.abs(v.spd)>1.5&&u.team!==v.team&&lz*v.spd>0){G.hitUnit(u,500,'torso',new V3(s,0,c),mine?G.PT:v,true);continue}
       let nlx=lx,nlz=lz;if(ex-Math.abs(lx)<ez-Math.abs(lz))nlx=(lx<0?-1:1)*ex;else nlz=(lz<0?-1:1)*ez;u.x=v.x+nlx*c+nlz*s;u.z=v.z-nlx*s+nlz*c}}
-  if(P.alive&&(!P.ride||P.ride.type==='horse')){const dx=P.x-v.x,dz=P.z-v.z,lx=dx*c-dz*s,lz=dx*s+dz*c;
+  if(P.alive&&(!P.ride||P.ride.type==='horse')&&P.seatV!==v){const dx=P.x-v.x,dz=P.z-v.z,lx=dx*c-dz*s,lz=dx*s+dz*c;
     if(Math.abs(lx)<ex&&Math.abs(lz)<ez){if(Math.abs(v.spd)>1.5&&lz*v.spd>0&&v.team===1&&(G.time-(v.crT||0))>.7){v.crT=G.time;G.hurtPlayer(45,new V3(s,0,c),v,'melee')}
       let nlx=lx,nlz=lz;if(ex-Math.abs(lx)<ez-Math.abs(lz))nlx=(lx<0?-1:1)*ex;else nlz=(lz<0?-1:1)*ez;P.x=v.x+nlx*c+nlz*s;P.z=v.z-nlx*s+nlz*c}}}
 
@@ -770,12 +892,12 @@ G.setupVehicles=function(w,sp){const e=w.era,trench=w.tac==='trench';
     const tk=w.tac==='guerrilla'?1:3;for(let i=0;i<tk;i++){const dx=[-52,48,-88,86][i];addTank(free(sp.x+dx,sp.z+15),sp.z+15,PI+rand(-.2,.2),e===6?'modern':'ww2',0)}
     for(const dx of[-35,34,70])addJeep(free(sp.x+dx,sp.z+12),sp.z+12,PI+rand(-.4,.4))}
   G.airT=rand(20,40)};
-G.updateVehicles=function(dt){
-  for(const v of G.vehicles){if(v.team===1)aiTank(v,dt);else if(!(P.ride&&P.ride.obj===v)&&v.alive){v.spd*=1-Math.min(1,dt*2);if(Math.abs(v.spd)>.05){moveVeh(v,dt,v.type==='tank'?2.3:1.25);align(v,dt)}crush(v,dt)}}
+G.updateVehicles=function(dt){jeepHandsOff();crewTick(dt);
+  for(const v of G.vehicles){if(v.team===1)aiTank(v,dt);else if(v.crew&&v.crew.drive&&v.alive&&!(P.ride&&P.ride.obj===v))botDrive(v,dt);else if(!(P.ride&&P.ride.obj===v)&&v.alive){v.spd*=1-Math.min(1,dt*2);if(Math.abs(v.spd)>.05){moveVeh(v,dt,v.type==='tank'?2.3:1.25);align(v,dt)}crush(v,dt)}}
   for(const h of G.horses)if(!(P.ride&&P.ride.obj===h))animHorse(h,dt,0);
   for(const e of G.emps)if(!(P.ride&&P.ride.obj===e)&&e.spin&&e.spinV>0){e.spinV=Math.max(0,e.spinV-dt*20);e.spin.rotation.z+=e.spinV*dt}
   const w=G.war;if((w.era>=5||(w.era===4&&w.s>=1914))){G.airT-=dt;if(G.airT<=0){G.airT=rand(24,48);spawnAir()}}updateAir(dt);
-  if(!P.ride){const n=nearest();G.prompt=n?`Press E to ${n.verb}`:''}else G.prompt=P.ride.type==='horse'?'':P.ride.type==='emp'?'E to leave · R to reload · right-click to zoom':P.ride.type==='tank'?'WASD drive · mouse aims the turret · right-click gunner sight · E to get out':'WASD drive · E to get out';
+  if(P.seatV)G.prompt='E to get out · C to change seat · aim to lean out of the window';else if(!P.ride){const n=nearest();G.prompt=n?`Press E to ${n.verb}`:''}else G.prompt=P.ride.type==='horse'?'':P.ride.type==='emp'?'E to leave · R to reload · right-click to zoom':P.ride.type==='tank'?'WASD drive · mouse aims the turret · right-click gunner sight · E to get out':'WASD drive · E to get out';
   if(!P.ride||P.ride.type!=='tank')G.gunMark=null};
 
 /* ================= transport intros ================= */
@@ -844,4 +966,107 @@ G.skipIntro=()=>{if(G.carrier)return;if(I&&I.fadeOut<0)I.fadeOut=0};
 G.introLook=(dx,dy)=>{if(!I)return;const k=.0021*G.set.sens;I.ly=clamp(I.ly-dx*k,-2.6,2.6);I.lp=clamp(I.lp-dy*k*(G.set.inv?-1:1),-.9,.7)};
 G.VX={X_KEEP,animPlane,grp,M,box,cyl,cylX,cylZ,sprof,plan,crew,heli,truck,jeep,horse,animHorse,wheel,plane:planeTwo,addEmp,addTank,addLight,addHorse,align,groundPath,easeU,EMP,seatPos,bigShot,introLook:()=>I&&{ly:I.ly,lp:I.lp},endIntro:s=>I&&endIntro(s)};
 function endIntro(silent){const i=I;I=null;if(i.finish)try{i.finish()}catch(e){}i.snd.forEach(s=>s&&s.stop());i.objs.forEach(o=>o.parent&&o.parent.remove(o));if(!silent&&i.done)i.done()}
+
+/* ================= jeep crew: a driver, a man in the passenger seat leaning out to shoot, and a gunner on the pedestal MG =================
+   You can take any of the three seats (walk up to that side and press E; C switches seats once aboard). While you are in a
+   jeep, friendly soldiers nearby come over and fill the empty seats: a driver takes the wheel if you are not driving, the
+   passenger leans out of the window to fire his own weapon, and the gunner works the machine gun. They get out when you do.
+   The same seats also let soldiers crew the guns that stand about the field: an idle soldier near an unmanned gun will man it. */
+const JVERB={drive:'drive the jeep',pass:'ride in the passenger seat',gun:"man the jeep's machine gun"};
+const JL={drive:new V3(.33,.67,-.05),pass:new V3(-.33,.67,-.05)};
+function jeepDoor(v,k){v.g.updateMatrixWorld(true);return v.g.localToWorld(k==='drive'?new V3(1.25,0,0):k==='pass'?new V3(-1.25,0,0):new V3(0,0,-2.35))}
+function mySeat(v){if(P.seatV===v)return'pass';if(P.ride&&P.ride.obj===v)return'drive';if(P.ride&&v.mg&&P.ride.obj===v.mg)return'gun';return null}
+function jeepTake(v,k){const was=mySeat(v);if(was===k)return;
+  // whoever is in that seat moves over, or gets out if there is nowhere to go
+  const b=v.crew[k];if(b){v.crew[k]=null;const free=['drive','pass','gun'].find(q=>q!==k&&!v.crew[q])||null;if(free)v.crew[free]=b;else{G.unitSeat(b,null);b.x=jeepDoor(v,k).x;b.z=jeepDoor(v,k).z}}
+  // leave the seat you were in
+  if(was==='pass')P.seatV=null;else if(was==='drive'||was==='gun'){if(was==='gun'&&v.mg.hands)v.mg.hands.H.visible=false;P.ride=null}
+  P.state='ready';P.ads=0;P.lean=0;P.vx=P.vz=P.vy=0;
+  if(k==='drive'){P.ride={type:'jeep',obj:v,hud:v.hud};P.stance=0;if(!v.snd)v.snd=AU.loop('jeep')}
+  else if(k==='gun'){const e=v.mg;e.rel=0;mountSync(e);P.ride={type:'emp',obj:e,hud:e.hud};P.yaw=e.yawP;P.pitch=0;P.stance=0}
+  else{P.seatV=v;P.stance=1;P.seatLean=0;if(G.vm)G.vm.visible=true}
+  AU.mech('in');v.wantCrew=G.time+.6}
+function jeepLeave(){const v=P.seatV;if(!v)return;P.seatV=null;const c=Math.cos(v.yaw),s=Math.sin(v.yaw);let ex=v.x+c*1.6,ez=v.z-s*1.6;if(G.blocked(ex,ez,.4)){ex=v.x-c*1.6;ez=v.z+s*1.6}
+  P.x=ex;P.z=ez;P.y=G.floorAt(P.x,P.z,(v.y||P.y)+2);P.ground=P.y;P.eye=1.66;P.vx=P.vz=P.vy=0;P.state='ready';P.stance=0;P.ads=0;AU.mech('out');jeepCrewOff(v)}
+// everybody out (when you get out, so do they)
+function jeepCrewOff(v){if(!v.crew)return;let i=0;for(const k of['drive','pass','gun']){const u=v.crew[k];if(!u)continue;v.crew[k]=null;if(u.alive){const d=jeepDoor(v,k);u.x=d.x+(i++)*.4;u.z=d.z;G.unitSeat(u,null)}}
+  if(v.snd&&!(P.ride&&P.ride.obj===v)){v.snd.stop();v.snd=null}v.spd*=.3}
+function mountSync(e){e.g.updateWorldMatrix(true,false);const p=e.g.getWorldPosition(new V3()),q=e.g.getWorldQuaternion(new THREE.Quaternion()),f=new V3(0,0,1).applyQuaternion(q);e.x=p.x;e.y=p.y;e.z=p.z;e.yawP=Math.atan2(f.x,f.z)+PI}
+// seat changes from inside: C moves you to the next seat round
+const _paJ=G.playerAction;G.playerAction=function(a){if(a==='crouch'){const v=P.seatV||(P.ride&&P.ride.obj&&(P.ride.obj.crew?P.ride.obj:P.ride.obj.jeep));if(v&&v.crew){const ks=['drive','pass','gun'],i=ks.indexOf(mySeat(v));jeepTake(v,ks[(i+1)%3]);return}}return _paJ(a)};
+function recruit(v,k,near){// the nearest friendly soldier who is free comes over and climbs in
+  let best=null,bd=near;for(const u of G.units){if(!u.alive||u.team!==0||u.seat||u.medic||u.medBy||!u.ai||u.ai.style==='charge'||u.ai.style==='form'||u.ai.style==='rout'||!u.nw)continue;const d=Math.hypot(u.x-v.x,u.z-v.z);if(d<bd){bd=d;best=u}}
+  if(!best)return;v.crew[k]=best;G.unitSeat(best,{walk:true,door:jeepDoor(v,k),p:new V3(),yaw:v.yaw,pose:k==='gun'?'stand':'sit',fire:k==='pass',v,k});if(AU.shout&&Math.random()<.5)AU.shout(best.x,best.y+1.6,best.z)}
+function crewTick(dt){
+  for(const v of G.vehicles){if(!v.crew)continue;const me=mySeat(v);if(v.mg&&!(P.ride&&P.ride.obj===v.mg))mountSync(v.mg);
+    if(!v.alive){if(me==='pass')jeepLeave();jeepCrewOff(v);continue}
+    // fill the empty seats while you are aboard and the jeep is (nearly) stopped
+    if(me&&G.time>(v.wantCrew||0)&&Math.abs(v.spd)<2.5){v.wantCrew=G.time+1;for(const k of['drive','pass','gun'])if(k!==me&&!v.crew[k])recruit(v,k,32)}
+    v.g.updateMatrixWorld(true);
+    for(const k of['drive','pass','gun']){const u=v.crew[k];if(!u)continue;if(!u.alive||!u.seat||u.seat.v!==v){v.crew[k]=null;continue}const st=u.seat;
+      if(st.walk){st.door=jeepDoor(v,k);if(Math.abs(v.spd)>3.5||Math.hypot(u.x-v.x,u.z-v.z)>45){v.crew[k]=null;G.unitSeat(u,null)}continue}
+      st.k=k;st.pose=k==='gun'?'stand':'sit';st.fire=k==='pass';
+      if(k==='gun'){const e=v.mg;st.p.copy(v.g.localToWorld(new V3(0,.74,-1.17)));const sp=seatPos(e);st.p.x=sp.x;st.p.z=sp.z;st.yaw=e.yawP+(e.rel||0)+PI;if(u.J.wpn)u.J.wpn.visible=false;if(!(P.ride&&P.ride.obj===e))botGun(e,u,dt)}
+      else{// the passenger leans out of the window while he has someone in his sights
+        const lean=k==='pass'?(u.leanK=lerp(u.leanK||0,u.ai.vis&&u.aimB>.3?1:0,Math.min(1,dt*4))):0;st.p.copy(v.g.localToWorld(JL[k].clone().add(new V3(-lean*.32,lean*.1,0))));st.yaw=v.yaw;if(k==='drive'&&u.J.wpn)u.J.wpn.visible=false}
+      u.x=st.p.x;u.z=st.p.z;u.y=st.p.y;u.root.position.copy(st.p)}}
+  // soldiers crew the guns standing about the field
+  G._gunT=(G._gunT||0)-dt;if(G._gunT<=0){G._gunT=1.5;for(const e of G.emps){if(e.jeep||e.mount||(P.ride&&P.ride.obj===e)||e.crewU&&e.crewU.alive&&e.crewU.seat)continue;e.crewU=null;if(!['bullet','ball','he','jav'].includes(e.cfg.proj))continue;
+    let best=null,bd=30;for(const u of G.units){if(!u.alive||u.team!==0||u.seat||u.medic||!u.ai||!['hold','free','trench','skirm'].includes(u.ai.style))continue;const d=Math.hypot(u.x-e.x,u.z-e.z);if(d<bd){bd=d;best=u}}
+    if(best){const sp=seatPos(e);e.crewU=best;G.unitSeat(best,{walk:true,door:{x:sp.x,z:sp.z},p:new V3(sp.x,G.H(sp.x,sp.z),sp.z),yaw:e.yawP+PI,pose:'stand',fire:false,emp:e})}}}
+  for(const e of G.emps){const u=e.crewU;if(!u)continue;if(!u.alive||!u.seat||u.seat.emp!==e||(P.ride&&P.ride.obj===e)){if(u.alive&&u.seat&&u.seat.emp===e)G.unitSeat(u,null);e.crewU=null;continue}
+    if(u.seat.walk)continue;const sp=seatPos(e);u.seat.p.set(sp.x,G.H(sp.x,sp.z),sp.z);u.seat.yaw=e.yawP+(e.rel||0)+PI;if(u.J.wpn)u.J.wpn.visible=false;botGun(e,u,dt)}
+  // you in the passenger seat
+  if(P.seatV&&(!P.alive||!P.seatV.alive))jeepLeave()}
+// a soldier working a gun: pick a target he can see, traverse and elevate onto it, fire in bursts, reload when empty
+function botGun(e,u,dt){const C=e.cfg;e.ai=e.ai||{t:0,tgt:null,cd:0,burst:0};const ai=e.ai;ai.t-=dt;e.cd-=dt;e.kick=Math.max(0,(e.kick||0)-dt*3.5);
+  if(e.rl>0){e.rl-=dt;if(e.rl<=0){const n=Math.min(C.mag-e.mag,e.res);e.mag+=n;e.res-=n;AU.mech(C.proj==='bullet'?'bolt':'ram',e.x,e.y+1,e.z)}return}
+  if(e.mag<=0){if(e.res>0)e.rl=C.rl*1.3;return}
+  const mz=e.muzzle.getWorldPosition(new V3()),range=C.proj==='bullet'?260:C.proj==='jav'?160:420;
+  if(ai.t<=0){ai.t=.5;ai.tgt=null;let bd=range;for(const t of G.units){if(!t.alive||t.team===u.team)continue;const d=Math.hypot(t.x-mz.x,t.z-mz.z);if(d>=bd)continue;const py=Math.atan2(-(t.x-mz.x),-(t.z-mz.z));if(Math.abs(ad(e.yawP,py))>C.arc+.05)continue;if(!G.los(mz.x,mz.y,mz.z,t.x,t.y+1.2,t.z,true))continue;bd=d;ai.tgt=t}
+    if(!ai.tgt)for(const v of G.vehicles){if(!v.alive||v.team===u.team||C.proj==='bullet'&&v.type==='tank')continue;const d=Math.hypot(v.x-mz.x,v.z-mz.z);if(d<bd&&G.los(mz.x,mz.y,mz.z,v.x,(v.y||0)+1.4,v.z,true)){bd=d;ai.tgt=v}}}
+  const t=ai.tgt;if(!t||t.alive===false){e.rel=lerp(e.rel||0,0,Math.min(1,dt*.8));e.pivot.rotation.y=e.rel;return}
+  const tp=new V3(t.x,(t.y||G.H(t.x,t.z))+(t.type?1.4:1.15),t.z),dx=tp.x-mz.x,dz=tp.z-mz.z,dh=Math.hypot(dx,dz);
+  const py=Math.atan2(-dx,-dz),rel=clamp(ad(e.yawP,py),-C.arc,C.arc);let pt=Math.atan2(tp.y-mz.y,dh);if(C.proj==='ball'||C.proj==='he'||C.proj==='jav')pt+=Math.asin(clamp(9.8*dh/(C.speed*C.speed),0,1))/2;pt=clamp(pt,C.pmin,C.pmax);
+  const er=ad(e.rel||0,rel),ep=pt-(e.pt||0);e.rel=(e.rel||0)+clamp(er,-dt*1.8,dt*1.8);e.pt=(e.pt||0)+clamp(ep,-dt*1.2,dt*1.2);e.pivot.rotation.y=e.rel;e.elev.rotation.x=-e.pt;
+  if(Math.abs(er)<.05&&Math.abs(ep)<.04&&e.cd<=0){
+    if(C.auto){if(ai.burst<=0){ai.burst=ri(6,14)}ai.burst--;fireAI(e,u,tp);e.cd=ai.burst>0?(C.rate||.1):rand(.5,1.2)}else{fireAI(e,u,tp);e.cd=(C.rl||3)*.6+rand(.3,1)}}}
+function fireAI(e,u,tp){const C=e.cfg;e.mag--;const mz=e.muzzle.getWorldPosition(new V3()),d=tp.clone().sub(mz).normalize(),sp=C.spread*2.2;d.x+=(Math.random()-.5)*2*sp;d.y+=(Math.random()-.5)*2*sp;d.z+=(Math.random()-.5)*2*sp;d.normalize();
+  const b={x:mz.x,y:mz.y,z:mz.z,dx:d.x,dy:d.y,dz:d.z,speed:C.speed,team:u.team,owner:u,dmg:C.dmg||200};
+  if(C.proj==='bullet'){G.fireBullet(Object.assign(b,{kind:C.kind,tracer:C.tracer?e.mag%C.tracer===0:Math.random()<.2}));G.muzzle(mz,d,C.kind);AU.gun(C.kind==='mg'?'mg':'semi',mz.x,mz.y,mz.z,false);G.flashLight(mz.x,mz.y,mz.z,6,.05);e.kick=Math.min(1,e.kick+.25)}
+  else if(C.proj==='jav'){G.fireBullet(Object.assign(b,{kind:'jav',pierce:C.pierce}));AU.twang&&AU.twang()}
+  else{if(C.proj==='ball')G.fireBullet(Object.assign(b,{kind:'ball',meshObj:new THREE.Mesh(new THREE.SphereGeometry(.075,10,8),M(0x1a1a1a,{m:.7,r:.4})),pierce:C.pierce,bounce:C.bounce}));else G.fireBullet(Object.assign(b,{kind:'shell',ex:C.ex,exd:C.exd,ap:C.ap,big:C.big,tracer:true}));
+    G.muzzle(mz,d,'musket',true);AU.cannon(mz.x,mz.y,mz.z,C.big||1);G.flashLight(mz.x,mz.y,mz.z,20,.1);e.kick=1;for(let i=0;i<5;i++)G.smoke(mz.x+d.x*i*.5,mz.y+d.y*i*.5,mz.z+d.z*i*.5,{s:1.3+i*.15,s1:3.6,life:G.war.era<=3?8:4,a:.55,c:.82,vx:d.x*(5-i*.4),vz:d.z*(5-i*.4),vy:.3})}}
+// a soldier at the wheel: drive toward the fight, then hold off at fighting range and work round the enemy, with pauses
+// to give the gunners a steady platform; turn away from obstacles, back off if he hits something
+function botDrive(v,dt){const u=v.crew.drive;if(!u.seat||u.seat.walk){v.spd*=1-Math.min(1,dt*2);moveVeh(v,dt,1.25);align(v,dt);crush(v,dt);return}
+  const D=v.drv||(v.drv={mode:'go',t:0,side:Math.random()<.5?1:-1,rev:0});D.t-=dt;
+  let tgt=null,td=1e9;for(const t of G.units){if(!t.alive||t.team===0)continue;const d=Math.hypot(t.x-v.x,t.z-v.z);if(d<td){td=d;tgt=t}}
+  let want=v.yaw,thr=0;
+  if(D.rev>0){D.rev-=dt;thr=-1;want=v.yaw+D.side*.6}
+  else if(!tgt){thr=0}
+  else{const to=Math.atan2(tgt.x-v.x,tgt.z-v.z);
+    if(D.mode==='stop'){thr=0;if(D.t<=0){D.mode='go';D.t=rand(5,9)}}
+    else{if(td>85)want=to;else if(td<40)want=to+PI;else want=to+D.side*PI/2;thr=1;if(D.t<=0&&td<110){D.mode='stop';D.t=rand(3,6);if(Math.random()<.3)D.side=-D.side}}
+    // keep away from the map edge
+    if(Math.abs(v.x)>150||Math.abs(v.z)>150)want=Math.atan2(-v.x,-v.z)}
+  // look ahead for walls and vehicles
+  if(thr>0){const fx=Math.sin(v.yaw),fz=Math.cos(v.yaw);for(const r of[3,6]){const x=v.x+fx*r,z=v.z+fz*r;if(G.blocked(x,z,1)||G.vehicles.some(o=>o!==v&&o.g&&o.g.parent&&Math.hypot(o.x-x,o.z-z)<(o.hl||2)+1)){want=v.yaw+D.side*1.2;break}}}
+  const err=ad(v.yaw,want),st=clamp(err*1.6,-1,1)*(thr<0?-1:1);v.steer=lerp(v.steer||0,st*.5,Math.min(1,dt*4));
+  const top=D.mode==='stop'?0:13;if(thr>0)v.spd=Math.min(top,v.spd+6*dt);else if(thr<0)v.spd=Math.max(-4,v.spd-8*dt);else v.spd*=1-Math.min(1,dt*1.5);
+  const py=v.yaw;v.yaw+=v.spd/2.4*Math.tan(v.steer)*dt;if(P.seatV===v||(P.ride&&v.mg&&P.ride.obj===v.mg))P.yaw+=v.yaw-py;
+  if(moveVeh(v,dt,1.25)&&Math.abs(v.spd)>2){AU.metal(v.x,v.y+1,v.z);v.spd*=-.2;D.rev=1.2;D.side=-D.side}
+  align(v,dt);v.wheels.forEach(w=>w.rotation.x+=v.spd*dt/.38);crush(v,dt);if(v.sw)v.sw.rotation.z=-v.steer*2.4;
+  if(!v.snd)v.snd=AU.loop('jeep');v.snd.set(v.x,v.y+1,v.z,Math.min(1,Math.abs(v.spd)/15),1)}
+// you in the passenger seat: you stay in the seat (no walking), you can turn and use your own weapon, and while you aim
+// you lean out of the window
+let seatUpd=false;const _fa=G.floorAt;G.floorAt=function(x,z,y){if(seatUpd&&P.seatV)return P.seatY;return _fa.apply(this,arguments)};
+const _upJ=G.updatePlayer;G.updatePlayer=function(dt){const v=P.seatV;if(!v||!P.alive)return _upJ(dt);
+  const K=G.keys,save={};for(const k of['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight','KeyQ','KeyE','KeyC'])if(K[k]){save[k]=1;K[k]=false}
+  const M_=G.mouse,lean=P.seatLean=lerp(P.seatLean||0,(M_&&(M_.r||M_.l))?1:0,Math.min(1,dt*5));v.g.updateMatrixWorld(true);
+  const w=v.g.localToWorld(new V3(-.33-lean*.42,.8+lean*.08,-.05));P.stance=1;P.x=w.x;P.z=w.z;P.y=w.y;P.seatY=w.y;P.ground=P.y;P.vy=0;P.vx=P.vz=0;
+  seatUpd=true;try{_upJ(dt)}finally{seatUpd=false;for(const k in save)K[k]=true}
+  P.x=w.x;P.z=w.z;P.y=w.y;P.ground=P.y;P.vy=0;P.vx=Math.sin(v.yaw)*v.spd;P.vz=Math.cos(v.yaw)*v.spd;
+  if(P.alive){G.cam.position.set(w.x,w.y+P.eye,w.z)}};
+G.jeepCrew=v=>v&&v.crew;G._jeep={take:jeepTake,leave:jeepLeave};
 })();

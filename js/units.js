@@ -69,7 +69,7 @@ G.previewSoldier=function(war,div,team=0){const era=war.era;const id=div?div.id:
   try{u=G.spawn(team,role,0,0,{style:'hold',dressDiv:team===0?(div||null):null});if(div&&div.w&&role==='rifle'&&NMLDATA.WEAPONS[div.w])u.prevW=NMLDATA.WEAPONS[div.w].type;
     u.mv=0;u.aimB=id==='snp'||id==='sharp'?1:.0;u.aimP=0;u.look=0;u.st=0;for(let k=0;k<12;k++)animate(u,1/30)}
   finally{G.war=keepW;G.units.length=0;G.units.push(...keepU);for(const c of G.world.children.slice())if(!keepWorld.includes(c))G.world.remove(c)}
-  return{root:u.root,role}};
+  return{root:u.root,role,J:u.J}};
 G.uniform=(war,team)=>NMLDATA.uniFor?NMLDATA.uniFor(war,team):null;
 G.spawn=function(team,role,x,z,o={}){
   const war=G.war,era=war.era,E=ERAS[era],lo=loadout(role,era,team);
@@ -193,6 +193,8 @@ function holderPose(u,J){
   if(u.prB>.5){p.set(-.07,.52,.28);r.x-=1.35*u.prB}
 }
 G.animateUnit=(u,dt)=>animate(u,dt);
+// seated: thighs forward, shins down, hips at the seat
+function sitPose(u){const J=u.J;J.lth.rotation.set(-1.5,0,.1);J.rth.rotation.set(-1.5,0,-.1);J.lkn.rotation.x=1.45;J.rkn.rotation.x=1.45;J.lft.rotation.x=0;J.rft.rotation.x=0;J.hips.position.set(0,.5,0);J.hips.rotation.x=0}
 function animate(u,dt){
   const J=u.J;
   if(!u.alive){if(u.rag&&G.rag.tick(u,dt))return;deathAnim(u,dt);return}
@@ -297,8 +299,10 @@ function updateBullets(dt){
   const P=G.P,pa=new V3(),pb=new V3(),head=new V3();
   for(let i=G.bullets.length-1;i>=0;i--){const b=G.bullets[i];b.life+=dt;
     b.vy-=b.g*dt;const sp=Math.hypot(b.vx,b.vy,b.vz),len=sp*dt,d=new V3(b.vx/sp,b.vy/sp,b.vz/sp),o=b.p;
-    let hit=G.ray(o,d,len,{units:(oo,dd,l)=>rayUnits(oo,dd,l,b.team,b.owner)});
+    const bot=b.bot!=null?b.bot:(b.bot=!(b.owner===G.PT||(b.owner&&(b.owner.isP||b.owner.remote))));
+    let hit=G.ray(o,d,len,{units:(oo,dd,l)=>rayUnits(oo,dd,l,b.team,b.owner),hedge:bot});
     if(G.chutes&&G.chutes.length&&G.chuteRay)G.chuteRay(o,d,hit?hit.t:len);
+    if(G.glassRay)G.glassRay(o,d,hit?Math.min(len,hit.t+.25):len,b);
     if(G.vehicles&&G.vehicles.length){const vh=G.rayVehicles(o,d,hit?hit.t:len,b);if(vh)hit=vh}
     if(b.team===1&&P.alive){playerCap(pa,pb);const e=o.clone().addScaledVector(d,len);const[d2,s]=segSeg(o,e,pa,pb);const r=P.prone>.5?.35:.3;if(d2<r*r&&(!hit||s*len<hit.t)){hit={t:s*len,kind:'player',p:o.clone().addScaledVector(d,s*len)}}
       if(!b.wh&&!hit){head.set(P.x,P.y+P.eye,P.z);const[h2]=segSeg(o,e,head,head);if(h2<9){b.wh=true;const rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw);const pan=clamp(((o.x-P.x)*rx+(o.z-P.z)*rz)/3,-1,1);if(b.kind==='arrow'||b.kind==='jav')AU.arrowWhoosh(o.x,o.y,o.z);else{AU.whiz(pan);if(h2<2)AU.crack(pan)}G.suppress&&G.suppress((1-Math.sqrt(h2)/3)*.35)}}}
@@ -306,6 +310,7 @@ function updateBullets(dt){
     if(G.crowdRay&&!(b.owner&&b.owner.crowd&&Math.random()<.5)){const ch=G.crowdRay(o,d,hit?hit.t:len,b.team);if(ch){if(b.ex){hit={t:ch.t,kind:'ground',p:ch.p,n:new V3(0,1,0)}}else{G.crowdHit(ch,d,b.owner);if(b.mesh)G.world.remove(b.mesh);G.bullets.splice(i,1);continue}}}
     if(hit){
       const p=hit.p||o.clone().addScaledVector(d,hit.t),dir=d;
+      if(hit.kind==='col'&&G.colHit)G.colHit(hit.col,b,p);
       if(b.ex){if(hit.kind==='veh')G.hitVehicle(hit.v,b.ap||0,'ap',b.owner);else if(hit.kind==='unit')G.hitUnit(hit.u,b.dmg,hit.zone,dir,b.owner,true,p);
         const ep=p.clone().addScaledVector(dir,-.3);G.explosion(ep.x,ep.y,ep.z,b.big||1);AU.boom(ep.x,ep.y,ep.z,(b.big||1)*1.3);G.blast(ep.x,ep.y+.3,ep.z,b.ex,b.exd,b.owner);
         if(hit.kind==='ground')G.addDecal(p,hit.n||new V3(0,1,0),.9*(b.big||1));if(b.mesh)G.world.remove(b.mesh);G.bullets.splice(i,1);continue}
@@ -319,6 +324,15 @@ function updateBullets(dt){
         else{G.impact(p,dir.clone().negate(),'flesh');AU.impact('flesh',p.x,p.y,p.z);if(b.kind==='arrow'||b.kind==='jav')stickArrow(b,p,u);if(b.owner&&b.owner.isP)G.onPlayerHit&&G.onPlayerHit(u,hit.zone)}}
       else if(hit.kind==='player'){G.hurtPlayer(b.dmg*G.diff.dmg*.42,dir,b.owner,b.kind)}
       else{const surf=hit.kind==='ground'?surfOfGround():SURF[hit.col.mat]||'dirt';G.impact(p,hit.n,surf);AU.impact(surf,p.x,p.y,p.z);
+        // real rounds go through planks, fences, crates and hedges, and skip off stone, steel and rock at a shallow angle
+        if(!bot&&b.kind!=='arrow'&&b.kind!=='jav'&&(b.pen||0)<3){const c=hit.col,n=hit.n||new V3(0,1,0),cosI=-(d.x*n.x+d.y*n.y+d.z*n.z),hv=sp>260;
+          if(c){const th=Math.min(c.x1-c.x0,c.z1-c.z0);
+            if(c.mat==='foliage'||(c.mat==='wood'&&th<(hv?1.2:.7))){b.pen=(b.pen||0)+1;const k=c.mat==='foliage'?.9:hv?.62:.45;b.vx*=k;b.vy*=k;b.vz*=k;b.dmg*=k;b.sup={};
+              if(c.mat==='wood')G.impact(p.clone().addScaledVector(d,th+.05),d,'wood');o.copy(p).addScaledVector(d,th+.08);if(b.mesh)b.mesh.position.copy(o);continue}}
+          const hard=c?(c.mat==='stone'||c.mat==='concrete'||c.mat==='metal'||c.mat==='tank'):surf==='stone'||surf==='rock';
+          if(hard&&cosI<.28&&!b.rico&&Math.random()<.75){b.rico=1;b.pen=(b.pen||0)+1;const vn=b.vx*n.x+b.vy*n.y+b.vz*n.z;b.vx-=2*vn*n.x;b.vy-=2*vn*n.y;b.vz-=2*vn*n.z;
+            const k=.5;b.vx=b.vx*k+(Math.random()-.5)*40;b.vy=b.vy*k+Math.random()*25;b.vz=b.vz*k+(Math.random()-.5)*40;b.dmg*=.4;b.wh=false;b.sup={};o.copy(p).addScaledVector(n,.04);
+            if(Math.hypot(p.x-P.x,p.z-P.z)<60&&AU.rico)AU.rico(p.x,p.y,p.z);if(b.mesh)b.mesh.position.copy(o);continue}}
         if(b.kind==='arrow'||b.kind==='jav')stickArrow(b,p,null);else if(Math.random()<.7)G.addDecal(p,hit.n,hit.kind==='ground'?.18:.09)}
       if(b.mesh)G.world.remove(b.mesh);G.bullets.splice(i,1);continue}
     o.addScaledVector(d,len);
@@ -355,7 +369,7 @@ G.blast=function(x,y,z,r,dmg,src){
 G.hitUnit=function(u,dmg,zone,dir,src,blast,pt){
   if(!u.alive)return;
   if(u.lo.shield&&zone!=='head'&&dir&&!blast){const fx=Math.sin(u.yaw),fz=Math.cos(u.yaw);if(-(dir.x*fx+dir.z*fz)>.35&&Math.random()<(zone==='limb'?.4:.7))return'block'}
-  const mult=(zone==='head'?3:zone==='limb'?.6:1)*(G.diff&&G.diff.hard&&src===G.PT?1.8:1);u.hp-=dmg*mult;u.hitK=1;u.ai.supp=Math.min(1,u.ai.supp+.5);if(src&&(src.isP||src.alive)){u.ai.threat=src;u.ai.threatT=G.time;u.ai.pt=Math.min(u.ai.pt,.1)}
+  const mult=(zone==='head'?3:zone==='limb'?.6:1)*(G.diff&&G.diff.hard&&src===G.PT?1.8:1);u.hp-=dmg*mult;u.hitK=1;u.ai.supp=Math.min(1,u.ai.supp+.5);u.ai.aerr=(u.ai.aerr||0)+.05;u.ai.reactT=Math.max(u.ai.reactT||0,G.time+.25);if(src&&(src.isP||src.alive)){u.ai.threat=src;u.ai.threatT=G.time;u.ai.pt=Math.min(u.ai.pt,.1)}
   if(u.hp<=0){kill(u,dir,src,zone,blast,pt);return'dead'}return zone};
 function kill(u,dir,src,zone,blast,pt){
   u.alive=false;u.dT=0;u.dSide=Math.random()<.5?-1:1;u.relT=-1;u.swT=-1;u.thT=-1;if(u.props)for(const k in u.props)u.props[k].visible=false;
@@ -367,6 +381,9 @@ function kill(u,dir,src,zone,blast,pt){
   if(u.prB>.5)u.dType=1;
   if(G.rag){G.rag.start(u,dir,zone,blast,pt);if(u.rag)u.fling=null}   // the body goes limp and falls the way the hit pushes it
   G.onKill&&G.onKill(u,src,zone,blast);
+  // the men beside him flinch, and know roughly where it came from
+  for(const o of G.units){if(o===u||!o.alive||o.team!==u.team||!o.ai)continue;const dd=(o.x-u.x)**2+(o.z-u.z)**2;if(dd>14*14)continue;o.ai.supp=Math.min(1,o.ai.supp+.3);
+    if(src&&(src.isP||src.alive)&&!o.ai.vis){const p=chest(src,{});o.ai.lastSeen={x:p.x+rand(-6,6),y:p.y,z:p.z+rand(-6,6)};o.ai.heard=G.time;if(!o.ai.tgt){o.ai.tgt=src;o.ai.td=Math.hypot(p.x-o.x,p.z-o.z)}}}
 }
 
 /* ---------------- perception and combat helpers ---------------- */
@@ -385,7 +402,9 @@ function threatScore(u,t,d){let s=d;if(t.isP)s*=.8;if(u.ai.threat===t&&G.time-u.
   if(t.role==='mg'||t.lo&&t.lo.mg)s*=.7;if(t.role==='officer')s*=.8;if(t.ai&&t.ai.tgt===u)s*=.75;if(t.hp!=null&&t.hp<40)s*=.9;return s}
 function perceive(u){const ai=u.ai,ex=u.x,ey=u.y+eyeH(u),ez=u.z;if(u.hp0==null)u.hp0=u.hp;
   const c=[];for(const t of foes(u)){const p=chest(t,{}),d=Math.hypot(p.x-ex,p.z-ez);if(d>260)continue;c.push({t,p,d,s:threatScore(u,t,d)})}c.sort((a,b)=>a.s-b.s);
-  let best=null,vis=false;for(let i=0;i<Math.min(5,c.length);i++){if(c[i].d>220)continue;if(G.los(ex,ey,ez,c[i].p.x,c[i].p.y,c[i].p.z,c[i].d>9)){best=c[i];vis=true;break}}
+  let best=null,vis=false;const fy=u.yaw+(u.look||0);for(let i=0;i<Math.min(5,c.length);i++){if(c[i].d>220)continue;
+    if(c[i].d>7&&Math.abs(angDiff(fy,Math.atan2(c[i].p.x-ex,c[i].p.z-ez)))>1.95&&!(ai.threat===c[i].t&&G.time-(ai.threatT||0)<1.5))continue;   // out of the corner of your eye, or not at all
+    if(G.los(ex,ey,ez,c[i].p.x,c[i].p.y,c[i].p.z,c[i].d>9)){best=c[i];vis=true;break}}
   // what my comrades can see, I know about
   if(!vis){let sh=null,sd=1e9;for(const o of G.units){if(o===u||!o.alive||o.team!==u.team||!o.ai||!o.ai.vis||!o.ai.tgt)continue;const dd=(o.x-u.x)**2+(o.z-u.z)**2;if(dd<sd&&dd<45*45){sd=dd;sh=o}}
     if(sh&&sh.ai.lastSeen){const t=sh.ai.tgt,p=chest(t,{});best={t,p,d:Math.hypot(p.x-ex,p.z-ez)};if(G.los(ex,ey,ez,p.x,p.y,p.z,best.d>9))vis=true;else{ai.lastSeen={x:p.x,y:p.y,z:p.z};ai.shared=G.time}}}
@@ -393,7 +412,17 @@ function perceive(u){const ai=u.ai,ex=u.x,ey=u.y+eyeH(u),ez=u.z;if(u.hp0==null)u
   if(!vis&&!best){let nb=null,nd=1e9;for(const n of G.noises){if(n.team===u.team||G.time-n.t>4)continue;const d=Math.hypot(n.x-u.x,n.z-u.z);if(d<n.r&&d<nd){nd=d;nb=n}}
     if(nb&&nb.src&&(nb.src.isP||nb.src.alive)){const p=chest(nb.src,{});best={t:nb.src,p,d:nd};ai.lastSeen={x:nb.x+rand(-3,3),y:p.y,z:nb.z+rand(-3,3)};ai.heard=G.time}}
   if(!best&&c.length)best=c[0];
+  {const nt=best?best.t:null;if(vis&&(nt!==ai.tgt||!ai.vis)&&(!ai.seenT||G.time-ai.seenT>2.5)){const d=best.d,beh=Math.abs(angDiff(u.yaw,Math.atan2(best.p.x-ex,best.p.z-ez)))>1;
+    ai.reactT=G.time+(.22+Math.random()*.3+d/450+(beh?.35:0)+(nt.isP&&G.P.prone>.5&&d>35?.45:0))*(1+ai.supp*.6)*(G.diff&&G.diff.react||1);ai.aerr=.035+Math.random()*.05+d/4000;ai.aerrA=Math.random()*6.28;callout(u,nt,best.p)}}
   ai.tgt=best?best.t:null;ai.vis=vis;ai.td=best?Math.hypot(best.p.x-u.x,best.p.z-u.z):1e9;if(vis){ai.lastSeen={x:best.p.x,y:best.p.y,z:best.p.z};ai.seenT=G.time}}
+// shouting the contact: nearby friends who saw nothing now know where to look
+G._callT=[0,0];function callout(u,t,p){if(G.war.era<2||G.time-G._callT[u.team]<2.5)return;G._callT[u.team]=G.time;if(AU.shout&&Math.random()<.7)AU.shout(u.x,u.y+1.6,u.z);
+  for(const o of G.units){if(o===u||!o.alive||o.team!==u.team||!o.ai||o.ai.vis)continue;if((o.x-u.x)**2+(o.z-u.z)**2>38*38)continue;o.ai.lastSeen={x:p.x+rand(-3,3),y:p.y,z:p.z+rand(-3,3)};o.ai.heard=G.time;if(!o.ai.tgt){o.ai.tgt=t;o.ai.td=Math.hypot(p.x-o.x,p.z-o.z)}}}
+// little steps left and right while trading shots up close, the way people do
+function strafe(u,dt,anchor){const ai=u.ai,p=tpos(u);if(!p||!ai.vis||G.war.era<4||ai.td>45||u.relT>=0||u.thT>=0)return;ai.sfT=(ai.sfT||0)-dt;
+  if(ai.sfT<=0){ai.sf=Math.random()<.35?0:Math.random()<.5?-1:1;ai.sfT=rand(.45,1.3)}if(!ai.sf)return;const dx=p.x-u.x,dz=p.z-u.z,d=Math.hypot(dx,dz)||1,sx=-dz/d*ai.sf,sz=dx/d*ai.sf;
+  if(anchor&&Math.hypot(u.x+sx-anchor.x,u.z+sz-anchor.z)>3.2){ai.sf=-ai.sf;return}if(G.blocked(u.x+sx*.8,u.z+sz*.8,.35,true)){ai.sf=-ai.sf;return}
+  const v=u.st===1?1.1:1.7;u.x+=sx*v*dt;u.z+=sz*v*dt;G.pushOut(u,.3,u.fl?u.y:undefined);u.tmv=v}
 // never shoot through your own side
 function clearShot(u,m,p){const dx=p.x-m.x,dz=p.z-m.z,L=Math.hypot(dx,dz);if(L<2)return true;const nx=dx/L,nz=dz/L;
   const chk=(x,z)=>{const ox=x-m.x,oz=z-m.z,t=ox*nx+oz*nz;if(t<.8||t>L-1)return false;return Math.abs(ox*nz-oz*nx)<.9};
@@ -425,36 +454,55 @@ function muzzle(u){if(!u.anch)return _mz.set(u.x,u.y+1.45,u.z);return _mz.copy(u
 function startReload(u){if(u.relT>=0||!u.nw||!u.nw.rl)return;u.relT=0;u.dropped=0;u.relD=u.nw.rl*rand(.9,1.2)}
 function shoot(u,p,opts={}){
   const nw=u.nw,m=muzzle(u).clone();const ai=u.ai,onP=ai.tgt===G.PT;if(ai.tgt!==ai.lastT){ai.lastT=ai.tgt;ai.aimT=G.time}
-  const settle=1+2.2*Math.max(0,1-(G.time-(ai.aimT||0))/3.5);const ex=G.diff.spread*(opts.sup?1.8:1)*(onP?1.45*settle:1);
+  const settle=1+2.2*Math.max(0,1-(G.time-(ai.aimT||0))/3.5);const ex=G.diff.spread*(opts.sup?1.8:1)*(onP?(G.diff.hard?1.45:1.9)*settle:1);
   if(nw.proj){const dx=p.x-m.x,dz=p.z-m.z,dh=Math.hypot(dx,dz),dy=p.y-m.y;let v=nw.spd,ang;
     if(opts.volley){ang=Math.PI/180*rand(36,44);const c=Math.cos(ang);v=Math.sqrt(9.8*dh*dh/Math.max(1,2*c*c*(dh*Math.tan(ang)-dy)))}
     else{const v2=v*v,disc=v2*v2-9.8*(9.8*dh*dh+2*dy*v2);ang=disc>0?Math.atan((v2-Math.sqrt(disc))/(9.8*dh)):Math.PI/4;const tf=dh/(v*Math.cos(ang));p={x:p.x+(p.vx||0)*tf*.7,y:p.y,z:p.z+(p.vz||0)*tf*.7}}
     const yaw=Math.atan2(p.x-m.x,p.z-m.z)+gauss()*nw.spread*ex*(opts.volley?2.2:1)*(1+u.ai.supp),pitch=ang+gauss()*nw.spread*ex*(opts.volley?1.5:1);
     const dir=new V3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
     G.fireBullet({x:m.x,y:m.y,z:m.z,dx:dir.x,dy:dir.y,dz:dir.z,speed:v,team:u.team,dmg:nw.dmg,owner:u,kind:'arrow'});AU.twang(m.x,m.y,m.z);u.drawK=0}
-  else{{const L0=Math.hypot(p.x-m.x,p.y-m.y,p.z-m.z),tf=L0/nw.spd,sk=.75+Math.random()*.35;p={x:p.x+(p.vx||0)*tf*sk,y:p.y+4.9*tf*tf,z:p.z+(p.vz||0)*tf*sk,mv:p.mv}}const d=new V3(p.x-m.x,p.y-m.y,p.z-m.z);const L=d.length();d.divideScalar(L);
+  else{{const L0=Math.hypot(p.x-m.x,p.y-m.y,p.z-m.z),tf=L0/nw.spd,sk=.75+Math.random()*.35;const ae=(ai.aerr||0)+(ai.rec||0);p={x:p.x+(p.vx||0)*tf*sk+Math.cos(ai.aerrA||0)*ae*L0,y:p.y+4.9*tf*tf+Math.abs(Math.sin(ai.aerrA||0))*ae*L0*.6+(ai.rec||0)*L0*.8,z:p.z+(p.vz||0)*tf*sk,mv:p.mv}}const d=new V3(p.x-m.x,p.y-m.y,p.z-m.z);const L=d.length();d.divideScalar(L);
     const s=nw.spread*ex*(1+u.ai.supp*1.6)*(p.mv?1.3:1)*(u.mv>.6?2:1)*(u.prB>.5?.65:u.stB>.5?.8:1)*(opts.sup?1.6:1);
     d.x+=gauss()*s;d.y+=gauss()*s*.8;d.z+=gauss()*s;d.normalize();
     G.fireBullet({x:m.x,y:m.y,z:m.z,dx:d.x,dy:d.y,dz:d.z,speed:nw.spd,team:u.team,dmg:nw.dmg,owner:u,kind:nw.kind,tracer:(nw.kind==='mg'&&Math.random()<.35)||(nw.kind==='ar'&&Math.random()<.15)});
     G.muzzle(m,d,nw.kind);AU.gun(nw.kind,m.x,m.y,m.z,false);if(G.war.era>=4&&Math.random()<.8)G.casings.push({x:m.x,y:m.y,z:m.z,vx:Math.cos(u.yaw)*-1.5+rand(-.5,.5),vy:rand(1,2.5),vz:Math.sin(u.yaw)*1.5,rx:0,ry:rand(0,6),wr:rand(10,20),t:0})}
-  u.fireK=1;u.firedT=G.time;u.mag--;noise(u.x,u.z,u.team,u,u.w==='bow'||u.w==='xbow'?40:u.nw&&u.nw.kind==='mg'?200:150);
+  u.fireK=1;u.firedT=G.time;u.mag--;if(nw.kind==='mg'||nw.kind==='ar'||nw.burst)ai.rec=Math.min(.05,(ai.rec||0)+.007);ai.aerr=(ai.aerr||0)*.8;noise(u.x,u.z,u.team,u,u.w==='bow'||u.w==='xbow'?40:u.nw&&u.nw.kind==='mg'?200:150);
 }
 function tryFire(u,dt,p,opts={}){const nw=u.nw,ai=u.ai;if(!nw||u.relT>=0||ai.cd>0||u.thT>=0)return false;
   if(u.mag<=0){startReload(u);return false}
   if(u.w==='bow'||u.w==='xbow'){u.drawing=1;u.drawK=Math.min(1,u.drawK+dt*1.4);if(u.drawK<1)return false}
   if(u.aimB<.85)return false;
+  // a man pressed to a wall can't fire through it: the muzzle must be on his side of it
+  {const m=muzzle(u),o=new V3(u.x,u.y+1.35,u.z),dv=new V3(m.x-o.x,m.y-o.y,m.z-o.z),L=dv.length();if(L>.05){dv.divideScalar(L);const h=G.ray(o,dv,L+.15,{hedge:true});if(h&&h.kind==='col')return false}}
+  // men stop to aim beyond close range rather than spraying on the run
+  if(!opts.volley&&u.mv>2.6&&(ai.td||0)>22&&!(nw.kind==='ar'||nw.kind==='mg'))return false;
+  // still in sight right now? (what they saw a moment ago may have stepped behind a wall); suppressing fire at a last-seen spot is allowed
+  if(!opts.volley&&!opts.sup){ai.losT=(ai.losT||0)-dt;if(ai.losT<=0){const m=muzzle(u);ai.losT=.25;ai.losOK=G.los(m.x,m.y,m.z,p.x,p.y,p.z,true)}if(!ai.losOK){ai.vis=false;ai.pt=Math.min(ai.pt,.1);return false}}
   if(!opts.volley&&!clearShot(u,muzzle(u),p)){ai.blockT=(ai.blockT||0)+dt;if(ai.blockT>1.2&&!ai.goal&&u.ai.style!=='form'){ai.blockT=0;const yw=u.yaw+Math.PI/2*(Math.random()<.5?1:-1);ai.goal={x:u.x+Math.sin(yw)*2.5,z:u.z+Math.cos(yw)*2.5}}return false}ai.blockT=0;
   shoot(u,p,opts);u.drawing=null;
   if(nw.burst){if(--ai.burst>0)ai.cd=rand(nw.cd[0],nw.cd[1]);else{ai.burst=ri(nw.burst[0],nw.burst[1]);ai.cd=rand(nw.bcd[0],nw.bcd[1])}}else ai.cd=rand(nw.cd[0],nw.cd[1])*(opts.sup?.6:1);
   if(u.mag<=0&&nw.rl)startReload(u);else if(u.mag<=0)u.mag=nw.mag;return true}
+const PI=Math.PI;
+// a wall, fence, hedge or building in the way, or a vehicle or its wreck
+function walkBlocked(u,x,z){if(G.blocked(x,z,.35,true))return true;
+  for(const v of G.vehicles){if(!v.g||!v.g.parent)continue;const dx=x-v.x,dz=z-v.z;if(Math.abs(dx)>8||Math.abs(dz)>8)continue;const c=Math.cos(v.yaw),s=Math.sin(v.yaw),lx=dx*c-dz*s,lz=dx*s+dz*c;if(Math.abs(lx)<(v.hw||1)+.35&&Math.abs(lz)<(v.hl||2)+.35)return true}
+  return false}
 function steer(u,gx,gz,speed,dt){
+  if(!isFinite(gx+gz+speed)){u.tmv=0;if(u.ai&&u.ai.goal&&!isFinite(u.ai.goal.x+u.ai.goal.z))u.ai.goal=null;return true}
   const dx=gx-u.x,dz=gz-u.z,d=Math.hypot(dx,dz);if(d<.3){u.tmv=0;return true}
-  let vx=dx/d,vz=dz/d;const c=d>1.6&&G.blocked(u.x+vx*1.7,u.z+vz*1.7,.35,true);
-  if(c){const cx=(c.x0+c.x1)/2,cz=(c.z0+c.z1)/2,cross=(cx-u.x)*vz-(cz-u.z)*vx;const sd=cross>0?-1:1;if(u.avoid==null||Math.random()<.01)u.avoid=sd;vx=vx*.25-vz*u.avoid;vz=vz*.25+vx*0+dx/d*0+(dx/d)*u.avoid;const l=Math.hypot(vx,vz)||1;vx/=l;vz/=l}else u.avoid=null;
+  let vx=dx/d,vz=dz/d;
+  // people look where they are going: if the way ahead is blocked (a wall, a hedge, a vehicle, a wreck) they pick the
+  // nearest clear heading to one side and keep to that side until they are past it; if they get stuck they back off and go round
+  if(u.detour){u.detour.t-=dt;if(u.detour.t<=0||Math.hypot(u.detour.x-u.x,u.detour.z-u.z)<.6)u.detour=null;else{const ex=u.detour.x-u.x,ez=u.detour.z-u.z,el=Math.hypot(ex,ez);vx=ex/el;vz=ez/el}}
+  if(d>1.2&&!u.detour){const base=Math.atan2(vx,vz),clear=a=>{const sx=Math.sin(a),sz=Math.cos(a);for(const r of[.8,1.7])if(walkBlocked(u,u.x+sx*r,u.z+sz*r))return false;return true};
+    if(!clear(base)){let sd=u.avoid||(Math.random()<.5?1:-1),pick=null;for(const k of[.45,.9,1.35,1.8,2.4]){if(clear(base+sd*k)){pick=base+sd*k;break}if(clear(base-sd*k)){sd=-sd;pick=base+sd*k;break}}
+      u.avoid=sd;if(pick==null)pick=base+PI*.85*sd;vx=Math.sin(pick);vz=Math.cos(pick)}else if(u.avoid&&Math.random()<dt*2)u.avoid=null}
+  // stuck: hardly moved for a second and a half while trying to → step back and round
+  if(speed>.8&&d>1.5){const k=u.stk||(u.stk={x:u.x,z:u.z,t:0});k.t+=dt;if(k.t>1.5){if(Math.hypot(u.x-k.x,u.z-k.z)<.35&&!u.detour){const a=Math.atan2(vx,vz)+PI*(.55+Math.random()*.3)*(u.avoid||(Math.random()<.5?1:-1));u.detour={x:u.x+Math.sin(a)*3,z:u.z+Math.cos(a)*3,t:1.6}}k.x=u.x;k.z=u.z;k.t=0}}
   for(const o of G.units)if(o!==u&&o.alive){const ex=u.x-o.x,ez=u.z-o.z,e2=ex*ex+ez*ez;if(e2<.6&&e2>1e-4){const e=Math.sqrt(e2);vx+=ex/e*(.78-e)*1.2;vz+=ez/e*(.78-e)*1.2}}
   if(G.P.alive){const ex=u.x-G.P.x,ez=u.z-G.P.z,e2=ex*ex+ez*ez;if(e2<.7&&e2>1e-4){const e=Math.sqrt(e2);vx+=ex/e*.8;vz+=ez/e*.8}}
-  let sp=Math.min(speed,d*1.5+.4);for(const w of G.wire)if(u.x>w.x0&&u.x<w.x1&&u.z>w.z0&&u.z<w.z1){sp*=w.stakes?.5:.3;break}
-  const l=Math.hypot(vx,vz)||1;u.x+=vx/l*sp*dt;u.z+=vz/l*sp*dt;G.pushOut(u,.3);u.tmv=sp;u.myaw=Math.atan2(vx,vz);return false}
+  if(u.stam==null)u.stam=1;if(speed>3.6)u.stam=Math.max(0,u.stam-G.dt*.05);else u.stam=Math.min(1,u.stam+G.dt*.1);let sp=Math.min(speed*(speed>3.6?.7+.3*u.stam:1),d*1.5+.4);for(const w of G.wire)if(u.x>w.x0&&u.x<w.x1&&u.z>w.z0&&u.z<w.z1){sp*=w.stakes?.5:.3;break}
+  const l=Math.hypot(vx,vz)||1;u.x+=vx/l*sp*dt;u.z+=vz/l*sp*dt;G.pushOut(u,.3,u.fl?u.y:undefined);u.tmv=sp;u.myaw=Math.atan2(vx,vz);return false}
 function meleeResolve(u){const t=u.ai.mt;if(!t)return;const p=chest(t,{});const d=Math.hypot(p.x-u.x,p.z-u.z),reach=(u.lo.spear?2.7:u.lo.bay?2.1:1.8)+.4;
   if(d>reach)return;const dir=new V3(p.x-u.x,0,p.z-u.z).normalize();
   if(t.isP){G.hurtPlayer(rand(26,38)*G.diff.dmg,dir,u,'melee')}else{const r=G.hitUnit(t,rand(40,65),'torso',dir,u);if(r==='block')AU.clang(t.x,t.y+1.2,t.z);else AU.impact('flesh',t.x,t.y+1.1,t.z)}}
@@ -481,10 +529,12 @@ function takeCover(u,c){if(u.ai.cover&&u.ai.cover!==c)u.ai.cover.taken=null;u.ai
 function engage(u,dt,opts={}){
   const ai=u.ai,p=tpos(u);if(!p){u.aimB=Math.max(0,u.aimB-dt*2);return}
   const canSee=ai.vis,sup=opts.sup&&ai.lastSeen;const aimp=canSee?p:sup?{x:ai.lastSeen.x+rand(-1.5,1.5),y:ai.lastSeen.y,z:ai.lastSeen.z+rand(-1.5,1.5),mv:false}:null;
-  if(!aimp){u.aimB=Math.max(0,u.aimB-dt*1.5);ai.visT=0;if(u.nw&&u.nw.rl&&u.mag<u.nw.mag*.6&&u.relT<0)startReload(u);return}
+  if(!aimp){u.aimB=Math.max(0,u.aimB-dt*1.5);ai.visT=0;
+    {const ls=ai.lastSeen,lt=Math.max(ai.seenT||0,ai.heard||0,ai.shared||0);if(ls&&G.time-lt<7){const ty=Math.atan2(ls.x-u.x,ls.z-u.z);if(u.mv<.3&&!ai.cover)face(u,ty,dt,3);u.look=lerp(u.look||0,clamp(angDiff(u.yaw,ty),-.9,.9),Math.min(1,dt*4))}
+      else{ai.scan=(ai.scan==null?Math.random()*6:ai.scan)+dt*.45;u.look=lerp(u.look||0,Math.sin(ai.scan)*.7+Math.sin(ai.scan*2.7)*.15,Math.min(1,dt*2))}}if(u.nw&&u.nw.rl&&u.mag<u.nw.mag*.6&&u.relT<0)startReload(u);return}
   ai.visT+=dt;const on=aimAt(u,aimp,dt);u.aimB=Math.min(1,u.aimB+dt*3);
   const range=u.w==='bow'||u.w==='xbow'?80:u.w==='musket'?110:200;
-  if(on&&ai.visT>(opts.quick?.2:.55)&&ai.td<range&&!ai.hold)tryFire(u,dt,aimp,{sup:!canSee});
+  if(on&&ai.visT>(opts.quick?.2:.55)&&G.time>=(ai.reactT||0)&&ai.td<range&&!ai.hold)tryFire(u,dt,aimp,{sup:!canSee});
 }
 function coverCycle(u,dt){const ai=u.ai,c=ai.cover;if(!c)return engage(u,dt);
   ai.hide-=dt;if(ai.peek){u.st=c.low&&!c.trench?0:c.crater?1:0;if(c.crater&&G.war.era>=4)u.st=2;engage(u,dt);if(ai.hide<=0||(ai.supp>.8&&Math.random()<dt*2)){ai.peek=false;ai.hide=rand(1,2.6)*(1+ai.supp*1.5)}}
@@ -498,10 +548,19 @@ function meleeBrain(u,dt){const ai=u.ai,p=tpos(u);if(!p){u.mv=0;return}
   if(!ai.shouted&&d<12){ai.shouted=1;if(Math.random()<.6)AU.shout(u.x,u.y+1.6,u.z)}}
 const BR={};
 BR.hold=u=>{const ai=u.ai,dt=G.dt;if(ai.post&&!ai.atPost){u.st=0;if(steer(u,ai.post.x,ai.post.z,3.4,dt))ai.atPost=true;else{u.aimB=Math.max(0,u.aimB-dt*3);face(u,u.myaw,dt,6);return}}
-  u.tmv=0;if(ai.cover)coverCycle(u,dt);else{u.st=ai.kneel?1:0;engage(u,dt)}
+  u.tmv=0;if(ai.cover)coverCycle(u,dt);else{u.st=ai.kneel?1:0;engage(u,dt);strafe(u,dt,ai.post||ai.home||(ai.home={x:u.x,z:u.z}))}
   const p=tpos(u);if(p&&ai.td<6&&(u.lo.bay||u.lo.melee))ai.style='charge'};
 BR.charge=u=>meleeBrain(u,G.dt);
-BR.free=u=>{const ai=u.ai,dt=G.dt;if(ai.goal){u.st=0;if(steer(u,ai.goal.x,ai.goal.z,u.run,dt))ai.goal=null;face(u,u.myaw,dt,6);u.aimB=Math.max(.3,u.aimB-dt)}else{u.tmv=0;engage(u,dt)}};
+// riding in a vehicle or crewing a gun: the vehicle code says where (u.seat.p) and whether they may shoot their own weapon;
+// before they are aboard they walk to the door
+BR.seat=u=>{const ai=u.ai,dt=G.dt,s=u.seat;if(!s){ai.style=ai.prevStyle||'free';return}
+  if(s.walk){u.st=0;if(steer(u,s.door.x,s.door.z,4.6,dt)||Math.hypot(s.door.x-u.x,s.door.z-u.z)<1.1){s.walk=false;s.onT=G.time}else{face(u,u.myaw,dt,6);u.aimB=Math.max(0,u.aimB-dt*3);return}}
+  u.tmv=0;u.st=0;u.x=s.p.x;u.z=s.p.z;
+  if(s.fire){engage(u,dt,{quick:true});if(!ai.vis)face(u,s.yaw,dt,4)}else{u.aimB=Math.max(0,u.aimB-dt*3);face(u,s.yaw,dt,8)}};
+G.unitSeat=(u,seat)=>{if(seat){if(u.ai.style!=='seat')u.ai.prevStyle=u.ai.style;u.ai.style='seat';u.seat=seat;u.ai.cover&&(u.ai.cover.taken=null);u.ai.cover=null}else{u.seat=null;u.ai.style=u.ai.prevStyle||'free';if(u.J&&u.J.wpn)u.J.wpn.visible=true}};
+BR.free=u=>{const ai=u.ai,dt=G.dt;if(ai.goal){u.st=ai.search?1:0;if(steer(u,ai.goal.x,ai.goal.z,ai.search?2.1:u.run,dt)){ai.goal=null;ai.search=0}if(ai.search&&ai.vis){ai.goal=null;ai.search=0}face(u,u.myaw,dt,6);u.aimB=Math.max(ai.search?.8:.3,u.aimB-dt)}
+  else{u.tmv=0;engage(u,dt);strafe(u,dt,ai.home||(ai.home={x:u.x,z:u.z}));
+    const ls=ai.lastSeen;if(!ai.vis&&ls&&ai.seenT&&G.time-ai.seenT>8&&G.time-ai.seenT<40&&Math.random()<dt*.25){const d=Math.hypot(ls.x-u.x,ls.z-u.z);if(d>6&&d<70){ai.goal={x:u.x+(ls.x-u.x)*.7+rand(-3,3),z:u.z+(ls.z-u.z)*.7+rand(-3,3)};ai.search=1;ai.home=null}}}};
 BR.rout=u=>{u.st=0;u.aimB=0;steer(u,u.x+(u.team?0:0),u.team?-120:120,4.4,G.dt);face(u,u.myaw,G.dt,6);if(u.z<-100||u.z>66){u.alive=false;u.gone=1;u.routed=1;G.onKill&&G.onKill(u,null,'rout')}};
 // skirmisher: rush forward cover to cover, kneel and fire, bayonet charge when close
 BR.skirm=u=>{const ai=u.ai,dt=G.dt,p=tpos(u);if(!p){u.tmv=0;return}
@@ -526,7 +585,7 @@ BR.trench=u=>{const ai=u.ai,dt=G.dt,p=tpos(u);
     if(cr&&Math.random()<.6){takeCover(u,cr);ai.phase='prone';ai.t=rand(4,8);u.x=cr.x;u.z=cr.z}else{ai.phase='stop';ai.t=rand(1.5,3)}ai.jog=Math.random()<.4}};
 // fire team: bounding overwatch
 BR.team=u=>{const ai=u.ai,dt=G.dt,ft=ai.ft,p=tpos(u);if(!p){u.tmv=0;return}
-  if(ai.td<13){u.st=0;if(ai.td>7)steer(u,p.x,p.z,2.6,dt);else u.tmv=0;engage(u,dt,{quick:true});return}
+  if(ai.td<13){u.st=0;if(ai.td>7)steer(u,p.x,p.z,2.6,dt);else{u.tmv=0;strafe(u,dt,null)}engage(u,dt,{quick:true});return}
   if(u.gren>0&&ai.td<30&&!ai.vis&&ai.visLost>3&&Math.random()<dt*1.2){startThrow(u,ai.tgt,'frag');return}
   ai.visLost=ai.vis?0:(ai.visLost||0)+dt;
   if(!ai.vis&&ai.seenT&&G.time-ai.seenT>5&&!ai.flanked&&u.id%3===0&&ai.td<90){ai.flanked=1;if(ai.cover){ai.cover.taken=null;ai.cover=null}ai.goal=flankGoal(u,p);ai.arrived=false}
@@ -560,6 +619,28 @@ BR.form=u=>{const ai=u.ai,dt=G.dt,sq=u.sq,s=ai.slot;if(!s){u.tmv=0;return}
   if(u.role==='drummer'){u.aimB=0}};
 BR.archer=u=>BR.form(u);
 
+/* ---------------- medics ----------------
+   From the 1850s on, roughly one soldier in eight on each side is a medic: armband and bag. When no enemy is right on top of him
+   he goes to the worst-hurt comrade nearby (or to you), kneels, and patches him up. The wounded shout for him. */
+function medicKit(u){if(u.medKit||!u.J)return;u.medKit=1;const bm=A.mat(0xf2f2ee,{r:.8}),J=u.J;for(const arm of[J.lsh,J.rsh])if(arm){const band=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,.11,10),bm);band.position.set(0,-.14,0);arm.add(band)}const bag=new THREE.Mesh(new THREE.BoxGeometry(.26,.2,.12),A.mat(G.war.era>=5?0x4a5236:0x6a5a3a,{map:A.tex.fabric,r:.9}));
+  bag.position.set(.18,-.05,-.12);(J.hips||J.pelvis||J.spine||u.root).add(bag)}
+G.medicCheck=function(dt){if(G.war.era<3||!G.battle||!G.battle.wave)return;G._medT=(G._medT||0)-dt;if(G._medT>0)return;G._medT=2;
+  for(const team of[0,1]){const us=G.units.filter(u=>u.alive&&u.team===team&&!u.crowd&&!u.remote&&!u.fl&&u.ai&&!u.lo.melee);const meds=us.filter(u=>u.medic).length,want=Math.floor(us.length/8);
+    for(let i=meds;i<want;i++){const c=us.find(u=>!u.medic&&u.role!=='officer'&&u.role!=='mg'&&!u.lo.mg&&u.ai.style!=='form');if(!c)break;c.medic=1;medicKit(c)}}};
+function hurtFrac(o){return o.isP?G.P.hp/100:o.hp/(o.hp0||o.hp||100)}
+function medicTick(u,dt){const ai=u.ai;if(ai.flee)return false;
+  if(ai.vis&&ai.td<14&&!ai.pat)return false;                       // fight first when the enemy is close
+  ai.medT=(ai.medT||0)-dt;if(ai.medT<=0&&!ai.treat){ai.medT=1;let best=null,bs=.72;
+    for(const o of G.units){if(o===u||!o.alive||o.team!==u.team||o.fl||(o.medBy&&o.medBy!==u&&o.medBy.alive))continue;const f=hurtFrac(o);if(f>=bs)continue;const d=Math.hypot(o.x-u.x,o.z-u.z);if(d>45)continue;bs=f;best=o}
+    if(u.team===0&&G.P.alive&&!G.P.ride&&!G.P.off&&(G.P.hp<62||G.P.bleed>0)&&Math.hypot(G.P.x-u.x,G.P.z-u.z)<45&&(!best||G.P.hp/100<bs+.1))best=G.PT;
+    if(ai.pat&&ai.pat!==best&&ai.pat.medBy===u)ai.pat.medBy=null;ai.pat=best;if(best&&!best.isP)best.medBy=u}
+  const t=ai.pat;if(!t)return false;const alive=t.isP?G.P.alive:t.alive;if(!alive||hurtFrac(t)>.97&&!(t.isP&&G.P.bleed>0)){ai.pat=null;ai.treat=0;return false}
+  const tx=t.isP?G.P.x:t.x,tz=t.isP?G.P.z:t.z,d=Math.hypot(tx-u.x,tz-u.z);
+  if(d>1.3){ai.treat=0;if(ai.cover){ai.cover.taken=null;ai.cover=null}u.st=ai.supp>.4?1:0;u.pose='low';steer(u,tx,tz,ai.supp>.4?2.8:u.run||4.2,dt);face(u,u.myaw,dt,6);u.aimB=Math.max(0,u.aimB-dt*3);return true}
+  u.tmv=0;u.st=1;u.aimB=Math.max(0,u.aimB-dt*3);face(u,Math.atan2(tx-u.x,tz-u.z),dt,5);ai.treat=(ai.treat||0)+dt;
+  if(ai.treat>3.4){ai.treat=0;ai.pat=null;if(t.isP){const P=G.P;P.hp=Math.min(100,P.hp+45);P.bleed=0;G.banner&&G.banner('Patched up','A medic dressed your wounds.')}else{t.hp=Math.min(t.hp0||100,t.hp+60);t.ai.wounded=0;t.medBy=null}AU.mech&&AU.mech('in',u.x,u.y,u.z)}
+  return true}
+G.medicTick=medicTick;
 /* ---------------- squads ---------------- */
 G.squads=[];
 function squad(team,type,o){const sq=Object.assign({team,type,units:[],ax:0,az:0,yaw:team?0:Math.PI,mode:'march',t:0,speed:1.1,sp:.9,cols:8,order:null,pose:'ready',volleys:0,hold:false,dist:999,kneel:true,start:G.time},o);G.squads.push(sq);return sq}
@@ -688,18 +769,23 @@ G.flankTick=function(dt,fill){const B=G.battle;if(!B.wave||!fill)return;   // no
 
 /* ---------------- per-frame unit update ---------------- */
 G.animUnit=(u,dt)=>animate(u,dt);
-G.updateUnits=function(dt){if(G.rag)G.rag.update(dt);
+G.updateUnits=function(dt){if(G.rag)G.rag.update(dt);G.medicCheck(dt);
   G.dt=dt;updDrops(dt);
   for(const u of G.units){
     if(u.alive){const ai=u.ai;ai.pt-=dt;ai.cd-=dt;ai.supp=Math.max(0,ai.supp-dt*.25);
       if(ai.delay>0){ai.delay-=dt;u.tmv=0}
       else{if(ai.pt<=0){ai.pt=rand(.35,.7);perceive(u)}
-        u.tmv=0;if(!react(u,dt))(BR[ai.style]||BR.hold)(u);
+        u.tmv=0;if(!react(u,dt)&&!(u.medic&&medicTick(u,dt)))(BR[ai.style]||BR.hold)(u);
+        if(!u.medic&&u.hp0&&u.hp<u.hp0*.5&&Math.random()<dt*.12&&AU.shout&&G.war.era>=3)AU.shout(u.x,u.y+1.4,u.z);
+        if(ai.aerr)ai.aerr*=Math.exp(-dt*(u.mv>.5?.6:1.5));if(ai.rec)ai.rec=Math.max(0,ai.rec-dt*.06);
+        if(u.relT>=0&&u.st===0&&u.tmv<.5&&ai.tgt&&G.war.era>=4&&!ai.cover)u.st=1;
+        if(G.war.era>=4&&u.gren>0&&u.thT<0&&!ai.vis&&ai.lastSeen&&ai.seenT&&G.time-ai.seenT>1.5&&G.time-ai.seenT<6&&['hold','free','skirm'].includes(ai.style)&&Math.random()<dt*.12){const ls=ai.lastSeen,d=Math.hypot(ls.x-u.x,ls.z-u.z);
+          if(d>12&&d<28&&ai.tgt&&!G.units.some(o=>o.alive&&o.team===u.team&&o!==u&&Math.hypot(o.x-ls.x,o.z-ls.z)<7)&&!(u.team===0&&Math.hypot(G.P.x-ls.x,G.P.z-ls.z)<7)){startThrow(u,ai.tgt,'frag');if(AU.shout&&Math.random()<.6)AU.shout(u.x,u.y+1.6,u.z)}}
         if(ai.tgt&&ai.tgt!==G.PT&&!ai.tgt.alive){ai.tgt=null;ai.pt=0}}
       const ox=u.x,oz=u.z;u.mv=lerp(u.mv,u.tmv||0,Math.min(1,dt*8));u.vx=(u.x-ox)/dt;u.vz=(u.z-oz)/dt;
-      const ny=G.H(u.x,u.z);u.y+=(ny-u.y)*Math.min(1,dt*12);u.root.position.set(u.x,u.y,u.z);u.root.rotation.y=u.yaw;
+      const sat=u.seat&&!u.seat.walk,ny=sat?u.seat.p.y:u.fl?G.floorAt(u.x,u.z,u.y+.4):G.H(u.x,u.z);u.y+=(ny-u.y)*(sat?1:Math.min(1,dt*12));if(sat){u.x=u.seat.p.x;u.z=u.seat.p.z}u.root.position.set(u.x,u.y,u.z);u.root.rotation.y=u.yaw;
       if(u.drawing==null)u.drawK=Math.max(0,u.drawK-dt*2)}
-    if(u.alive||u.dT<3||u.fling||(u.rag&&!u.rag.sleep)){animate(u,dt);u.root.updateMatrixWorld(true)}else if(u.dT<45){u.dT+=dt}else if(G.units.length>40)u.gone=1;
+    if(u.alive||u.dT<3||u.fling||(u.rag&&!u.rag.sleep)){animate(u,dt);if(u.alive&&u.seat&&!u.seat.walk&&u.seat.pose==='sit')sitPose(u);u.root.updateMatrixWorld(true)}else if(u.dT<45){u.dT+=dt}else if(G.units.length>40)u.gone=1;
     if(u.alive)updateCaps(u);
     if(u.alive&&u.mv>.4&&AU.foot&&Math.abs(u.x-G.P.x)<24&&Math.abs(u.z-G.P.z)<24){const a=u.stA=(u.stA||0)+dt*u.mv*1.8;const i=Math.floor(a/Math.PI);if(i!==u.stI){u.stI=i;AU.foot(u.x,u.y,u.z,G.war.t)}}
   }

@@ -10,17 +10,17 @@ const NEARBY=[w=>'Two scorpion bolt throwers and a pair of horses',w=>'Two sprin
 const TODN={noon:'Midday',dawn:'Dawn',dusk:'Dusk',overcast:'Overcast',haze:'Hazy heat',mist:'Morning mist'};
 
 /* ---------------- settings ---------------- */
-const DEF={q:'medium',diff:'regular',sens:1,adsSens:.8,fov:75,vol:.8,inv:false,adsHold:true,bob:1,binds:{}};
+const DEF={cam:'real',q:'medium',diff:'regular',sens:1,adsSens:.8,fov:75,vol:.8,inv:false,adsHold:true,bob:1,binds:{}};
 // rebindable controls: each action has a default key; a rebind maps the new physical key onto the default so every system keeps working
 const ACTS=[['Movement',[['fwd','Move forward','KeyW'],['back','Move back','KeyS'],['left','Strafe left','KeyA'],['right','Strafe right','KeyD'],['sprint','Sprint / hold breath when aiming','ShiftLeft'],['jump','Jump / climb / vault','Space'],['crouch','Crouch','KeyC'],['prone','Go prone','KeyZ'],['leanL','Lean left','KeyQ'],['leanR','Lean right / interact / eject','KeyE']]],
-  ['Combat',[['reload','Reload','KeyR'],['fmode','Fire mode (auto / semi)','KeyV'],['nade','Grenade','KeyG'],['melee','Melee / bayonet','KeyF'],['w1','Primary weapon','Digit1'],['w2','Sidearm / blade','Digit2'],['strike','Call air strike','KeyB']]],
+  ['Combat',[['reload','Reload','KeyR'],['fmode','Fire mode (auto / semi)','KeyV'],['nade','Grenade','KeyG'],['melee','Melee / bayonet','KeyF'],['w1','Primary weapon','Digit1'],['w2','Sidearm / blade','Digit2'],['bandage','Bandage a wound','KeyX'],['strike','Call air strike','KeyB']]],
   ['Aircraft',[['gear','Landing gear','KeyG'],['missile','Missile / rockets','KeyF'],['flare','Flares','KeyX'],['lockm','Air / ground targets','KeyT']]],
   ['Interface',[['help','Show controls','KeyH']]]];
 const KEYN=c=>({Space:'Space',ShiftLeft:'Left Shift',ShiftRight:'Right Shift',ControlLeft:'Left Ctrl',ControlRight:'Right Ctrl',AltLeft:'Left Alt',AltRight:'Right Alt',Tab:'Tab',CapsLock:'Caps Lock',Backquote:'`',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\'}[c]||c.replace(/^Key/,'').replace(/^Digit/,'').replace(/^Numpad/,'Num ').replace(/^Arrow/,''));
 let KMAP={};function buildKmap(){KMAP={};const used={};for(const[,L]of ACTS)for(const[id,,def]of L){const k=G.set.binds[id]||def;(used[k]=used[k]||[]).push(def);}
   for(const k in used)KMAP[k]=[...new Set(used[k])];for(const[,L]of ACTS)for(const[id,,def]of L){const k=G.set.binds[id];if(k&&k!==def&&!KMAP[def])KMAP[def]=[]}}
 const mapKey=c=>KMAP[c]||[c];
-G.set=Object.assign({},DEF);try{Object.assign(G.set,JSON.parse(localStorage.getItem('nml-settings')||'{}'))}catch(e){}
+G.set=Object.assign({},DEF);try{Object.assign(G.set,JSON.parse(localStorage.getItem('nml-settings')||'{}'))}catch(e){}if(!G.set.camV){G.set.camV=1;if(G.set.cam==='bodycam')G.set.cam='real'}
 const saveSet=()=>{try{localStorage.setItem('nml-settings',JSON.stringify(G.set))}catch(e){}buildKmap()};buildKmap();
 const DIFF={recruit:{spread:1.7,dmg:.55},regular:{spread:1,dmg:1},veteran:{spread:.72,dmg:1.35},realistic:{spread:.62,dmg:2.6,hard:1,regen:.25}};
 const applySet=()=>{G.diff=DIFF[G.set.diff]||DIFF.regular;document.body.classList.toggle('hard',!!G.diff.hard);AU.setVol(G.set.vol);G.resize&&G.R&&G.resize()};
@@ -90,7 +90,8 @@ function search(s){const y=parseYear(s);if(y!=null){year=clamp(y,-2700,2026);ret
 /* ---------------- settings panel ---------------- */
 function settings(from){
   const s=G.set;overlay(`<h2>Settings</h2><div class="form">
-  <label>Graphics quality<select id="sq"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+  <label>Camera look<select id="scm"><option value="real">Realistic: natural colour</option><option value="bodycam">Body camera: wide lens, sensor noise, timestamp</option><option value="standard">Plain</option></select></label>
+  <label>Graphics quality<select id="sq"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra (sharpest shadows, densest grass)</option></select></label>
   <label>Difficulty<select id="sd"><option value="recruit">Recruit</option><option value="regular">Regular</option><option value="veteran">Veteran</option><option value="realistic">Realistic (no crosshair, a few hits kill)</option></select></label>
   <label>Mouse sensitivity <output id="osn">${s.sens.toFixed(2)}</output><input type="range" id="ssn" min=".3" max="2.5" step=".05" value="${s.sens}"></label>
   <label>Field of view <output id="ofv">${s.fov}°</output><input type="range" id="sfv" min="60" max="100" step="1" value="${s.fov}"></label>
@@ -101,7 +102,7 @@ function settings(from){
   <label class="chk"><input type="checkbox" id="sah" ${s.adsHold?'checked':''}> Hold right mouse to aim (off: click to toggle)</label></div>
   <p class="note">Graphics quality changes grass density and shadow detail on the next battlefield you load.</p>
   <div class="row"><button id="sok">Done</button><button class="ghost" id="skb">Controls and key bindings</button></div>`);
-  $('sq').value=s.q;$('sd').value=s.diff;$('sas').oninput=e=>{s.adsSens=+e.target.value;$('oas').textContent=s.adsSens.toFixed(2)};$('sbb').oninput=e=>{s.bob=+e.target.value;$('obb').textContent=Math.round(s.bob*100)+'%'};
+  $('sq').value=s.q;$('scm').value=s.cam||'real';$('scm').onchange=e=>{s.cam=e.target.value;saveSet()};$('sd').value=s.diff;$('sas').oninput=e=>{s.adsSens=+e.target.value;$('oas').textContent=s.adsSens.toFixed(2)};$('sbb').oninput=e=>{s.bob=+e.target.value;$('obb').textContent=Math.round(s.bob*100)+'%'};
   $('skb').onclick=()=>{s.q=$('sq').value;s.diff=$('sd').value;s.inv=$('siv').checked;s.adsHold=$('sah').checked;saveSet();controls(from)};
   $('ssn').oninput=e=>{s.sens=+e.target.value;$('osn').textContent=s.sens.toFixed(2)};$('sfv').oninput=e=>{s.fov=+e.target.value;$('ofv').textContent=s.fov+'°'};
   $('svl').oninput=e=>{s.vol=+e.target.value;$('ovl').textContent=Math.round(s.vol*100)+'%';AU.setVol(s.vol)};
@@ -126,38 +127,78 @@ let wavePause=0,introT=0,picks=[],battleSel=-1,lastWarSel=-1;
 const BATS=window.NMLBAT||{};const battlesOf=w=>BATS[w.n]||[];
 const ROLEFB={snp:['inf'],mg:['inf'],lt:['inf'],sharp:['snp','inf'],mech:['arm','inf'],tank:['arm'],arm:['tank'],door:['air','para'],aa:['art'],mar:['inf'],para:['inf'],char:['cav'],arch:['inf']};
 function opFor(b,id){const o=b.o||{};if(o[id])return o[id];for(const r of ROLEFB[id]||[])if(o[r])return o[r];return o._||b.n+'|Hold the line through three waves.'}
+/* was it fought by the sea? if not, there is no island: the field is open country all the way to the horizon */
+const COASTRE=/beach|landing|landed|shore|coast|cove|\bbay\b|strait|\bsea\b|island|harbou?r|\bport\b|naval|fleet|\boff\b|gulf|channel|estuary|fjord|amphibious|atoll|lagoon|sound\b/;
+function coastal(b){const t=(b.n+' '+b.p+' '+b.d).toLowerCase(),g=b.g||(window.NMLGEO||{})[b.n]||'';return /(^|\|)\s*sea\b/.test(g)||!!(b.o&&(b.o.navy||b.o.mar))||(COASTRE.test(t)&&!/landing zone/.test(t))}
+const seaDiv=d=>!!d&&(d.sea||['boat','ship','beach','cox'].includes(d.start)||['navy','bb','cox','ship'].includes(d.id));
 function battleWar(i,pickK){const w=WARS[i],BL=battlesOf(w);if(!BL.length)return w;
-  const k=pickK!=null&&pickK>=0&&pickK<BL.length?pickK:Math.floor(Math.random()*BL.length),b=BL[k];
+  let k=pickK!=null&&pickK>=0&&pickK<BL.length?pickK:-1;if(k<0){const pool=BL.map((b,j)=>j).filter(j=>!seaDiv(G.div)||coastal(BL[j]));const from=pool.length?pool:BL.map((b,j)=>j);k=from[Math.floor(Math.random()*from.length)]}const b=BL[k];
   const op=opFor(b,G.div&&G.div.id||'inf').split('|');
-  return Object.assign({},w,{base:w,bi:k,battle:b,bn:b.n,by:b.y,p:b.p,d:b.d,t:b.t||w.t,tod:b.tod||w.tod,wx:b.wx===undefined?w.wx:b.wx,tac:b.tac||w.tac,opn:op[0],opo:op[1]||'Hold the line through three waves.'})}
+  let geo=b.g||(window.NMLGEO||{})[b.n]||autoGeo(b,op.join(' '));const ps=(window.NMLPOS||{})[b.n];if(ps)geo+='|'+posGeo(geo,ps);else if(!/\bpos\b/.test(geo))geo+=autoPos(geo,op.join(' '));
+  if(G.div&&G.div._o)G.div=G.div._o;const inland=!coastal(b)&&!seaDiv(G.div);if(inland&&G.div&&G.div.intro==='carrier')G.div=Object.assign({},G.div,{tr:'From a real airfield behind the lines: walk out, climb in, start up and take off',_o:G.div});
+  return Object.assign({},w,{geo,inland,base:w,bi:k,battle:b,bn:b.n,by:b.y,p:b.p,d:b.d,t:b.t||w.t,tod:b.tod||w.tod,wx:b.wx===undefined?w.wx:b.wx,tac:b.tac||w.tac,opn:op[0],opo:op[1]||'Hold the line through three waves.'})}
+/* the named places of a battle: 'hill1:Little Round Top|ridge1:Cemetery Ridge|x,z:Name' resolved against the battle's ground */
+function geoFeat(geo,ref){const m=/^([a-z]+)(\d*)$/.exec(ref);if(!m)return null;let n=+(m[2]||1);for(const part of geo.split('|')){const t=part.trim().split(/\s+/),k=t[0],v=t.slice(1).map(Number);if(k!==m[1]&&!(m[1]==='river'&&k==='riverx'))continue;if(--n>0)continue;
+    if(k==='ridge'||k==='steep')return[0,v[0]];if(k==='hill'||k==='town'||k==='woods'||k==='lake'||k==='marsh')return[v[0],v[1]];if(k==='wall'||k==='palisade')return[0,v[0]];
+    if(k==='river'){const f=t[3]==='bridge'||t[3]==='ford'?+t[4]:0;return[f,v[0]]}if(k==='riverx'){const f=t[3]==='bridge'||t[3]==='ford'?+t[4]:-40;return[v[0],f]}if(k==='pass')return[0,-30];if(k==='mtn')return[v[0]*(v[1]+30),-30]}return null}
+function posGeo(geo,ps){return ps.split('|').map(e=>{const i=e.indexOf(':'),ref=e.slice(0,i).trim(),name=e.slice(i+1).trim().replace(/\s+/g,'_');let xy=/^-?\d/.test(ref)?ref.split(',').map(Number):geoFeat(geo,ref);return xy?`pos ${xy[0]} ${xy[1]} ${name}`:''}).filter(Boolean).join('|')}
+function autoPos(geo,op){const o=[];const take=/\b(take|storm|assault|capture|clear|seize|break)\b/i.test(op);
+  for(const[ref,nm]of[['bridge','The bridge'],['ford','The ford'],['town1','The town'],['hill1','The hill'],['ridge1','The ridge'],['wall1','The walls'],['woods1','The wood']]){let xy=null;
+    if(ref==='bridge'||ref==='ford'){const m=new RegExp('river[x]?\\s+(-?[\\d.]+)\\s+[\\d.]+\\s+'+ref+'\\s+(-?[\\d.]+)').exec(geo);if(m)xy=/riverx/.test(m[0])?[+m[1],+m[2]]:[+m[2],+m[1]]}else xy=geoFeat(geo,ref);
+    if(xy&&o.length<3)o.push(`pos ${xy[0]} ${xy[1]} ${nm.replace(/ /g,'_')}`)}
+  if(!o.length)o.push(take?'pos 0 -70 Enemy_position':'pos 0 36 Your_line');return'|'+o.join('|')}
+/* ground for battles without a hand-written layout, read from what the battle was: rivers, heights, passes, woods, towns, walls */
+function autoGeo(b,op){const t=(b.n+' '+b.p+' '+b.d+' '+op).toLowerCase(),o=op.toLowerCase(),hold=/\b(hold|defend|defence|stand|keep)\b/.test(o)&&!/\b(take|storm|assault|capture|clear)\b/.test(o),has=re=>re.test(t),g=[];
+  const mtnT=b.t==='mountain';
+  if(has(/\bpass\b|gorge|defile|narrows|\bvalley\b/))g.push('pass '+(has(/narrow/)?35:60)+' '+(mtnT?55:35));else if(mtnT)g.push('mtn -1 115 45','mtn 1 125 40');
+  if(has(/\briver|\bford\b|bridge|crossing|creek|\bbrook|stream|\bburn\b|canal|\bwade|danube|rhine|ebro|yalu|nile|niemen|vistula|orontes|tigris|euphrates/))g.push('river -24 '+(has(/canal|creek|brook|stream/)?8:has(/danube|rhine|vistula|yangtze|nile|tigris|euphrates/)?32:15)+(has(/bridge/)?' bridge 0':' ford 6'));
+  if(has(/\bhills?\b|\bkop\b|\bmount\b|summit|heights?\b|ridge|plateau|bluff|slope|\bmorro\b|terraces/)){const z=hold?44:-90,hh=mtnT?24:has(/plateau|heights/)?14:10;g.push(has(/ridge|heights|plateau|bluff|line\b/)?'ridge '+z+' '+hh:'hill 0 '+z+' '+(mtnT?55:60)+' '+(hh+4))}
+  if(has(/\bwoods?\b|forest|grove|orchard|\bpark\b/))g.push('woods -85 -30 35','woods 85 -55 30');
+  if(has(/marsh|\bbog\b|swamp|\bmud\b|flood|\bdikes?\b|\bfen\b/))g.push('marsh 0 -30 60');
+  if(has(/city|\btown\b|village|street|houses?|capital|casbah|citadel|residency|mission|warehouse|terminal|airport|compound|outpost|\bport\b/))g.push('town 0 '+(hold?62:-72)+' '+(has(/city|capital|street|house to house/)?16:7));
+  if(has(/\bwalls?\b|breach|\bgates?\b|siege|stronghold|fortress|\bfort\b|redoubt|stockade|rampart/))g.push('wall '+(hold?30:-60)+' '+(b.y<1800?2:1.6));
+  if(has(/palisade|stakes?\b|abatis|wagon|laager|zariba|chains/))g.push('palisade '+(hold?31:-60));
+  if(has(/beach|landing|landed|shore|coast|cove|\bbay\b|strait|\bsea\b|island|harbour|harbor/)&&!has(/landing zone/))g.push('sea -1 150');
+  if(has(/\blake\b|reservoir/))g.push('lake 140 -60 60');
+  if(has(/\bplains?\b|steppe|levelled|open ground|\bfield\b/)&&!g.some(x=>/ridge|hill|mtn|pass/.test(x)))g.push('flat .35');
+  return g.join('|')}
 const yr=w=>w.battle?fmt(w.by):span(w);
 function chooseDiv(i){const w=WARS[i],L=G.divisionsFor(w),BL=battlesOf(w);if(lastWarSel!==i){battleSel=-1;lastWarSel=i}
   overlay(`<span class="yrs">${esc(span(w))} · ${esc(w.p)}</span><h2>Choose your division</h2><p>${esc(w.n)}. Each choice changes how you get to the battle, where you fight from and what you carry.</p>
-   ${BL.length?`<label class="bsel">Battlefield <select id="bsel"><option value="-1">Random battle</option>${BL.map((b,k)=>`<option value="${k}"${k===battleSel?' selected':''}>${esc(b.n)} · ${esc(fmt(b.y))}</option>`).join('')}</select></label>`:''}
-   <div class="divs">${L.map((d,k)=>`<button type="button" class="dv" data-k="${k}"><canvas class="pv" width="240" height="300" aria-hidden="true"></canvas><span class="db">${esc(d.b)}</span><b>${esc(d.n)}</b><span class="dd">${esc(d.d)}</span><small>${esc(d.tr)}<br>${esc(d.kit||d.wn)}</small></button>`).join('')}</div>
+   ${BL.length?`<label class="bsel">Battlefield <input id="bfind" type="search" placeholder="Search ${BL.length} battles: name, place or year" autocomplete="off"><select id="bsel"><option value="-1">Random battle</option>${BL.map((b,k)=>`<option value="${k}"${k===battleSel?' selected':''}>${esc(b.n)} · ${esc(fmt(b.y))}${coastal(b)?'':' · inland'}</option>`).join('')}</select></label><p class="bnote" id="bnote"></p>`:''}
+   <div class="divs">${L.map((d,k)=>`<button type="button" class="dv" data-k="${k}"><canvas class="pv" width="320" height="200" aria-hidden="true"></canvas><span class="db">${esc(d.b)}</span><b>${esc(d.n)}</b><span class="dd">${esc(d.d)}</span><small>${esc(d.tr)}<br>${esc(d.kit||d.wn)}</small></button>`).join('')}</div>
    <div class="row"><button class="ghost" id="back">Back to the timeline</button></div>`);
-  {const bs=$('bsel');if(bs){if(battleSel<0)bs.value='-1';bs.onchange=()=>{battleSel=+bs.value}}}
+  const seaNote=()=>{const b=battleSel>=0?BL[battleSel]:null,inl=b&&!coastal(b);$('ovp').querySelectorAll('.dv').forEach(el=>{const d=L[+el.dataset.k],off=inl&&seaDiv(d);el.classList.toggle('off',off);el.disabled=off;el.title=off?'This battle was fought inland, away from the sea':''});
+    const n=$('bnote');if(n)n.textContent=b?(b.p+' · '+(inl?'Fought inland: no island, no sea. Navy and marine divisions sit this one out.':'By the sea: the fleet and the marines are here.')):'Random battle: navy and marine divisions only get battles fought by the sea.'};
+  {const bs=$('bsel'),bf=$('bfind');if(bs){if(battleSel<0)bs.value='-1';bs.onchange=()=>{battleSel=+bs.value;seaNote();requestAnimationFrame(()=>previews(w,L))}}
+   if(bf)bf.oninput=()=>{const q=bf.value.trim().toLowerCase();const hits=BL.map((b,k)=>[b,k]).filter(([b])=>!q||(b.n+' '+b.p+' '+fmt(b.y)+' '+b.y).toLowerCase().includes(q));
+     bs.innerHTML=`<option value="-1">${q?`${hits.length} match${hits.length===1?'':'es'} · random battle`:'Random battle'}</option>`+hits.map(([b,k])=>`<option value="${k}">${esc(b.n)} · ${esc(fmt(b.y))}${coastal(b)?'':' · inland'}</option>`).join('');
+     const was=battleSel;if(q&&hits.length){bs.value=String(hits[0][1]);battleSel=hits[0][1]}else{bs.value='-1';battleSel=-1}seaNote();if(was!==battleSel){clearTimeout(pvT);pvT=setTimeout(()=>previews(w,L),250)}};
+   seaNote()}
   $('ovp').classList.add('wide');$('ovp').querySelector('.divs').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;stopPv();G.div=L[+b.dataset.k];$('ovp').classList.remove('wide');deploy(i)};
   $('back').onclick=()=>{$('ovp').classList.remove('wide');hideOv();stopPv()};const f=$('ovp').querySelector('.dv');f&&f.focus();
   requestAnimationFrame(()=>previews(w,L))}
-/* division previews: your soldier and kit, lit like a studio portrait; the hovered card turns slowly */
-let PV=null,pvRAF=0;function stopPv(){cancelAnimationFrame(pvRAF);pvRAF=0}
-function pvInit(){if(PV)return PV;const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setSize(240,300,false);r.setPixelRatio(1);r.outputEncoding=THREE.sRGBEncoding;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.05;r.shadowMap.enabled=true;
-  const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(25,240/300,.1,50);cam.position.set(0,1.6,2.25);cam.lookAt(0,1.47,0);
-  const key=new THREE.DirectionalLight(0xfff1dd,2.4);key.position.set(2.5,4,3);key.castShadow=true;key.shadow.mapSize.set(512,512);const sc2=key.shadow.camera;sc2.left=sc2.bottom=-1.5;sc2.right=sc2.top=1.5;sc.add(key);
-  const rim=new THREE.DirectionalLight(0xbcd2ff,1.6);rim.position.set(-3,2.5,-3);sc.add(rim);sc.add(new THREE.HemisphereLight(0xdfe6f0,0x3a3328,.75));const face=new THREE.DirectionalLight(0xffeedd,1.1);face.position.set(.6,1.7,3);sc.add(face);
-  const fl=new THREE.Mesh(new THREE.CircleGeometry(1.1,40),new THREE.ShadowMaterial({opacity:.35}));fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;sc.add(fl);
-  return PV={r,sc,cam,cur:null}}
-function pvPose(J,role){const d=Math.PI/180;const set=(j,x,y,z)=>{if(J[j])J[j].rotation.set(x*d,y*d,z*d)};
-  if(role==='melee'||role==='spear'){set('rsh',-20,0,8);set('rel',-35,0,0);set('lsh',-35,15,-10);set('lel',-40,0,0)}
-  else if(role==='archer'){set('lsh',-15,0,-8);set('lel',-20,0,0);set('rsh',-10,0,8);set('rel',-25,0,0)}
-  else{set('rsh',-38,-6,10);set('rel',-70,0,0);set('lsh',-52,30,-8);set('lel',-62,0,0)}
-  set('lth',-4,0,-3);set('rth',3,0,3);set('lkn',6,0,0);set('rkn',3,0,0);set('neck',-4,0,0)}
-function pvModel(w,d){pvInit();const m=G.previewSoldier(w,d);const g=new THREE.Group();m.root.position.set(0,0,0);m.root.rotation.set(0,0,0);g.add(m.root);m.root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false}});return g}
-function previews(w,L){const P0=pvInit();const cvs=[...document.querySelectorAll('#ovp .dv canvas.pv')];const models=[];
-  cvs.forEach((c,k)=>{const g=pvModel(w,L[k]);models.push(g);P0.sc.add(g);g.rotation.y=-.5;P0.r.render(P0.sc,P0.cam);c.getContext('2d').drawImage(P0.r.domElement,0,0);P0.sc.remove(g)});
-  let hov=-1,t0=performance.now();document.querySelectorAll('#ovp .dv').forEach((b,k)=>{b.onmouseenter=b.onfocus=()=>{hov=k;t0=performance.now()};b.onmouseleave=b.onblur=()=>{if(hov===k)hov=-1}});
-  stopPv();const loop=()=>{pvRAF=requestAnimationFrame(loop);if(!document.querySelector('#ovp .dv')){stopPv();return}if(hov<0)return;const g=models[hov];P0.sc.add(g);g.rotation.y=-.5+(performance.now()-t0)/1000*.7;P0.r.render(P0.sc,P0.cam);const c=cvs[hov].getContext('2d');c.clearRect(0,0,240,300);c.drawImage(P0.r.domElement,0,0);P0.sc.remove(g)};loop()}
+/* division previews: your soldier and kit in the war's own country, sky, weather and works; the hovered card turns slowly */
+let PV=null,pvRAF=0,pvT=0;const PVW=320,PVH=200;function stopPv(){cancelAnimationFrame(pvRAF);pvRAF=0}
+function pvInit(){if(PV)return PV;const r=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});r.setSize(PVW,PVH,false);r.setPixelRatio(1);r.outputEncoding=THREE.sRGBEncoding;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.05;r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;
+  const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,PVW/PVH,.1,140);cam.position.set(-.55,1.5,2.7);cam.lookAt(-.05,1.22,0);
+  const key=new THREE.DirectionalLight(0xfff1dd,2.4);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.0006;const sc2=key.shadow.camera;sc2.left=sc2.bottom=-9;sc2.right=sc2.top=9;sc2.far=60;sc.add(key,key.target);
+  const rim=new THREE.DirectionalLight(0xbcd2ff,1.2);rim.position.set(-3,2.5,-3);sc.add(rim);const hemi=new THREE.HemisphereLight(0xdfe6f0,0x3a3328,.75);sc.add(hemi);const face=new THREE.DirectionalLight(0xffeedd,.9);face.position.set(.6,1.7,3);sc.add(face);
+  return PV={r,sc,cam,key,rim,hemi,face,set:null,setK:''}}
+/* the war as the preview should show it: the chosen battle's ground, light and weather, or the war's own */
+function pvWar(w){const BL=battlesOf(w),b=battleSel>=0?BL[battleSel]:null;if(!b)return w;let geo='';try{geo=b.g||(window.NMLGEO||{})[b.n]||autoGeo(b,'')}catch(e){}return Object.assign({},w,{battle:b,geo,bn:b.n,by:b.y,p:b.p,t:b.t||w.t,tod:b.tod||w.tod,wx:b.wx===undefined?w.wx:b.wx,tac:b.tac||w.tac,coastal:coastal(b)})}
+function pvScene(pw){const P0=pvInit(),k=pw.n+'|'+(pw.bn||'')+'|'+pw.t+'|'+pw.tod+'|'+pw.wx;if(P0.setK===k)return P0.set;
+  if(P0.set){P0.sc.remove(P0.set.g);P0.set.g.traverse(o=>{o.geometry&&o.geometry.dispose();if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose()}});P0.set.bg&&P0.set.bg.dispose()}
+  const S=window.NMLPV.build(pw);P0.sc.add(S.g);P0.sc.background=S.bg;P0.sc.fog=new THREE.Fog(S.fogC,S.fog[0],S.fog[1]);
+  const el=Math.max(14,S.el)*Math.PI/180,az=(S.az+150)*Math.PI/180;P0.key.position.set(Math.sin(az)*Math.cos(el)*20,Math.sin(el)*20,Math.cos(az)*Math.cos(el)*20+6);P0.key.target.position.set(0,0,-3);
+  P0.key.color.copy(S.sun);P0.key.intensity=S.sunI;P0.hemi.color.copy(S.zen).lerp(new THREE.Color(1,1,1),.55);P0.hemi.intensity=.45+S.amb*.5;P0.face.intensity=.55+(1-Math.min(1,S.sunI/3))*.5;
+  P0.set=S;P0.setK=k;return S}
+function pvModel(w,d){pvInit();const m=G.previewSoldier(w,d);const g=new THREE.Group();m.root.position.set(0,0,0);m.root.rotation.set(0,0,0);g.add(m.root);m.root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false}});return g}
+function previews(w,L){const P0=pvInit();const pw=pvWar(w),S=pvScene(pw);const cvs=[...document.querySelectorAll('#ovp .dv canvas.pv')];const models=[],props=[];
+  const draw=(k,ry)=>{const g=models[k],pr=props[k];P0.sc.add(g,pr);g.rotation.y=ry;P0.r.render(P0.sc,P0.cam);const c=cvs[k].getContext('2d');c.drawImage(P0.r.domElement,0,0);P0.sc.remove(g,pr)};
+  const ry0=pw.era<=1?.55:-.45;cvs.forEach((c,k)=>{models.push(pvModel(pw,L[k]));props.push(window.NMLPV.divProps(S,L[k],pw));draw(k,ry0)});
+  let hov=-1,t0=performance.now();document.querySelectorAll('#ovp .dv').forEach((b,k)=>{b.onmouseenter=b.onfocus=()=>{hov=k;t0=performance.now()};b.onmouseleave=b.onblur=()=>{if(hov===k){draw(k,ry0);hov=-1}}});
+  stopPv();const loop=()=>{pvRAF=requestAnimationFrame(loop);if(!document.querySelector('#ovp .dv')){stopPv();return}if(hov<0)return;draw(hov,ry0+(performance.now()-t0)/1000*.7)};loop()}
 async function deploy(i,keepK){
   AU.init();G.clearVehicles();cur=battleWar(i,keepK!=null?keepK:battleSel);state='loading';$('menu').classList.remove('on');hideOv();load('Travelling to '+(cur.battle?cur.p+', '+fmt(cur.by):fmt(cur.s)),.05);
   await G.build(cur,s=>load(s,{'Shaping the ground':.2,'Laying out the battlefield':.35,'Raising the terrain':.6,'Planting vegetation':.8,'Ready':1}[s]||.5));
@@ -167,10 +208,10 @@ async function deploy(i,keepK){
   G.stats={shots:0,hits:0,kills:0,heads:0,long:0,t:0,waves:0};G.battle={wave:0};wavePause=6;
   loaded();state='brief';$('hud').classList.add('on');$('hud').classList.add('dim');
   AU.ambient(cur.t,cur.tod,cur.wx,cur.era);
-  const E=ERAS[cur.era],W=WEAPONS[G.pw()],M=MELEE[G.pm()],D=G.div,post=P.ride&&P.ride.obj&&P.ride.obj.name;
+  const E=ERAS[cur.era],W=(G.weap?G.weap():WEAPONS[G.pw()]),M=MELEE[G.pm()],D=G.div,post=P.ride&&P.ride.obj&&P.ride.obj.name;
   overlay(`<span class="yrs">${esc(cur.n)} · ${esc(yr(cur))} · ${esc(cur.p)}</span><h2>${esc(cur.bn||cur.n)}</h2><p>${esc(cur.d)}</p>${cur.opn?`<h4>Your operation: ${esc(cur.opn)}</h4><p>${esc(cur.opo)}</p>`:''}
    <h4>${esc(TACN[tac])}</h4><p>${esc(TACTIC[tac])}</p>
-   <dl class="kit">${D?`<dt>Division</dt><dd>${esc(D.b)} · ${esc(D.n)}</dd><dt>Transport</dt><dd>${esc(D.tr)}</dd>`:''}${post?`<dt>Your post</dt><dd>${esc(post[0].toUpperCase()+post.slice(1))}</dd>`:''}<dt>Weapon</dt><dd>${esc(W.n)}${W.mag>1?`, ${W.mag}-round`:''}${E.w==='musket'?' — about five seconds to reload':''}${E.w==='bow'?' — hold to draw, release to loose':''}</dd><dt>Sidearm</dt><dd>${esc(M.n)}</dd>${cur.era>=4?'<dt>Grenades</dt><dd>2 per wave</dd>':''}<dt>Objective</dt><dd>${cur.opo?esc(cur.opo.replace(/\.$/,''))+'. Three waves.':P.off?'Support the troops ashore through three waves':'Hold the line through three waves'}</dd><dt>Nearby</dt><dd>${esc(NEARBY[cur.era](cur))}</dd></dl>
+   <dl class="kit">${D?`<dt>Division</dt><dd>${esc(D.b)} · ${esc(D.n)}</dd><dt>Transport</dt><dd>${esc(D.tr)}</dd>`:''}${post?`<dt>Your post</dt><dd>${esc(post[0].toUpperCase()+post.slice(1))}</dd>`:''}<dt>Weapon</dt><dd>${esc(W.n)}${W.mag>1?`, ${W.mag}-round`:''}${(()=>{const p=window.NMLRL&&NMLRL.plan(G.pgun,W,0,99,W.fov<30);return p&&p.rl?` — about ${Math.round(p.rl)} seconds to reload${p.rl>5?' (the real drill)':''}`:''})()}${W.burst?' · 3-round bursts':W.auto?' · selective fire':''}${E.w==='bow'?' — hold to draw, release to loose':''}</dd><dt>Sidearm</dt><dd>${esc(M.n)}</dd>${cur.era>=4?'<dt>Grenades</dt><dd>2 per wave</dd>':''}<dt>Objective</dt><dd>${cur.opo?esc(cur.opo.replace(/\.$/,''))+'. Three waves.':P.off?'Support the troops ashore through three waves':'Hold the line through three waves'}</dd><dt>Nearby</dt><dd>${esc(NEARBY[cur.era](cur))}</dd></dl>
    <p class="keys"><kbd>WASD</kbd> move <kbd>Shift</kbd> sprint <kbd>Space</kbd> jump or climb <kbd>C</kbd> crouch <kbd>Z</kbd> prone <kbd>Q</kbd>/<kbd>E</kbd> lean <kbd>R</kbd> reload <kbd>1</kbd>/<kbd>2</kbd> weapons <kbd>F</kbd> melee${cur.era>=4?' <kbd>G</kbd> grenade':''} <kbd>E</kbd> man guns, ride and drive · right-click to aim${cur.era<=1?' or block':''}</p>
    <div class="row"><button id="go">Deploy</button><button class="ghost" id="back">Back to the timeline</button></div>`);
   $('go').onclick=start;$('back').onclick=toMenu;$('go').focus();
@@ -209,7 +250,7 @@ let hurtEls=[];G.onHurtDir=ang=>{const rel=G.angDiff(P.yaw+Math.PI,ang);const el
 function drop(x,z,type){const g=new THREE.Group();if(type==='ammo'){A.box(.42,.24,.28,A.mat(0x4d5a2e,{map:A.tex.wood,r:.8}),g,0,0,0);A.box(.43,.04,.29,A.mat(0xd8b44a),g,0,.06,0)}else{A.box(.36,.22,.24,A.mat(0xe8e4d8,{map:A.tex.fabric}),g,0,0,0);A.box(.08,.23,.18,A.mat(0xb8282a),g,0,0,0);A.box(.22,.23,.07,A.mat(0xb8282a),g,0,0,0)}
   g.position.set(x,G.H(x,z)+.25,z);G.world.add(g);picks.push({g,type,x,z,t:0})}
 function updatePicks(dt){for(let i=picks.length-1;i>=0;i--){const k=picks[i];k.t+=dt;k.g.rotation.y+=dt*1.2;k.g.position.y=G.H(k.x,k.z)+.25+Math.sin(k.t*2.5)*.05;
-  if(P.alive&&Math.hypot(k.x-P.x,k.z-P.z)<1.5){const W=WEAPONS[G.pw()];if(k.type==='ammo'){const n=W.type==='bow'?10:Math.max(W.mag*2,6);P.res+=n;if(cur.era>=4&&P.gren<3)P.gren++;feed(`+${n} ${W.type==='bow'||W.type==='xbow'?'arrows':'rounds'}`,'p')}else{P.hp=Math.min(100,P.hp+40);feed('Field dressing applied','p')}AU.pickup();G.world.remove(k.g);picks.splice(i,1)}
+  if(P.alive&&Math.hypot(k.x-P.x,k.z-P.z)<1.5){const W=(G.weap?G.weap():WEAPONS[G.pw()]);if(k.type==='ammo'){P.band=Math.max(P.band||0,G.div&&G.div.id==='med'?8:2);const n=W.type==='bow'?10:Math.max(W.mag*2,6);P.res+=n;if(cur.era>=4&&P.gren<3)P.gren++;feed(`+${n} ${W.type==='bow'||W.type==='xbow'?'arrows':'rounds'}`,'p')}else{P.hp=Math.min(100,P.hp+40);feed('Field dressing applied','p')}AU.pickup();G.world.remove(k.g);picks.splice(i,1)}
   else if(k.t>90){G.world.remove(k.g);picks.splice(i,1)}}}
 
 /* ---------------- HUD ---------------- */
@@ -221,7 +262,7 @@ const comp=$('cstrip');{let h='';for(let d=-360;d<=720;d+=15){const n=((d%360)+3
 const allyPool=[];const pv=new V3();
 let hbT=0;
 function hud(dt){
-  const W=WEAPONS[G.pw()];
+  const W=(G.weap?G.weap():WEAPONS[G.pw()]);
   $('hpb').style.width=P.hp+'%';$('hpb').classList.toggle('low',P.hp<35);$('hpn').textContent=Math.ceil(P.hp);$('stb').style.width=P.stam+'%';
   const R=P.ride&&P.ride.hud?P.ride.hud():null;const mel=!R&&P.slot===1;
   if(R){$('am').textContent=R.mag;$('ar').textContent=R.res!==''?`/ ${R.res}`:'';$('an').textContent=R.name}else{$('am').textContent=mel?'—':P.mag;$('ar').textContent=mel?'':`/ ${P.res}`;$('an').textContent=mel?P.melee.n:(G.pgunName||W.n)}
@@ -238,6 +279,7 @@ function hud(dt){
   let ai=0;for(const u of G.units){if(!u.alive||u.team!==0)continue;const d=Math.hypot(u.x-P.x,u.z-P.z);if(d>70||d<8)continue;pv.set(u.x,u.y+2.1,u.z).project(G.cam);if(pv.z>1||Math.abs(pv.x)>1||Math.abs(pv.y)>1)continue;
     let el=allyPool[ai];if(!el){el=document.createElement('i');$('ally').appendChild(el);allyPool.push(el)}el.style.display='block';el.style.transform=`translate(${(pv.x*.5+.5)*innerWidth}px,${(-pv.y*.5+.5)*innerHeight}px)`;el.style.opacity=clamp(1-d/70,.25,.9);ai++}
   for(let i=ai;i<allyPool.length;i++)allyPool[i].style.display='none';
+  posTick(dt);
   // grenade warning
   let gw='';for(const g of G.grenades){if(g.type!=='frag')continue;const d=Math.hypot(g.x-P.x,g.z-P.z);if(d>10)continue;const ang=Math.atan2(g.x-P.x,g.z-P.z),rel=G.angDiff(P.yaw+Math.PI,ang);gw+=`<i style="transform:rotate(${-rel*180/Math.PI}deg) translateY(-110px)"><b style="transform:rotate(${rel*180/Math.PI}deg)">!</b></i>`}
   $('nade').innerHTML=gw;
@@ -246,7 +288,7 @@ function hud(dt){
   $('ow').textContent=B.wave?`Wave ${B.wave} of 3`:'Hold the line';
   $('oi').textContent=B.wave?(left?`${left} enem${left===1?'y':'ies'} on the field`:(B.wave<3?`Next wave in ${Math.ceil(Math.max(0,wavePause))} s`:'')):`Enemy approaching in ${Math.ceil(Math.max(0,wavePause))} s`;
   // prompt
-  let pr=G.prompt||'';if(pr){}else if(R){}else if(P.mag===0&&P.res>0&&!mel&&st==='ready'&&W.type!=='bow')pr='Press R to reload';else if(P.mag===0&&P.res===0&&!mel&&W.type!=='bow')pr='Out of ammunition — switch to '+P.melee.n.toLowerCase();
+  let pr=G.prompt||'';if(pr){}else if(R){}else if(P.bandT>0)pr='Dressing the wound…';else if(P.bleed>0)pr=(P.band>0?'Bleeding — press X to bandage ('+P.band+' left)':'Bleeding — no dressings left: find an ammo crate');else if(P.mag===0&&P.res>0&&!mel&&st==='ready'&&W.type!=='bow')pr='Press R to reload';else if(P.mag===0&&P.res===0&&!mel&&W.type!=='bow')pr='Out of ammunition — switch to '+P.melee.n.toLowerCase();
   $('prompt').textContent=pr;
   // post effects
   G.U.hurt.value=Math.max(0,G.U.hurt.value-dt*1.1);G.U.lowhp.value=P.alive?clamp(1-P.hp/38,0,1):1;G.U.supp.value=P.supp||0;
@@ -254,6 +296,25 @@ function hud(dt){
   if(!G.POST){$('vig').style.opacity=Math.min(1,G.U.hurt.value+G.U.lowhp.value*.5)}
 }
 
+/* ---------------- named positions: the real places of the battle, shown on the HUD; stand on one with no enemy near to take it ---------------- */
+const posPool=[];
+function posTick(dt){const L=G.L&&G.L(),PS=L&&L.pos||[],box=$('posm');if(!box)return;let n=0;
+  for(const q of PS){if(q.y==null){q.y=G.H(q.x,q.z);q.own=q.z>0?0:1;q.k=0}
+    let mine=0,foe=0;if(P.alive&&Math.hypot(P.x-q.x,P.z-q.z)<12)mine+=2;for(const u of G.units){if(!u.alive)continue;const d=Math.hypot(u.x-q.x,u.z-q.z);if(d<14){if(u.team===0)mine++;else foe++}}
+    if(mine&&!foe&&q.own!==0){q.k=Math.min(1,q.k+dt/6);if(q.k>=1){q.own=0;q.k=0;G.banner&&G.banner(q.name+' taken','The position is yours. Hold it.');AU.capture&&AU.capture()}}
+    else if(foe&&!mine&&q.own!==1){q.k=Math.min(1,q.k+dt/9);if(q.k>=1){q.own=1;q.k=0;G.banner&&G.banner(q.name+' lost','The enemy has it. Take it back.')}}else if(!mine&&!foe)q.k=Math.max(0,q.k-dt/10);
+    pv.set(q.x,q.y+6,q.z).project(G.cam);let el=posPool[n];if(!el){el=document.createElement('div');box.appendChild(el);posPool.push(el)}
+    const on=state==='play'&&pv.z<1&&Math.abs(pv.x)<1.05&&Math.abs(pv.y)<1.05;el.style.display=on?'block':'none';n++;if(!on)continue;
+    const d=Math.hypot(P.x-q.x,P.z-q.z),st=mine&&foe?'contested':q.k>0?(mine?'taking':'enemy taking'):q.own===0?'held':'enemy';
+    el.className='pm '+(q.own===0?'own':'foe')+(mine&&foe?' hot':'');el.style.transform=`translate(${(pv.x*.5+.5)*innerWidth}px,${(-pv.y*.5+.5)*innerHeight}px)`;
+    el.innerHTML=`<b>◆</b><span>${esc(q.name)}</span><small>${Math.round(d)} m · ${st}${q.k>0?' '+Math.round(q.k*100)+'%':''}</small>`}
+  for(let i=n;i<posPool.length;i++)posPool[i].style.display='none'}
+/* body camera timestamp and unit tag, burned into the corner like real footage */
+let stampEl=null,stampT=0;
+function bodyStamp(){const on=G.set.cam==='bodycam'&&!G.menuView&&state!=='brief';if(!stampEl){stampEl=document.createElement('div');stampEl.id='bstamp';document.body.appendChild(stampEl)}
+  stampEl.style.display=on?'block':'none';if(!on||!cur)return;const t=Date.now();if(t-stampT<250)return;stampT=t;const y=cur.by!=null?cur.by:cur.s,d=new Date(t),pad=n=>String(n).padStart(2,'0');
+  const yy=y<0?(-y)+' BC':String(y).padStart(4,'0'),mo=pad(1+Math.abs(Math.round(y*7))%12),dd=pad(1+Math.abs(Math.round(y*13))%28);
+  stampEl.innerHTML=`${yy} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}<br>${(G.div&&G.div.b||'UNIT').toUpperCase()} ${String(1000+Math.abs(Math.round(y*37))%9000)} · REC ●`}
 /* ---------------- ambience ---------------- */
 let ambT=2;
 function ambience(dt){ambT-=dt;if(ambT>0)return;const era=cur?cur.era:menuWar.era;ambT=era>=2?rand(1.5,5):rand(5,10);
@@ -275,7 +336,7 @@ function loop(now){
     const B=G.battle;
     if(B.wave===0){wavePause-=dt;if(wavePause<=0){G.startWave(1);waveBanner(1)}}
     else if(G.enemiesLeft()===0&&state==='play'&&P.alive){if(B.wave>=3){if(!B.done){B.done=1;banner('Victory','The enemy has been driven from the field',3);setTimeout(()=>{if(state==='play')end(true)},3200)}}
-      else{if(!B.clear){B.clear=1;wavePause=10;G.stats.waves=B.wave;banner(`Wave ${B.wave} repelled`,'Resupplying. Reinforcements are moving up.');P.res=Math.max(P.res,WEAPONS[G.pw()].res);if(cur.era>=4)P.gren=Math.max(P.gren,2);P.hp=Math.min(100,P.hp+30)}
+      else{if(!B.clear){B.clear=1;wavePause=10;G.stats.waves=B.wave;banner(`Wave ${B.wave} repelled`,'Resupplying. Reinforcements are moving up.');P.res=Math.max(P.res,(G.weap?G.weap():WEAPONS[G.pw()]).res);if(cur.era>=4)P.gren=Math.max(P.gren,2);P.hp=Math.min(100,P.hp+30)}
         wavePause-=dt;if(wavePause<=0){B.clear=0;G.startWave(B.wave+1);waveBanner(B.wave)}}}
     hud(dt);
   }else if(state==='intro'){G.time+=dt;G.windU.value=G.time;G.updateFoam&&G.updateFoam(G.time);G.updateUnits(dt);G.updateIntro(dt);G.updateFX(dt);ambience(dt)
@@ -285,7 +346,7 @@ function loop(now){
   }
   if(G.world){G.sky.position.copy(G.cam.position);G.sky.material.uniforms.time.value=G.time;
     const c=G.cam.position,s=G.sunDir;{const ah=c.y-Math.max(G.SEA,G.H(c.x,c.z)),nn=ah>12?Math.min(.18,.03+(ah-12)/900):.03;if(Math.abs(G.cam.near-nn)>.004){G.cam.near=nn;G.cam.updateProjectionMatrix()}}const sx=Math.round(c.x/4)*4,sz=Math.round(c.z/4)*4,gy=Math.max(G.SEA,G.H(sx,sz)),cy=Math.min(c.y,gy+25);G.sun.position.set(sx+s.x*120,cy+s.y*120,sz+s.z*120);G.sun.target.position.set(sx,cy,sz);
-    G.U.flash.value=Math.max(0,G.U.flash.value-dt*.3);G.render()}
+    G.U.flash.value=Math.max(0,G.U.flash.value-dt*.3);G.menuView=!['play','intro','pause','brief'].includes(state);bodyStamp();G.render()}
 }
 function waveBanner(n){const t=cur.tac;const msg={phalanx:['The phalanx advances','Shields locked, spears levelled. Their archers are drawing.'],legion:['The cohorts advance','Expect a volley of javelins before they charge.'],shieldwall:['Shield wall','They are locking shields and pushing forward.'],
   horde:['Riders on the horizon','Skirmishers circling. Watch your flanks.'],knights:['Men-at-arms advancing','Their archers will loose first.'],volley:['The enemy line is marching','Drums beating. They will halt and present.'],skirmish:['Skirmishers advancing','They are moving from cover to cover.'],
@@ -304,7 +365,7 @@ function dispatchKey(code,e0){const e={code,repeat:e0.repeat,preventDefault:()=>
   if(state!=='play'&&!G.introPlay){if(e.code==='Escape'&&state==='pause'){hideOv();state='play';lock()}return}
   if(e.code==='KeyE'&&!e.repeat&&G.interact()){G.keys.KeyE=false;return}
   G.keys[e.code]=true;
-  const a={KeyR:'reload',Digit1:'slot0',Digit2:'slot1',KeyG:'grenade',KeyF:'melee',KeyC:'crouch',KeyZ:'prone',ControlLeft:'crouch'}[e.code];if(a&&!e.repeat)G.playerAction(a);
+  const a={KeyR:'reload',Digit1:'slot0',Digit2:'slot1',KeyG:'grenade',KeyF:'melee',KeyC:'crouch',KeyZ:'prone',ControlLeft:'crouch',KeyX:'bandage'}[e.code];if(a&&!e.repeat)G.playerAction(a);
   if(e.code==='KeyV'&&!e.repeat)G.playerAction('fmode');
   if(['Space','ArrowUp','ArrowDown','Tab'].includes(e.code))e.preventDefault();
 }
