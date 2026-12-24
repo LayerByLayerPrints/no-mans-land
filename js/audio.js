@@ -9,7 +9,7 @@ AU.init=function(){
   if(C){C.resume&&C.resume();return}
   try{C=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
   AU.ctx=C;master=C.createGain();master.gain.value=AU.vol;comp=C.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=5;comp.attack.value=.002;comp.release.value=.25;
-  AU.lp=C.createBiquadFilter();AU.lp.type='lowpass';AU.lp.frequency.value=20000;AU.lp.Q.value=.4;master.connect(AU.lp);AU.lp.connect(comp);comp.connect(C.destination);
+  AU.lp=C.createBiquadFilter();AU.lp.type='lowpass';AU.lp.frequency.value=20000;AU.lp.Q.value=.4;AU.ear=C.createBiquadFilter();AU.ear.type='lowpass';AU.ear.frequency.value=20000;AU.ear.Q.value=.3;master.connect(AU.ear);AU.ear.connect(AU.lp);AU.lp.connect(comp);comp.connect(C.destination);
   const len=C.sampleRate*2.6,ir=C.createBuffer(2,len,C.sampleRate);
   for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<len;i++){const t=i/C.sampleRate;d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3.2)*(t<.02?t/.02:1)*(t>.08&&t<.11?1.8:1)}}
   rev=C.createConvolver();rev.buffer=ir;revIn=C.createGain();revIn.gain.value=.5;revIn.connect(rev);rev.connect(master);
@@ -45,8 +45,10 @@ const GUN={ // crack hp, body lp, body dur, thump hz, thump amp, overall
   ar:{c:2600,b:2200,bd:.16,th:70,ta:.6,a:.9},semi:{c:2200,b:1800,bd:.24,th:60,ta:.8,a:1},bolt:{c:2000,b:1500,bd:.32,th:55,ta:.9,a:1.05},
   breech:{c:1600,b:1300,bd:.35,th:50,ta:.9,a:1},musket:{c:900,b:900,bd:.6,th:42,ta:1.2,a:1.15},mg:{c:2400,b:1900,bd:.18,th:60,ta:.8,a:.95}
 };
-AU.gun=function(kind,x,y,z,player){
+AU.gun=function(kind,x,y,z,player,sup){
   if(!AU.on)return;const s=player?sp():sp(x,y,z),P=GUN[kind]||GUN.ar;if(s.g<.02)return;
+  // suppressed: the bang becomes a hard cough; the bullet's own supersonic crack and the action's clatter remain
+  if(sup){const t=C.currentTime+s.delay,dst=chain(s,player?.3:.4),a=P.a*s.g*.42;noise(dst,t,.06,'lowpass',1400,.7,a*.9,.002);noise(dst,t,.02,'highpass',2600,.5,a*.45);tone(dst,t+.01,.05,'square',190,140,a*.18);if(AU.mech&&player)setTimeout(()=>{try{AU.mech('click')}catch(e){}},25);return}
   const t=C.currentTime+s.delay,dst=chain(s,player?.45:.6),a=P.a*s.g*(player?1:1.2);
   if(s.d<120)noise(dst,t,.035,'highpass',P.c,.5,a*.8);
   noise(dst,t,P.bd*(1+s.d/80),'lowpass',P.b*(s.d>60?.5:1),.6,a*.9,.002);
@@ -77,7 +79,7 @@ AU.step=function(ter,run){if(!AU.on)return;const dst=chain(sp(),.05),t=C.current
   noise(dst,t,run?.09:.07,ter==='snow'?'highpass':'lowpass',f,1,run?.22:.13,.005);if(ter==='mud')tone(dst,t,.1,'sine',90,60,.08)};
 AU.mech=function(k,x,y,z){if(!AU.on)return;const S=x==null?sp():sp(x,y,z);if(S.g<.06)return;const dst=chain(S,.05),t=C.currentTime+S.delay,gg=x==null?1:S.g;
   if(k==='ping'){tone(dst,t,.5,'sine',3950,3900,.11*gg);tone(dst,t,.35,'sine',5600,5500,.05*gg);noise(dst,t,.04,'bandpass',4000,4,.3*gg);return}
-  const f={out:[1200,.06],in:[2200,.05],bolt:[1600,.08],click:[3200,.03],cock:[2600,.05],ram:[700,.12],string:[500,.15],lever:[1900,.06],drop:[420,.09],slap:[900,.05],paper:[3400,.16],pour:[5200,.35],rounds:[2600,.16]}[k]||[2000,.05];
+  const f={out:[1200,.06],in:[2200,.05],bolt:[1600,.08],click:[3200,.03],cock:[2600,.05],ram:[700,.12],string:[500,.15],lever:[1900,.06],drop:[420,.09],slap:[900,.05],paper:[3400,.16],pour:[5200,.35],rounds:[2600,.16],flap:[520,.07],latch:[3900,.022]}[k]||[2000,.05];
   noise(dst,t,f[1],'bandpass',f[0],3,.5*gg);tone(dst,t,f[1],'square',f[0]*.5,f[0]*.45,.05*gg)};
 AU.twang=function(x,y,z){if(!AU.on)return;const s=x==null?sp():sp(x,y,z);if(s.g<.03)return;const dst=chain(s,.2),t=C.currentTime+s.delay;
   tone(dst,t,.22,'sawtooth',180,120,.18*s.g);noise(dst,t,.25,'bandpass',900,1.5,.25*s.g,.03)};
@@ -114,6 +116,7 @@ AU.loop=function(kind){if(!AU.on)return null;
   const nz=(ft,fr,q,gv)=>{const n=C.createBufferSource();n.buffer=NB;n.loop=true;const nf=C.createBiquadFilter();nf.type=ft;nf.frequency.value=fr;nf.Q.value=q;const ng=C.createGain();ng.gain.value=gv;n.connect(nf);nf.connect(ng);ng.connect(g);n.start(0,Math.random()*1.5);srcs.push(n);return ng};
   const am=(ng,fr,depth)=>{lfo=C.createOscillator();lfo.frequency.value=fr;const lg=C.createGain();lg.gain.value=depth;ng.gain.value=depth;lfo.connect(lg);lg.connect(ng.gain);lfo.start();srcs.push(lfo)};
   if(kind==='tank'||kind==='truck'||kind==='jeep'||kind==='plane'){base={tank:34,truck:52,jeep:78,plane:92}[kind];o1=osc('sawtooth',base,.32);o2=osc('square',base*1.5,.1);nz('lowpass',kind==='plane'?900:320,1,.55)}
+  if(kind==='drone'){base=190;o1=osc('sawtooth',base,.16);o2=osc('square',base*1.5,.06);nz('bandpass',2200,1,.14)}
   if(kind==='tank')nz('bandpass',1700,5,.16);
   if(kind==='heli'){am(nz('lowpass',380,1,1),10.5,.9);osc('sawtooth',58,.18);nz('highpass',3000,.7,.05)}
   if(kind==='train'){am(nz('bandpass',900,.8,1),2,.9);nz('lowpass',140,1,.4)}

@@ -61,7 +61,9 @@ function neck(dt){if(!B)return;
   else if(S.mode==='prone'){const cw=Math.sin(t*6)*.25*mv;rot(J.lth,R.lth,cw,0,.12);rot(J.rth,R.rth,-cw,0,-.12);rot(J.lkn,R.lkn,Math.max(0,cw)*1.2,0,0);rot(J.rkn,R.rkn,Math.max(0,-cw)*1.2,0,0);rot(J.lft,R.lft,.9,0,0);rot(J.rft,R.rft,.9,0,0);rot(J.spine,R.spine,-.15,0,0)}
   else if(S.mode==='swim'){const k=Math.sin(t*7)*.35;rot(J.lth,R.lth,k,0,.08);rot(J.rth,R.rth,-k,0,-.08);rot(J.lkn,R.lkn,.25+Math.max(0,k)*.6,0,0);rot(J.rkn,R.rkn,.25+Math.max(0,-k)*.6,0,0);rot(J.lft,R.lft,.8,0,0);rot(J.rft,R.rft,.8,0,0);rot(J.spine,R.spine,-.1,0,0)}
   else if(S.mode==='hang'){const k=Math.sin(t*1.3)*.08;rot(J.lth,R.lth,-.15+k,0,.06);rot(J.rth,R.rth,-.05-k,0,-.06);rot(J.lkn,R.lkn,.3,0,0);rot(J.rkn,R.rkn,.2,0,0);rot(J.lft,R.lft,.5,0,0);rot(J.rft,R.rft,.5,0,0);rot(J.spine,R.spine,0,0,0)}
-  else if(S.mode==='astride'){rot(J.lth,R.lth,-1.0,0,.32);rot(J.rth,R.rth,-1.0,0,-.32);rot(J.lkn,R.lkn,1.2,0,0);rot(J.rkn,R.rkn,1.2,0,0);rot(J.lft,R.lft,0,0,0);rot(J.rft,R.rft,0,0,0);rot(J.spine,R.spine,.05,0,0)}
+  else if(S.mode==='astride'){rot(J.lth,R.lth,-1.0,0,.32);rot(J.rth,R.rth,-1.0,0,-.32);rot(J.lkn,R.lkn,1.2,0,0);rot(J.rkn,R.rkn,1.2,0,0);rot(J.lft,R.lft,0,0,0);rot(J.rft,R.rft,0,0,0);
+    // over a jump you fold forward off the saddle and let her come up to you
+    const hs=P.ride&&P.ride.obj||{},lw=hs.leap?.42:hs.land>0?.25*hs.land:0;B.lw=(B.lw||0)+(lw-(B.lw||0))*Math.min(1,dt*10);rot(J.spine,R.spine,.05+B.lw,0,0)}
   else if(S.mode==='hatch'){// commander standing in the turret hatch
     rot(J.lth,R.lth,-.1,0,0);rot(J.rth,R.rth,-.1,0,0);rot(J.lkn,R.lkn,.2,0,0);rot(J.rkn,R.rkn,.2,0,0);rot(J.lft,R.lft,0,0,0);rot(J.rft,R.rft,0,0,0);rot(J.spine,R.spine,.1,0,0)}
   else{// seated: thighs forward, shins down to the pedals or the rudder bar

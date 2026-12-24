@@ -10,10 +10,10 @@ const NEARBY=[w=>'Two scorpion bolt throwers and a pair of horses',w=>'Two sprin
 const TODN={noon:'Midday',dawn:'Dawn',dusk:'Dusk',overcast:'Overcast',haze:'Hazy heat',mist:'Morning mist'};
 
 /* ---------------- settings ---------------- */
-const DEF={cam:'real',q:'medium',diff:'regular',sens:1,adsSens:.8,fov:75,vol:.8,inv:false,adsHold:true,bob:1,binds:{}};
+const DEF={cam:'real',q:'medium',diff:'regular',sens:1,adsSens:.8,fov:75,vol:.8,inv:false,adsHold:true,bob:1,notes:true,dronesAll:false,binds:{}};
 // rebindable controls: each action has a default key; a rebind maps the new physical key onto the default so every system keeps working
-const ACTS=[['Movement',[['fwd','Move forward','KeyW'],['back','Move back','KeyS'],['left','Strafe left','KeyA'],['right','Strafe right','KeyD'],['sprint','Sprint / hold breath when aiming','ShiftLeft'],['jump','Jump / climb / vault','Space'],['crouch','Crouch','KeyC'],['prone','Go prone','KeyZ'],['leanL','Lean left','KeyQ'],['leanR','Lean right / interact / eject','KeyE']]],
-  ['Combat',[['reload','Reload','KeyR'],['fmode','Fire mode (auto / semi)','KeyV'],['nade','Grenade','KeyG'],['melee','Melee / bayonet','KeyF'],['w1','Primary weapon','Digit1'],['w2','Sidearm / blade','Digit2'],['bandage','Bandage a wound','KeyX'],['strike','Call air strike','KeyB']]],
+const ACTS=[['Movement',[['fwd','Move forward','KeyW'],['back','Move back','KeyS'],['left','Strafe left','KeyA'],['right','Strafe right','KeyD'],['sprint','Sprint / hold breath when aiming','ShiftLeft'],['jump','Jump / climb / vault / horse leap','Space'],['crouch','Crouch','KeyC'],['prone','Go prone','KeyZ'],['leanL','Lean left','KeyQ'],['leanR','Lean right / interact / eject','KeyE']]],
+  ['Combat',[['reload','Reload','KeyR'],['fmode','Fire mode (single / burst / auto)','Tab'],['nade','Grenade','KeyG'],['melee','Melee / bayonet','KeyT'],['scope','Aim / scope (toggle)','KeyF'],['order','Order your men (with rank)','KeyY'],['w1','Primary weapon','Digit1'],['w2','Sidearm / blade','Digit2'],['bandage','Bandage a wound','KeyX'],['strike','Call air strike','KeyB'],['drone','Drones (modern wars)','KeyN']]],
   ['Aircraft',[['gear','Landing gear','KeyG'],['missile','Missile / rockets','KeyF'],['flare','Flares','KeyX'],['lockm','Air / ground targets','KeyT']]],
   ['Interface',[['help','Show controls','KeyH']]]];
 const KEYN=c=>({Space:'Space',ShiftLeft:'Left Shift',ShiftRight:'Right Shift',ControlLeft:'Left Ctrl',ControlRight:'Right Ctrl',AltLeft:'Left Alt',AltRight:'Right Alt',Tab:'Tab',CapsLock:'Caps Lock',Backquote:'`',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\'}[c]||c.replace(/^Key/,'').replace(/^Digit/,'').replace(/^Numpad/,'Num ').replace(/^Arrow/,''));
@@ -62,7 +62,7 @@ function initMenu(){
   $('count').textContent=WARS.length;
   $('sf').addEventListener('submit',e=>{e.preventDefault();search($('q').value)});
   $('chips').addEventListener('click',e=>{const q=e.target.dataset.q;if(q){$('q').value=q;search(q)}});
-  $('cards').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)chooseDiv(+b.dataset.go)});
+  $('cards').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)return chooseDiv(+b.dataset.go);const s=e.target.closest('[data-st]');if(s)LN.study(+s.dataset.st)});$('jnb').onclick=()=>LN.journal();
   const tl=$('tl');let drag=false;const at=e=>{const r=$('track').getBoundingClientRect();return clamp((e.clientX-r.left)/r.width,0,1)};
   tl.addEventListener('pointerdown',e=>{const wb=e.target.closest('.w');if(wb){const w=WARS[+wb.dataset.i];year=w.s;$('q').value=fmt(w.s);show(w.s,[w],w.n,`${span(w)} · ${w.p}`);return}drag=true;tl.setPointerCapture(e.pointerId);scrub(at(e))});
   tl.addEventListener('pointermove',e=>{if(drag)scrub(at(e))});tl.addEventListener('pointerup',()=>drag=false);
@@ -74,7 +74,7 @@ function scrub(t){year=t2y(t)||1;$('q').value=fmt(year);searchYear(year)}
 function parseYear(s){const m=s.trim().toLowerCase().replace(/,/g,'').match(/^(-?\d{1,4})\s*(bc|bce|b\.c\.|ad|ce)?$/);if(!m)return null;let y=+m[1];if(m[2]&&m[2][0]==='b')y=-Math.abs(y);return y||1}
 function card(w){const E=ERAS[w.era],T=TER[w.t];return `<article class="card"><div class="ct"><span class="yrs">${esc(span(w))}</span><span class="era">${esc(TACN[w.tac])}</span></div>
   <h3>${esc(w.n)}</h3><p>${esc(w.d)}</p><dl><dt>Where</dt><dd>${esc(w.p)}</dd><dt>Divisions</dt><dd>${esc([...new Set(G.divisionsFor(w).map(d=>d.b))].join(' · '))}</dd><dt>Conditions</dt><dd>${esc(TODN[w.tod])}${w.wx?', '+(w.wx==='dust'?'blowing dust':w.wx):''} · ${esc(T.n.toLowerCase())}</dd></dl>
-  <button data-go="${w.i}">Choose division <span aria-hidden="true">→</span></button></article>`}
+  <div class="acts"><button data-go="${w.i}">Choose division</button><button class="ghost" data-st="${w.i}">Study this war</button></div></article>`}
 function show(y,list,title,sub){
   if(y!=null){const t=y2t(y);$('cursor').style.display='block';$('cursor').style.left=(t*100)+'%';$('cursor').querySelector('b').textContent=fmt(y)}else $('cursor').style.display='none';
   const on=new Set(list.map(w=>w.i));document.querySelectorAll('#track .w').forEach(b=>b.classList.toggle('on',on.has(+b.dataset.i)));
@@ -99,10 +99,12 @@ function settings(from){
   <label>Aiming sensitivity <output id="oas">${s.adsSens.toFixed(2)}</output><input type="range" id="sas" min=".3" max="1.5" step=".05" value="${s.adsSens}"></label>
   <label>Head bob <output id="obb">${Math.round(s.bob*100)}%</output><input type="range" id="sbb" min="0" max="1" step=".05" value="${s.bob}"></label>
   <label class="chk"><input type="checkbox" id="siv" ${s.inv?'checked':''}> Invert mouse Y</label>
-  <label class="chk"><input type="checkbox" id="sah" ${s.adsHold?'checked':''}> Hold right mouse to aim (off: click to toggle)</label></div>
+  <label class="chk"><input type="checkbox" id="sah" ${s.adsHold?'checked':''}> Hold right mouse to aim (off: click to toggle)</label>
+  <label class="chk"><input type="checkbox" id="snt" ${s.notes!==false?'checked':''}> Show field notes: short history in the lulls of a battle</label>
+  <label class="chk"><input type="checkbox" id="sdr" ${s.dronesAll?'checked':''}> Allow drones in every modern war, even where they were not really used</label></div>
   <p class="note">Graphics quality changes grass density and shadow detail on the next battlefield you load.</p>
   <div class="row"><button id="sok">Done</button><button class="ghost" id="skb">Controls and key bindings</button></div>`);
-  $('sq').value=s.q;$('scm').value=s.cam||'real';$('scm').onchange=e=>{s.cam=e.target.value;saveSet()};$('sd').value=s.diff;$('sas').oninput=e=>{s.adsSens=+e.target.value;$('oas').textContent=s.adsSens.toFixed(2)};$('sbb').oninput=e=>{s.bob=+e.target.value;$('obb').textContent=Math.round(s.bob*100)+'%'};
+  $('sdr').onchange=e=>{s.dronesAll=e.target.checked;saveSet()};$('snt').onchange=e=>{s.notes=e.target.checked;saveSet()};$('sq').value=s.q;$('scm').value=s.cam||'real';$('scm').onchange=e=>{s.cam=e.target.value;saveSet()};$('sd').value=s.diff;$('sas').oninput=e=>{s.adsSens=+e.target.value;$('oas').textContent=s.adsSens.toFixed(2)};$('sbb').oninput=e=>{s.bob=+e.target.value;$('obb').textContent=Math.round(s.bob*100)+'%'};
   $('skb').onclick=()=>{s.q=$('sq').value;s.diff=$('sd').value;s.inv=$('siv').checked;s.adsHold=$('sah').checked;saveSet();controls(from)};
   $('ssn').oninput=e=>{s.sens=+e.target.value;$('osn').textContent=s.sens.toFixed(2)};$('sfv').oninput=e=>{s.fov=+e.target.value;$('ofv').textContent=s.fov+'°'};
   $('svl').oninput=e=>{s.vol=+e.target.value;$('ovl').textContent=Math.round(s.vol*100)+'%';AU.setVol(s.vol)};
@@ -117,12 +119,13 @@ function controls(from){const b=G.set.binds;const row=([id,n,def])=>`<div class=
   $('krs').onclick=()=>{G.set.binds={};saveSet();controls(from)};$('kok').onclick=()=>{rebinding=null;$('ovp').classList.remove('wide');if(from==='pause')pauseMenu();else settings(from)}}
 G.keyName=id=>{for(const[,L]of ACTS)for(const[i,,def]of L)if(i===id)return KEYN(G.set.binds[id]||def);return id};
 function helpCard(){const el=$('khelp');if(el){el.remove();return}const d=document.createElement('div');d.id='khelp';const k=G.keyName;
-  d.innerHTML=`<b>Controls</b><span>${k('fwd')}${k('left')}${k('back')}${k('right')}</span>move<span>${k('sprint')}</span>sprint · hold breath<span>${k('jump')}</span>jump · vault<span>${k('crouch')} / ${k('prone')}</span>crouch / prone<span>${k('leanL')} / ${k('leanR')}</span>lean<span>${k('reload')}</span>reload<span>${k('fmode')}</span>fire mode<span>${k('nade')}</span>grenade<span>${k('melee')}</span>melee<span>${k('w1')} / ${k('w2')}</span>weapons<span>${k('leanR')}</span>use · board<span>${k('strike')}</span>air strike<span>${k('help')}</span>hide`;document.body.appendChild(d)}
+  d.innerHTML=`<b>Controls</b><span>${k('fwd')}${k('left')}${k('back')}${k('right')}</span>move<span>${k('sprint')}</span>sprint · hold breath<span>${k('jump')}</span>jump · vault · horse leap<span>${k('crouch')} / ${k('prone')}</span>crouch / prone<span>${k('leanL')} / ${k('leanR')}</span>lean<span>${k('reload')}</span>reload<span>${k('fmode')}</span>fire mode<span>${k('nade')}</span>grenade<span>${k('melee')}</span>melee<span>${k('w1')} / ${k('w2')}</span>weapons<span>${k('leanR')}</span>use · board<span>${k('strike')}</span>air strike<span>${k('drone')}</span>drones<span>${k('help')}</span>hide`;document.body.appendChild(d)}
 function overlay(h){$('ovp').innerHTML=h;$('ov').style.display='grid'}
 function hideOv(){$('ov').style.display='none'}
 
+const LN=window.NMLLEARN;
 /* ---------------- deploy and battle flow ---------------- */
-let wavePause=0,introT=0,picks=[],battleSel=-1,lastWarSel=-1;
+let wavePause=0,introT=0,picks=[],battleSel=-1,lastWarSel=-1,LIFE=null;
 /* real battles: pick one (or the chosen one), and the operation your arm of service carried out there */
 const BATS=window.NMLBAT||{};const battlesOf=w=>BATS[w.n]||[];
 const ROLEFB={snp:['inf'],mg:['inf'],lt:['inf'],sharp:['snp','inf'],mech:['arm','inf'],tank:['arm'],arm:['tank'],door:['air','para'],aa:['art'],mar:['inf'],para:['inf'],char:['cav'],arch:['inf']};
@@ -134,9 +137,9 @@ const seaDiv=d=>!!d&&(d.sea||['boat','ship','beach','cox'].includes(d.start)||['
 function battleWar(i,pickK){const w=WARS[i],BL=battlesOf(w);if(!BL.length)return w;
   let k=pickK!=null&&pickK>=0&&pickK<BL.length?pickK:-1;if(k<0){const pool=BL.map((b,j)=>j).filter(j=>!seaDiv(G.div)||coastal(BL[j]));const from=pool.length?pool:BL.map((b,j)=>j);k=from[Math.floor(Math.random()*from.length)]}const b=BL[k];
   const op=opFor(b,G.div&&G.div.id||'inf').split('|');
-  let geo=b.g||(window.NMLGEO||{})[b.n]||autoGeo(b,op.join(' '));const ps=(window.NMLPOS||{})[b.n];if(ps)geo+='|'+posGeo(geo,ps);else if(!/\bpos\b/.test(geo))geo+=autoPos(geo,op.join(' '));
+  let geo=b.g||(window.NMLGEO||{})[b.n]||autoGeo(b,op.join(' '));if(window.NMLLAND){try{const sc=NMLLAND.scenery(b,geo,w.t);if(sc)geo=geo?geo+'|'+sc:sc}catch(e){console.error(e)}}const ps=(window.NMLPOS||{})[b.n];if(ps)geo+='|'+posGeo(geo,ps);else if(!/\bpos\b/.test(geo))geo+=autoPos(geo,op.join(' '));
   if(G.div&&G.div._o)G.div=G.div._o;const inland=!coastal(b)&&!seaDiv(G.div);if(inland&&G.div&&G.div.intro==='carrier')G.div=Object.assign({},G.div,{tr:'From a real airfield behind the lines: walk out, climb in, start up and take off',_o:G.div});
-  return Object.assign({},w,{geo,inland,base:w,bi:k,battle:b,bn:b.n,by:b.y,p:b.p,d:b.d,t:b.t||w.t,tod:b.tod||w.tod,wx:b.wx===undefined?w.wx:b.wx,tac:b.tac||w.tac,opn:op[0],opo:op[1]||'Hold the line through three waves.'})}
+  const bw=Object.assign({},w,{geo,inland,base:w,bi:k,battle:b,bn:b.n,by:b.y,p:b.p,d:b.d,t:b.t||w.t,tod:b.tod||w.tod,wx:b.wx===undefined?w.wx:b.wx,tac:b.tac||w.tac,opn:op[0],opo:op[1]||'Hold the line through three waves.'});return window.NMLCHRON?NMLCHRON.apply(bw):bw}
 /* the named places of a battle: 'hill1:Little Round Top|ridge1:Cemetery Ridge|x,z:Name' resolved against the battle's ground */
 function geoFeat(geo,ref){const m=/^([a-z]+)(\d*)$/.exec(ref);if(!m)return null;let n=+(m[2]||1);for(const part of geo.split('|')){const t=part.trim().split(/\s+/),k=t[0],v=t.slice(1).map(Number);if(k!==m[1]&&!(m[1]==='river'&&k==='riverx'))continue;if(--n>0)continue;
     if(k==='ridge'||k==='steep')return[0,v[0]];if(k==='hill'||k==='town'||k==='woods'||k==='lake'||k==='marsh')return[v[0],v[1]];if(k==='wall'||k==='palisade')return[0,v[0]];
@@ -163,9 +166,16 @@ function autoGeo(b,op){const t=(b.n+' '+b.p+' '+b.d+' '+op).toLowerCase(),o=op.t
   if(has(/\bplains?\b|steppe|levelled|open ground|\bfield\b/)&&!g.some(x=>/ridge|hill|mtn|pass/.test(x)))g.push('flat .35');
   return g.join('|')}
 const yr=w=>w.battle?fmt(w.by):span(w);
+// the two sides, named by the army whose rifles they carry (where we know it)
+const NATION=[[/^(m16|m4|m14|garand|m1carbine|m1903|springfield|krag|thompson|sharps|rolling)/,'American'],[/^(smle|leemetford|lee|l1a1|enfield|martini|snider|brownbess|baker)/,'British'],[/^(k98|gew|g43|mauser|dreyse|g3|potsdam)/,'German'],
+  [/^(mosin|svt|ppsh|berdan|russianmusket)/,'Russian'],[/^(arisaka|murata|tanegashima)/,'Japanese'],[/^(lebel|mas|chassepot|gras|charleville)/,'French'],[/^carcano/,'Italian'],[/^(hanyang)/,'Chinese'],[/^jezail/,'Mysorean']];
+function sideName(w,t){const SN=window.NMLSIDES&&NMLSIDES.name(w,t);if(SN)return SN;const NG=window.NMLGUNS;if(!NG||w.era<2)return t?'The other side':'The usual side';const f=G.flip;G.flip=0;let a=null;try{a=NG.armsFor(w,t)}finally{G.flip=f}
+  const g=a&&a.r||'';for(const[re,n]of NATION)if(re.test(g))return n+(t?'':'');if(/^(ak|sks|svd|type56|akm)/.test(g))return w.s>=1946&&/Soviet|Afghan|Chechen|Hungarian/.test(w.n)?'Soviet':'Kalashnikov-armed side';return t?'The other side':'The usual side'}
 function chooseDiv(i){const w=WARS[i],L=G.divisionsFor(w),BL=battlesOf(w);if(lastWarSel!==i){battleSel=-1;lastWarSel=i}
   overlay(`<span class="yrs">${esc(span(w))} · ${esc(w.p)}</span><h2>Choose your division</h2><p>${esc(w.n)}. Each choice changes how you get to the battle, where you fight from and what you carry.</p>
    ${BL.length?`<label class="bsel">Battlefield <input id="bfind" type="search" placeholder="Search ${BL.length} battles: name, place or year" autocomplete="off"><select id="bsel"><option value="-1">Random battle</option>${BL.map((b,k)=>`<option value="${k}"${k===battleSel?' selected':''}>${esc(b.n)} · ${esc(fmt(b.y))}${coastal(b)?'':' · inland'}</option>`).join('')}</select></label><p class="bnote" id="bnote"></p>`:''}
+   <div class="mode" role="radiogroup" aria-label="How to play this war"><label><input type="radio" name="md" value="life" checked> <span><b>A life in this war</b>Join up, train, live in camp between battles and fight them one after another in the order they happened</span></label><label><input type="radio" name="md" value="one"> <span><b>One battle</b>Just the battlefield you pick</span></label></div>
+   <div class="mode" role="radiogroup" aria-label="Your side"><label><input type="radio" name="sd" value="0"${G.flip?'':' checked'}> <span><b>Fight for: ${esc(sideName(w,0))}</b>Against ${esc(sideName(w,1).replace(/^The /,"the "))}. ${w.era>=2?'Their uniform, helmet and weapons':'Their dress and arms'}</span></label><label><input type="radio" name="sd" value="1"${G.flip?' checked':''}> <span><b>Fight for: ${esc(sideName(w,1))}</b>Against ${esc(sideName(w,0).replace(/^The /,"the "))}. You wear their uniform and carry their weapons</span></label></div>
    <div class="divs">${L.map((d,k)=>`<button type="button" class="dv" data-k="${k}"><canvas class="pv" width="320" height="200" aria-hidden="true"></canvas><span class="db">${esc(d.b)}</span><b>${esc(d.n)}</b><span class="dd">${esc(d.d)}</span><small>${esc(d.tr)}<br>${esc(d.kit||d.wn)}</small></button>`).join('')}</div>
    <div class="row"><button class="ghost" id="back">Back to the timeline</button></div>`);
   const seaNote=()=>{const b=battleSel>=0?BL[battleSel]:null,inl=b&&!coastal(b);$('ovp').querySelectorAll('.dv').forEach(el=>{const d=L[+el.dataset.k],off=inl&&seaDiv(d);el.classList.toggle('off',off);el.disabled=off;el.title=off?'This battle was fought inland, away from the sea':''});
@@ -175,8 +185,9 @@ function chooseDiv(i){const w=WARS[i],L=G.divisionsFor(w),BL=battlesOf(w);if(las
      bs.innerHTML=`<option value="-1">${q?`${hits.length} match${hits.length===1?'':'es'} · random battle`:'Random battle'}</option>`+hits.map(([b,k])=>`<option value="${k}">${esc(b.n)} · ${esc(fmt(b.y))}${coastal(b)?'':' · inland'}</option>`).join('');
      const was=battleSel;if(q&&hits.length){bs.value=String(hits[0][1]);battleSel=hits[0][1]}else{bs.value='-1';battleSel=-1}seaNote();if(was!==battleSel){clearTimeout(pvT);pvT=setTimeout(()=>previews(w,L),250)}};
    seaNote()}
-  $('ovp').classList.add('wide');$('ovp').querySelector('.divs').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;stopPv();G.div=L[+b.dataset.k];$('ovp').classList.remove('wide');deploy(i)};
+  $('ovp').classList.add('wide');$('ovp').querySelector('.divs').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;stopPv();G.div=L[+b.dataset.k];const md=$('ovp').querySelector('input[name=md]:checked');LIFE=md&&md.value==='life'?newLife(i,battleSel):null;if(LIFE)LIFE.flip=G.flip;$('ovp').classList.remove('wide');deploy(i)};
   $('back').onclick=()=>{$('ovp').classList.remove('wide');hideOv();stopPv()};const f=$('ovp').querySelector('.dv');f&&f.focus();
+  $('ovp').querySelectorAll('input[name=sd]').forEach(r=>r.onchange=()=>{G.flip=+r.value;requestAnimationFrame(()=>previews(w,L))});
   requestAnimationFrame(()=>previews(w,L))}
 /* division previews: your soldier and kit in the war's own country, sky, weather and works; the hovered card turns slowly */
 let PV=null,pvRAF=0,pvT=0;const PVW=320,PVH=200;function stopPv(){cancelAnimationFrame(pvRAF);pvRAF=0}
@@ -199,37 +210,89 @@ function previews(w,L){const P0=pvInit();const pw=pvWar(w),S=pvScene(pw);const c
   const ry0=pw.era<=1?.55:-.45;cvs.forEach((c,k)=>{models.push(pvModel(pw,L[k]));props.push(window.NMLPV.divProps(S,L[k],pw));draw(k,ry0)});
   let hov=-1,t0=performance.now();document.querySelectorAll('#ovp .dv').forEach((b,k)=>{b.onmouseenter=b.onfocus=()=>{hov=k;t0=performance.now()};b.onmouseleave=b.onblur=()=>{if(hov===k){draw(k,ry0);hov=-1}}});
   stopPv();const loop=()=>{pvRAF=requestAnimationFrame(loop);if(!document.querySelector('#ovp .dv')){stopPv();return}if(hov<0)return;draw(hov,ry0+(performance.now()-t0)/1000*.7)};loop()}
-async function deploy(i,keepK){
-  AU.init();G.clearVehicles();cur=battleWar(i,keepK!=null?keepK:battleSel);state='loading';$('menu').classList.remove('on');hideOv();load('Travelling to '+(cur.battle?cur.p+', '+fmt(cur.by):fmt(cur.s)),.05);
+async function deploy(i,keepK){if(LIFE&&LIFE.flip!=null)G.flip=LIFE.flip;
+  AU.init();G.clearVehicles();if(LIFE)keepK=LIFE.ks[LIFE.idx];cur=battleWar(i,keepK!=null?keepK:battleSel);
+  if(LIFE&&!LIFE.front&&!(G.div&&(G.div.far||G.div.sea)))return campDay(i);const toFront=LIFE&&LIFE.front;if(LIFE)LIFE.front=false;state='loading';$('menu').classList.remove('on');hideOv();load('Travelling to '+(cur.battle?cur.p+', '+fmt(cur.by):fmt(cur.s)),.05);
   await G.build(cur,s=>load(s,{'Shaping the ground':.2,'Laying out the battlefield':.35,'Raising the terrain':.6,'Planting vegetation':.8,'Ready':1}[s]||.5));
   G.clearUnits();G.squads=[];G.battle={};picks.forEach(p=>G.world.remove(p.g));picks=[];
   const tac=cur.tac;let sx=0,sz=41;if(tac==='trench'){const t=G.L().trenches[0];sx=2;sz=G.trenchZ(t,2)-.72}else if(tac==='volley'){sx=1.2;sz=36}
   const ps=G.roleSpawn(cur,{x:sx,z:sz});G.spawnPlayer(ps.x,ps.z,0);G.setupAllies();G.setupVehicles(cur,{x:sx,z:sz});G.setupRole(cur,{x:sx,z:sz});
-  G.stats={shots:0,hits:0,kills:0,heads:0,long:0,t:0,waves:0};G.battle={wave:0};wavePause=6;
-  loaded();state='brief';$('hud').classList.add('on');$('hud').classList.add('dim');
+  G.stats={shots:0,hits:0,kills:0,heads:0,long:0,t:0,waves:0};LN.reset();LN.fought(cur);if(!LIFE)LN.session(cur);if(G.rank){if(LIFE){G.rank.use(LIFE);LIFE.l0=LN.learned()}else G.rank.off()}G.battle={wave:0};wavePause=6;
+  try{G.lifeWorld.dress()}catch(e){console.error(e)}
+  loaded();AU.ambient(cur.t,cur.tod,cur.wx,cur.era);$('hud').classList.add('on');
+  // in a life you were briefed in camp: arriving from the road goes straight into the arrival and the battle
+  if(toFront){start();if(LIFE&&LIFE.late){LIFE.late=0;P.stam=Math.min(P.stam==null?100:P.stam,45);setTimeout(()=>banner('Late to the line','You marched up on foot and arrive winded. Catch your breath.'),2500)}return}
+  state='brief';$('hud').classList.add('on');$('hud').classList.add('dim');
   AU.ambient(cur.t,cur.tod,cur.wx,cur.era);
   const E=ERAS[cur.era],W=(G.weap?G.weap():WEAPONS[G.pw()]),M=MELEE[G.pm()],D=G.div,post=P.ride&&P.ride.obj&&P.ride.obj.name;
-  overlay(`<span class="yrs">${esc(cur.n)} · ${esc(yr(cur))} · ${esc(cur.p)}</span><h2>${esc(cur.bn||cur.n)}</h2><p>${esc(cur.d)}</p>${cur.opn?`<h4>Your operation: ${esc(cur.opn)}</h4><p>${esc(cur.opo)}</p>`:''}
+  overlay(`<span class="yrs">${esc(cur.n)} · ${esc(yr(cur))} · ${esc(cur.p)}</span><h2>${esc(cur.bn||cur.n)}</h2>${LIFE?chapter(cur):''}<p>${esc(cur.d)}</p>${window.NMLCHRON?NMLCHRON.briefHTML(cur):''}${cur.opn?`<h4>Your operation: ${esc(cur.opn)}</h4><p>${esc(cur.opo)}</p>`:''}${LN.why(cur)}
    <h4>${esc(TACN[tac])}</h4><p>${esc(TACTIC[tac])}</p>
-   <dl class="kit">${D?`<dt>Division</dt><dd>${esc(D.b)} · ${esc(D.n)}</dd><dt>Transport</dt><dd>${esc(D.tr)}</dd>`:''}${post?`<dt>Your post</dt><dd>${esc(post[0].toUpperCase()+post.slice(1))}</dd>`:''}<dt>Weapon</dt><dd>${esc(W.n)}${W.mag>1?`, ${W.mag}-round`:''}${(()=>{const p=window.NMLRL&&NMLRL.plan(G.pgun,W,0,99,W.fov<30);return p&&p.rl?` — about ${Math.round(p.rl)} seconds to reload${p.rl>5?' (the real drill)':''}`:''})()}${W.burst?' · 3-round bursts':W.auto?' · selective fire':''}${E.w==='bow'?' — hold to draw, release to loose':''}</dd><dt>Sidearm</dt><dd>${esc(M.n)}</dd>${cur.era>=4?'<dt>Grenades</dt><dd>2 per wave</dd>':''}<dt>Objective</dt><dd>${cur.opo?esc(cur.opo.replace(/\.$/,''))+'. Three waves.':P.off?'Support the troops ashore through three waves':'Hold the line through three waves'}</dd><dt>Nearby</dt><dd>${esc(NEARBY[cur.era](cur))}</dd></dl>
-   <p class="keys"><kbd>WASD</kbd> move <kbd>Shift</kbd> sprint <kbd>Space</kbd> jump or climb <kbd>C</kbd> crouch <kbd>Z</kbd> prone <kbd>Q</kbd>/<kbd>E</kbd> lean <kbd>R</kbd> reload <kbd>1</kbd>/<kbd>2</kbd> weapons <kbd>F</kbd> melee${cur.era>=4?' <kbd>G</kbd> grenade':''} <kbd>E</kbd> man guns, ride and drive · right-click to aim${cur.era<=1?' or block':''}</p>
+   <dl class="kit">${D?`<dt>Division</dt><dd>${esc(D.b)} · ${esc(D.n)}</dd><dt>Transport</dt><dd>${esc(D.tr)}</dd>`:''}${post?`<dt>Your post</dt><dd>${esc(post[0].toUpperCase()+post.slice(1))}</dd>`:''}<dt>Weapon</dt><dd>${esc(W.n)}${W.mag>1?`, ${W.mag}-round`:''}${(()=>{const p=window.NMLRL&&NMLRL.plan(G.pgun,W,0,99,W.fov<30);return p&&p.rl?` — about ${Math.round(p.rl)} seconds to reload${p.rl>5?' (the real drill)':''}`:''})()}${W.burst?' · 3-round bursts':W.auto?' · selective fire':''}${E.w==='bow'?' — hold to draw, release to loose':''}</dd><dt>Sidearm</dt><dd>${esc(M.n)}</dd>${cur.era>=4?'<dt>Grenades</dt><dd>2 per wave</dd>':''}${G.drone.kinds(cur).length?`<dt>Drones</dt><dd>${esc(G.drone.names(cur).join(', '))}: press ${esc(G.keyName('drone'))}</dd>`:''}<dt>Objective</dt><dd>${cur.opo?esc(cur.opo.replace(/\.$/,''))+'. Three waves.':P.off?'Support the troops ashore through three waves':'Hold the line through three waves'}</dd><dt>Nearby</dt><dd>${esc(NEARBY[cur.era](cur))}</dd></dl>
+   <p class="keys"><kbd>WASD</kbd> move <kbd>Shift</kbd> sprint <kbd>Space</kbd> jump or climb <kbd>C</kbd> crouch <kbd>Z</kbd> prone <kbd>Q</kbd>/<kbd>E</kbd> lean <kbd>R</kbd> reload <kbd>1</kbd>/<kbd>2</kbd> weapons <kbd>T</kbd> melee <kbd>F</kbd> aim${cur.era>=4?' <kbd>G</kbd> grenade':''} <kbd>E</kbd> man guns, ride and drive · right-click to aim${cur.era<=1?' or block':''}</p>
    <div class="row"><button id="go">Deploy</button><button class="ghost" id="back">Back to the timeline</button></div>`);
-  $('go').onclick=start;$('back').onclick=toMenu;$('go').focus();
+  $('go').onclick=start;$('back').onclick=()=>LIFE&&(LIFE.idx>0||LIFE.t>0)?leave(()=>{hideOv();start()}):(LIFE=null,toMenu());$('go').focus();
 }
 function lock(){try{const r=G.R.domElement.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}}
 function start(){AU.init();hideOv();lock();state='intro';$('hud').classList.add('dim');$('lb').classList.add('on');
-  const cap=G.startIntro(cur,{x:P.x,z:P.z},()=>{$('icap').className='';$('lb').classList.remove('on');state='play';$('hud').classList.remove('dim');introT=0;G.U.fade.value=1;
+  const cap=G.startIntro(cur,{x:P.x,z:P.z},()=>{$('icap').className='';$('lb').classList.remove('on');state='play';$('hud').classList.remove('dim');introT=G._seamless?2:0;G.U.fade.value=G._seamless?0:1;G._seamless=0;
     const c=$('card');c.innerHTML=`<b>${esc(cur.bn||cur.n)}</b><span>${esc(cur.opn?cur.opn+' · ':'')}${esc(cur.p)}</span><small>${esc(yr(cur))}</small>`;c.className='show'});
   const ic=$('icap');ic.querySelector('b').textContent=cap[0];ic.querySelector('span').textContent=cap[1];ic.querySelector('em').textContent=`${cur.p} · ${cur.battle?fmt(cur.by):fmt(cur.s)}`;ic.className='show'}
-function pauseMenu(){state='pause';overlay(`<h2>Paused</h2><p>${esc(cur.bn||cur.n)}${cur.opn?' · '+esc(cur.opn):''} · wave ${Math.max(1,G.battle.wave||1)} of 3</p><div class="row"><button id="res">Resume</button><button class="ghost" id="set">Settings</button><button class="ghost" id="back">Retreat to the timeline</button></div>`);
-  $('res').onclick=()=>{hideOv();state='play';lock()};$('set').onclick=()=>settings('pause');$('back').onclick=toMenu}
-function end(win){state='end';G.muteVehicles();if(document.pointerLockElement)document.exitPointerLock();const s=G.stats,acc=s.shots?Math.round(s.hits/s.shots*100)+'%':'—',m=Math.floor(s.t/60),sec=String(Math.floor(s.t%60)).padStart(2,'0');
+function pauseMenu(){state='pause';overlay(`<h2>Paused</h2><p>${esc(cur.bn||cur.n)}${cur.opn?' · '+esc(cur.opn):''} · wave ${Math.max(1,G.battle.wave||1)} of 3</p><div class="row"><button id="res">Resume</button><button class="ghost" id="set">Settings</button><button class="ghost" id="jnl">Field journal</button><button class="ghost" id="back">Retreat to the timeline</button></div>`);
+  $('res').onclick=()=>{hideOv();state='play';lock()};$('set').onclick=()=>settings('pause');$('jnl').onclick=()=>LN.journal(pauseMenu);$('back').onclick=()=>leave(pauseMenu)}
+function end(win){if(LIFE)return lifeEnd(win);state='end';G.drone.abort();G.muteVehicles();if(document.pointerLockElement)document.exitPointerLock();const s=G.stats,acc=s.shots?Math.round(s.hits/s.shots*100)+'%':'—',m=Math.floor(s.t/60),sec=String(Math.floor(s.t%60)).padStart(2,'0');
   overlay(`<span class="yrs">${esc(cur.bn?cur.bn+' · '+cur.n:cur.n)} · ${esc(yr(cur))}</span><h2>${win?(cur.opn?'Operation complete':'The line held'):'Killed in action'}</h2>${cur.opn?`<p>${esc(cur.opn)}</p>`:''}<p>${win?'All three waves were driven back.':`You fell during wave ${Math.max(1,G.battle.wave)} of 3.`}</p>
-  <div class="stats"><div><b>${s.kills}</b><span>Enemies downed</span></div><div><b>${s.heads}</b><span>Headshots</span></div><div><b>${acc}</b><span>Accuracy</span></div><div><b>${s.long?Math.round(s.long)+' m':'—'}</b><span>Longest kill</span></div><div><b>${win?3:Math.max(0,G.battle.wave-1)}</b><span>Waves held</span></div><div><b>${m}:${sec}</b><span>Time in the field</span></div></div>
+  <div class="stats"><div><b>${s.kills}</b><span>Enemies downed</span></div><div><b>${s.heads}</b><span>Headshots</span></div><div><b>${acc}</b><span>Accuracy</span></div><div><b>${s.long?Math.round(s.long)+' m':'—'}</b><span>Longest kill</span></div><div><b>${win?3:Math.max(0,G.battle.wave-1)}</b><span>Waves held</span></div><div><b>${m}:${sec}</b><span>Time in the field</span></div></div>${LN.after(cur)}<div id="qz"></div>
   <div class="row"><button id="again">Fight again</button>${cur.battle?'<button class="ghost" id="nextb">Another battle</button>':''}<button class="ghost" id="back">Back to the timeline</button></div>`);
-  const wi=WARS.indexOf(cur.base||cur);$('again').onclick=()=>deploy(wi,cur.bi);if($('nextb'))$('nextb').onclick=()=>deploy(wi,-1);$('back').onclick=toMenu}
-async function toMenu(){hideOv();if(document.pointerLockElement)document.exitPointerLock();$('hud').classList.remove('on');AU.stopAmbient();state='loading';load('Returning to the timeline',.3);await backdrop(menuWar||WARS[0]);loaded();state='menu';$('menu').classList.add('on')}
+  $('ov').scrollTop=0;$('qz').appendChild(LN.quiz(cur));const wi=WARS.indexOf(cur.base||cur);$('again').onclick=()=>deploy(wi,cur.bi);if($('nextb'))$('nextb').onclick=()=>deploy(wi,-1);$('back').onclick=()=>leave(()=>end(win))}
+async function toMenu(){G.drone.abort();hideOv();if(document.pointerLockElement)document.exitPointerLock();$('hud').classList.remove('on');AU.stopAmbient();state='loading';load('Returning to the timeline',.3);await backdrop(menuWar||WARS[0]);loaded();state='menu';$('menu').classList.add('on')}
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&state==='play'&&P.alive)pauseMenu()});
+
+/* ---------------- a life in the war: join up, camp, battle after battle in the order they were fought ---------------- */
+const LD=window.NMLLIFE;
+function newLife(i,sel){const w=WARS[i],BL=battlesOf(w);let order=BL.map((b,k)=>k).filter(k=>!seaDiv(G.div)||coastal(BL[k])).sort((a,b)=>BL[a].y-BL[b].y||a-b);
+  let st=sel>=0?order.indexOf(sel):0;if(st<0)st=0;let rest=order.slice(st);
+  // one soldier's war: up to eight of its battles, spread from the one you start at to the end, in the order they were fought
+  if(rest.length>8){const pk=[rest[0]];for(let j=1;j<8;j++)pk.push(rest[Math.round(j*(rest.length-1)/7)]);rest=[...new Set(pk)]}const ks=rest.length?rest:[-1];LN.session(w);return{i,ks,idx:0,t:0,log:[]}}
+const served=()=>((LIFE?LIFE.t:0)+(G.stats&&!G.stats._c?G.stats.t||0:0))/60;
+function chapter(c){const e=c.era,L=LIFE,n=L.ks.length,BL=battlesOf(c.base||c);let h=`<p class="note">Chapter ${L.idx+1} of ${n}${n>1?` · ${n-L.idx-1} more battle${n-L.idx-1===1?'':'s'} after this one`:''}</p>`;
+  if(L.idx===0){const j=LD.JOIN[e];h+=`<h4>${esc(j[0])}</h4><p>${esc(j[1])}</p><h4>Training</h4><p>${esc(j[2])}</p>`}
+  else{const p=L.log[L.log.length-1],ev=LD.pick(LD.BETWEEN,e),b=ev[Math.floor(Math.random()*ev.length)];
+    const mid=BL.filter(x=>p&&x.y>=(p.y||0)&&x.y<=(c.by||0)&&x.n!==p.n&&x.n!==c.bn&&!L.ks.some(k=>BL[k]===x)).slice(0,3);
+    h+=`<h4>${p?esc(p.n)+' to '+esc(c.bn||c.n):'The war goes on'}</h4>${b?`<p><b>${esc(b[2])}.</b> ${esc(b[3])}</p>`:''}${mid.length?`<p>Elsewhere in the war: ${mid.map(x=>esc(x.n)+' ('+esc(fmt(x.y))+')').join(', ')}.</p>`:''}`}
+  return h+(G.battle&&G.battle.camp?`<p><b>The day begins with reveille in a camp far behind the line.</b> Live the day as a soldier did: get dressed, wash, fall in for roll call, eat breakfast, clean your weapon for inspection, draw ammunition and rations, and get your orders. Then board the ${esc(rideName())} to the front. Your duties are listed on the right. Hold still while you do each one, and press ${esc(G.keyName('leanR'))} to use things and talk to people. Each teaches you something.</p>`:'')}
+const rideName=()=>{const k=G.lifeWorld.rideKind();if(G.rideName&&G.rideName[k])return G.rideName[k].replace(/^the /,'');return k==='truck'?'truck':k==='wagon'?'wagon':'column'};
+function moveUp(){const B=G.battle;if(!B||!B.camp||state!=='play'||G.lifeWorld.riding())return;
+  {const why=G.routine&&G.routine.on()&&G.routine.blocker();if(why){banner('Not yet',why);return}}
+  if(!G.lifeWorld.ate()){banner('Breakfast first','Nobody knows when the next hot meal will come. Eat at the cook fire before you go.');return}
+  const k=G.lifeWorld.rideKind();banner(k==='march'?'On the march':'Climbing aboard',k==='march'?'The column sets off for the front.':({bus:'You step up onto the rear platform and find a place on the bench in the lower saloon.',huey:'You duck under the turning rotor and sit on the cabin floor by the open door.',mrap:'You climb the steps at the back and squeeze onto a seat inside the armoured hull.'})[k]||'You climb up over the tailgate and find a place on the bench.');
+  G.lifeWorld.ride(()=>{if(!LIFE||state!=='play')return;LIFE.t+=G.stats.t||0;LIFE.front=true;deploy(LIFE.i)})}
+// the morning of a battle: a separate camp far behind the line, your own tent, breakfast, then the ride to the front
+async function campDay(i){state='loading';$('menu').classList.remove('on');hideOv();load('Behind the line, '+(cur.battle?fmt(cur.by):fmt(cur.s)),.05);
+  const cw=Object.assign({},cur,{camp:true,geo:null,inland:true,tod:'dawn'});
+  await G.build(cw,s=>load(s,{'Shaping the ground':.2,'Laying out the battlefield':.35,'Raising the terrain':.6,'Planting vegetation':.8,'Ready':1}[s]||.5));G.war=cur;
+  G.clearUnits();G.squads=[];G.battle={wave:0,camp:true};picks.forEach(p=>G.world.remove(p.g));picks=[];G.spawnPlayer(0,40,0);
+  G.stats={shots:0,hits:0,kills:0,heads:0,long:0,t:0,waves:0};LN.reset();LN.fought(cur);if(G.rank&&LIFE)G.rank.use(LIFE);
+  let bed={x:0,z:10,yaw:Math.PI};try{bed=G.lifeWorld.camp({onBreakfast:()=>!(G.routine&&G.routine.on())&&banner('Fed','Now find the '+rideName()+' on the road out of camp. Press '+G.keyName('leanR')+' beside it, or press Enter.'),onBoard:moveUp});G.lifeWorld.onMissed(()=>{if(!LIFE||state!=='play'||!G.battle||!G.battle.camp)return;banner('You missed it','You go up to the front on foot, late, with the stragglers. The sergeant will have words.');LIFE.late=1;setTimeout(()=>{if(LIFE&&state==='play'&&G.battle&&G.battle.camp){LIFE.t+=G.stats.t||0;LIFE.front=true;deploy(LIFE.i)}},4500)})}catch(e){console.error(e)}
+  G.spawnPlayer(bed.x,bed.z,bed.yaw);P.y=G.floorAt(P.x,P.z,G.H(P.x,P.z)+1);try{G.routine&&G.routine.start()}catch(e){console.error(e)}
+  loaded();state='brief';$('hud').classList.add('on');$('hud').classList.add('dim');AU.ambient(cur.t,'dawn',cur.wx,cur.era);
+  const D=G.div;overlay(`<span class="yrs">${esc(cur.n)} · ${esc(yr(cur))} · ${esc(cur.p)}</span><h2>${esc(cur.bn||cur.n)}</h2>${chapter(cur)}${cur.opn?`<h4>Today: ${esc(cur.opn)}</h4><p>${esc(cur.opo)}</p>`:''}${LN.why(cur)}
+   <dl class="kit">${D?`<dt>Division</dt><dd>${esc(D.b)} · ${esc(D.n)}</dd>`:''}<dt>Morning</dt><dd>Wake up, eat, then ride to the front</dd><dt>Front</dt><dd>${esc(cur.p)}, many kilometres away</dd></dl>
+   <div class="row"><button id="go">Wake up</button><button class="ghost" id="back">Back to the timeline</button></div>`);
+  $('go').onclick=()=>{AU.init();hideOv();lock();state='play';$('hud').classList.remove('dim');introT=0;G.U.fade.value=1;if(G.routine&&G.routine.on())G.routine.wake();else banner('Morning','You wake in your tent. Breakfast is at the cook fire.')};
+  $('back').onclick=()=>LIFE&&(LIFE.idx>0||LIFE.t>0)?leave(()=>campDay(i)):(LIFE=null,toMenu());$('go').focus()}
+function lifeEnd(win){state='end';G.drone.abort();G.muteVehicles();if(document.pointerLockElement)document.exitPointerLock();const L=LIFE,s=G.stats;
+  if(!s._c){s._c=1;L.t+=s.t;L.log.push({n:cur.bn||cur.n,y:cur.by,win,kills:s.kills});if(G.rank){L.promo=G.rank.award(s,win,LN.learned()-(L.l0||0))}else L.promo=null}
+  const nk=L.ks[L.idx+1],BL=battlesOf(cur.base||cur),nb=nk!=null&&nk>=0?BL[nk]:null,wi=WARS.indexOf(cur.base||cur),min=Math.round(L.t/60);
+  const rec=L.log.map(r=>`<li><em>${esc(r.y!=null?fmt(r.y):'')}</em><span>${esc(r.n)}<small>${r.win?'Survived':'Killed in action'}${r.kills?' · '+r.kills+' enemies downed':''}</small></span></li>`).join('');
+  overlay(`<span class="yrs">${esc(cur.bn?cur.bn+' · '+cur.n:cur.n)} · ${esc(yr(cur))}</span><h2>${win?'You came through':'Killed in action'}</h2>
+   <p>${win?(nb?'Your unit is pulled back. The next fight comes soon enough.':'The war is over for you. You have lived through every battle in this archive.'):'Your life in this war ends here, as so many did.'}</p>
+   ${cur.battle&&cur.d&&cur.d.indexOf(cur.bn+', ')!==0?`<h4>What happened here</h4><p>${esc(cur.d)}</p>`:''}${LN.after(cur)}
+   ${L.promo?(L.promo.promoted!=null?`<h4>Promoted: ${esc(G.rank.name(L.promo.promoted))}</h4><p>For what you did here you are promoted from ${esc(G.rank.name(L.promo.from))} to ${esc(G.rank.name(L.promo.promoted))} (+${L.promo.gain} experience). ${esc(G.rank.duty(L.promo.promoted))}${G.rank.tier()>=1?' Press '+esc(G.keyName('order'))+' in battle to order your men.':''}</p>`:`<p class="note">${esc(G.rank.name())} · +${L.promo.gain} experience${G.rank.next()?' · '+(G.rank.next()[1]-G.rank.state().xp)+' more to '+esc(G.rank.next()[0]):''}</p>`):''}
+   <h4>Your service</h4><p>${L.log.length} battle${L.log.length===1?'':'s'} · ${min} minute${min===1?'':'s'} served · ${LN.learned()} things learned</p><ol class="blist">${rec}</ol><div id="qz"></div>
+   <div class="row">${win&&nb?`<button id="lnx">Carry on: ${esc(nb.n)}, ${esc(fmt(nb.y))}</button>`:`<button id="lnw">Live another life in this war</button>`}<button class="ghost" id="back">Leave the war</button></div>`);
+  $('ov').scrollTop=0;$('qz').appendChild(LN.quiz(cur));
+  if($('lnx'))$('lnx').onclick=()=>{L.idx++;deploy(wi)};if($('lnw'))$('lnw').onclick=()=>{LIFE=newLife(wi,-1);deploy(wi)};$('back').onclick=()=>leave(()=>lifeEnd(win))}
+function leave(back){LN.gate({w:cur,min:served(),onLeave:()=>{LIFE=null;toMenu()},onStay:back})}
 
 /* ---------------- events from the simulation ---------------- */
 G.onKill=(u,src,zone)=>{
@@ -285,7 +348,7 @@ function hud(dt){
   $('nade').innerHTML=gw;
   // objective
   const B=G.battle,left=G.enemiesLeft();
-  $('ow').textContent=B.wave?`Wave ${B.wave} of 3`:'Hold the line';
+  $('ow').textContent=B.wave?`Wave ${B.wave} of 3`:'Hold the line';if(B.camp){$('ow').textContent=G.lifeWorld.riding()?'On the road to the front':'In camp'+(G.routine&&G.routine.on()?' · '+G.routine.clock():'');if(G.routine&&G.routine.on()&&!G.lifeWorld.riding()){$('oi').textContent=G.routine.hud()}else $('oi').textContent=G.lifeWorld.riding()?'':G.lifeWorld.ate()?`${rideName()==='column'?'Fall in with the column':'Board the '+rideName()} on the road out of camp, or press Enter`:`Eat breakfast at the cook fire · ${G.keyName('leanR')}: look at things and talk to people`;}else
   $('oi').textContent=B.wave?(left?`${left} enem${left===1?'y':'ies'} on the field`:(B.wave<3?`Next wave in ${Math.ceil(Math.max(0,wavePause))} s`:'')):`Enemy approaching in ${Math.ceil(Math.max(0,wavePause))} s`;
   // prompt
   let pr=G.prompt||'';if(pr){}else if(R){}else if(P.bandT>0)pr='Dressing the wound…';else if(P.bleed>0)pr=(P.band>0?'Bleeding — press X to bandage ('+P.band+' left)':'Bleeding — no dressings left: find an ammo crate');else if(P.mag===0&&P.res>0&&!mel&&st==='ready'&&W.type!=='bow')pr='Press R to reload';else if(P.mag===0&&P.res===0&&!mel&&W.type!=='bow')pr='Out of ammunition — switch to '+P.melee.n.toLowerCase();
@@ -334,11 +397,11 @@ function loop(now){
     G.stats.t+=dt;introT+=dt;G.U.fade.value=Math.max(0,1-introT/1.2);if(introT>6)$('card').className='';
     G.updatePlayer(dt);G.updateUnits(dt);G.updateVehicles(dt);G.updateBattle(dt);G.updateFX(dt);updatePicks(dt);ambience(dt);
     const B=G.battle;
-    if(B.wave===0){wavePause-=dt;if(wavePause<=0){G.startWave(1);waveBanner(1)}}
+    if(B.wave===0){if(!B.camp){wavePause-=dt;if(wavePause<=0){G.startWave(1);waveBanner(1)}}}
     else if(G.enemiesLeft()===0&&state==='play'&&P.alive){if(B.wave>=3){if(!B.done){B.done=1;banner('Victory','The enemy has been driven from the field',3);setTimeout(()=>{if(state==='play')end(true)},3200)}}
       else{if(!B.clear){B.clear=1;wavePause=10;G.stats.waves=B.wave;banner(`Wave ${B.wave} repelled`,'Resupplying. Reinforcements are moving up.');P.res=Math.max(P.res,(G.weap?G.weap():WEAPONS[G.pw()]).res);if(cur.era>=4)P.gren=Math.max(P.gren,2);P.hp=Math.min(100,P.hp+30)}
         wavePause-=dt;if(wavePause<=0){B.clear=0;G.startWave(B.wave+1);waveBanner(B.wave)}}}
-    hud(dt);
+    hud(dt);LN.tick(dt,cur);
   }else if(state==='intro'){G.time+=dt;G.windU.value=G.time;G.updateFoam&&G.updateFoam(G.time);G.updateUnits(dt);G.updateIntro(dt);G.updateFX(dt);ambience(dt)
   }else if(state==='menu'||state==='brief'){
     if(state==='menu'){G.time+=0;menuT+=dt;G.updateUnits(dt*.9);G.updateFX(dt);camA+=dt*.025;const r=16;G.cam.position.set(Math.sin(camA)*r,G.H(Math.sin(camA)*r,40-Math.cos(camA)*4)+2.4+Math.sin(menuT*.3)*.4,40-Math.cos(camA)*4+2);G.cam.rotation.set(-.05,Math.PI*0+Math.sin(camA*.7)*.6,0);G.cam.fov=60;G.cam.updateProjectionMatrix();AU.listener(G.cam.position.x,2,G.cam.position.z,0)}
@@ -363,10 +426,14 @@ function dispatchKey(code,e0){const e={code,repeat:e0.repeat,preventDefault:()=>
   if(state==='intro'&&!G.introPlay){if(['Space','Enter','Escape'].includes(e.code)){e.preventDefault();G.skipIntro()}return}
   if(state==='intro'&&G.introPlay&&!G.carrier&&(e.code==='Escape'||e.code==='Space')){e.preventDefault();G.skipIntro();return}
   if(state!=='play'&&!G.introPlay){if(e.code==='Escape'&&state==='pause'){hideOv();state='play';lock()}return}
+  if(e.code==='Enter'&&!e.repeat&&state==='play'&&G.battle&&G.battle.camp){moveUp();return}
   if(e.code==='KeyE'&&!e.repeat&&G.interact()){G.keys.KeyE=false;return}
   G.keys[e.code]=true;
-  const a={KeyR:'reload',Digit1:'slot0',Digit2:'slot1',KeyG:'grenade',KeyF:'melee',KeyC:'crouch',KeyZ:'prone',ControlLeft:'crouch',KeyX:'bandage'}[e.code];if(a&&!e.repeat)G.playerAction(a);
-  if(e.code==='KeyV'&&!e.repeat)G.playerAction('fmode');
+  const a={KeyR:'reload',Digit1:'slot0',Digit2:'slot1',KeyG:'grenade',KeyT:'melee',KeyC:'crouch',KeyZ:'prone',ControlLeft:'crouch',KeyX:'bandage'}[e.code];if(a&&!e.repeat)G.playerAction(a);
+  if((e.code==='Tab'||e.code==='KeyV')&&!e.repeat)G.playerAction('fmode');
+  // F: aim down the sights, or look through the scope, until pressed again (on foot only: in aircraft F is the missile key)
+  if(e.code==='KeyF'&&!e.repeat&&!P.ride&&!G.plf&&!(G.fpAnim&&G.fpAnim.busy()))G.mouse.r=!G.mouse.r;
+  if(e.code==='KeyY'&&!e.repeat&&G.rank)G.rank.cmd();
   if(['Space','ArrowUp','ArrowDown','Tab'].includes(e.code))e.preventDefault();
 }
 addEventListener('keyup',e=>{for(const c of mapKey(e.code))G.keys[c]=false});
@@ -375,7 +442,8 @@ addEventListener('mousedown',e=>{if(state==='intro'&&!document.pointerLockElemen
 addEventListener('mouseup',e=>{if(e.button===0)G.mouse.l=false;if(e.button===2&&G.set.adsHold)G.mouse.r=false});
 addEventListener('contextmenu',e=>{if(state==='play')e.preventDefault()});
 addEventListener('wheel',e=>{if(state==='play')G.playerAction('swap')},{passive:true});
-addEventListener('mousemove',e=>{if(!document.pointerLockElement)return;if(state==='play'||G.introPlay)G.look(e.movementX,e.movementY);else if(state==='intro')G.introLook(e.movementX,e.movementY)});
-window.NML={pick:i=>chooseDiv(i),deploy:(i,k)=>deploy(i,k),div:(i,id,k)=>{G.div=G.divisionsFor(WARS[i]).find(d=>d.id===id)||null;return deploy(i,k)},battles:i=>battlesOf(WARS[i]).map(b=>b.n),cur:()=>cur,divs:i=>G.divisionsFor(WARS[i]).map(d=>d.id+':'+d.b+':'+d.n),start:()=>start(),wars:WARS,G,state:()=>state};
+addEventListener('mousemove',e=>{if(!document.pointerLockElement)return;if(state==='play'&&G.drill&&G.drill.mouse(e.movementX))return;if(state==='play'&&G.fpAnim&&G.fpAnim.mouse(e.movementX,e.movementY))return;if(state==='play'||G.introPlay)G.look(e.movementX,e.movementY);else if(state==='intro')G.introLook(e.movementX,e.movementY)});
+LN.init({overlay:h=>{$('ovp').classList.remove('wide');overlay(h)},hide:hideOv,esc,fmt,span,battlesOf,choose:i=>chooseDiv(i)});
+window.NML={life:(i,id,sel,xp)=>{G.div=G.divisionsFor(WARS[i]).find(d=>d.id===id)||null;LIFE=newLife(i,sel==null?-1:sel);if(xp)LIFE.rank={xp,rk:0,on:true};return deploy(i)},lifeState:()=>LIFE,lifeEnd:w=>end(w),leave:()=>leave(()=>{}),moveUp:()=>moveUp(),pick:i=>chooseDiv(i),deploy:(i,k)=>deploy(i,k),div:(i,id,k)=>{G.div=G.divisionsFor(WARS[i]).find(d=>d.id===id)||null;return deploy(i,k)},battles:i=>battlesOf(WARS[i]).map(b=>b.n),cur:()=>cur,divs:i=>G.divisionsFor(WARS[i]).map(d=>d.id+':'+d.b+':'+d.n),start:()=>start(),wars:WARS,G,state:()=>state};
 boot().catch(err=>{console.error(err);$('ldt').textContent='Something went wrong while loading: '+err.message});
 })();

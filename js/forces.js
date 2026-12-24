@@ -148,17 +148,92 @@ function rowboat(){const g=grp(),wd=M(0x5a4a34,{map:A.tex.wood}),dk=M(0x3a2e20,{
 function lcvp(dark){const g=grp(),c=M(dark?0x4a5040:0x5a6a6a,{map:A.tex.metal,r:.65,m:.35,side:DS}),wd=M(0x5a4a34,{map:A.tex.wood});
   box(3.2,.2,10.4,c,g,0,-.2,0);for(const s of[-1,1])box(.12,1.9,10.4,c,g,s*1.6,.75,0);box(3.2,2.3,.12,c,g,0,.95,-5.2);box(1.3,.6,1.2,c,g,0,2.25,-4.7);
   const ramp=grp();ramp.position.set(0,-.1,5.2);g.add(ramp);box(3.2,2.1,.14,c,ramp,0,1.05,0);box(3.2,.06,.4,wd,ramp,0,.2,-.15);A.shade(g);return{g,ramp,L:10.4,Bm:3.2,deck:-.08}}
-function airframe(type){const g=grp(),era=G.war.era,col=type==='bomber'?0x5a6048:era>=6?0x6a7078:0x4b5131,c=M(col,{map:A.tex.metal,r:.55,m:.35,side:DS}),
-  dk=M(0x1a1a1a,{r:.8}),gl=M(0x2b3a44,{r:.1,m:.6}),props=[];
-  box(2.6,.12,18,c,g,0,-1.1,0);box(2.6,.12,18,c,g,0,1.2,0);box(.08,2.4,18,c,g,-1.3,.05,0);box(2.6,2.4,.1,c,g,0,.05,-9);
-  const d0=type==='bomber'?-4.4:-6.2,d1=type==='bomber'?-1.6:-4.2;box(.08,2.4,d0+9,c,g,1.3,.05,(-9+d0)/2);box(.08,2.4,9-d1,c,g,1.3,.05,(d1+9)/2);
-  if(type==='bomber')box(.08,.75,d1-d0,c,g,1.3,-.78,(d0+d1)/2);
-  A.mesh(new THREE.SphereGeometry(1,14,10),type==='bomber'?gl:c,g,0,0,9.1).scale.set(1.3,1.2,2);A.mesh(new THREE.SphereGeometry(1,10,8),gl,g,0,.9,8.6).scale.set(.9,.5,1.1);
+/* ---------- transport and bomber fuselages, outside and in ----------
+   A rounded hull (outer skin and an inner lining 5 cm inside it) with real openings: the jump door or the waist gun window, and
+   cabin windows with glass. Inside, frames every half metre and stringers along the walls, a floor with tread strips, troop seats
+   along both sides (aluminium bucket seats in the 1940s, red nylon webbing later), bulkheads fore and aft with a door to the flight
+   deck, extinguisher, first-aid box and lamps. The bomber's waist has ammunition boxes, oxygen bottles and the ball-turret housing,
+   and a bulkhead hides the wing spar that runs through the hull ahead of it. */
+const HULL={a:1.32,b:1.2,cy:.05,r:.5};
+// the outline of a rounded-rectangle section, counter-clockwise from the bottom middle, inset by d
+function hullSec(d,extraY){const a=HULL.a-d,b=HULL.b-d,r=HULL.r-d,cy=HULL.cy,pts=[],arc=(cx,cyc,a0,a1)=>{for(let i=1;i<=16;i++){const t=a0+(a1-a0)*i/16;pts.push([cx+Math.cos(t)*r,cyc+Math.sin(t)*r])}};
+  const ys=[];for(let y=-(b-r);y<(b-r)-1e-6;y+=.1)ys.push(y);(extraY||[]).forEach(v=>{const y=v-cy;if(y>-(b-r)&&y<b-r)ys.push(y)});ys.sort((p,q)=>p-q);
+  for(let x=0;x<a-r-1e-6;x+=.2)pts.push([x,cy-b]);pts.push([a-r,cy-b]);arc(a-r,cy-(b-r),-PI/2,0);ys.forEach(y=>pts.push([a,cy+y]));pts.push([a,cy+b-r]);arc(a-r,cy+(b-r),0,PI/2);
+  for(let x=a-r-.2;x>-(a-r)+1e-6;x-=.2)pts.push([x,cy+b]);pts.push([-(a-r),cy+b]);arc(-(a-r),cy+(b-r),PI/2,PI);ys.slice().reverse().forEach(y=>pts.push([-a,cy+y]));pts.push([-a,cy-(b-r)]);arc(-(a-r),cy-(b-r),PI,PI*1.5);
+  for(let x=-(a-r)+.2;x<-1e-6;x+=.2)pts.push([x,cy-b]);return pts}
+// where the wall is at height y on one side
+function hullX(y,d=0){const a=HULL.a-d,b=HULL.b-d,r=HULL.r-d,dy=Math.abs(y-HULL.cy)-(b-r);return dy<=0?a:a-r+Math.sqrt(Math.max(0,r*r-dy*dy))}
+function hullShell(d,z0,z1,holes,mat,extraZ,extraY){const S=hullSec(d,extraY),n=S.length,zs=[];for(let z=z0;z<z1-1e-6;z+=.2)zs.push(z);zs.push(z1);(extraZ||[]).forEach(z=>{if(z>z0&&z<z1)zs.push(z)});zs.sort((p,q)=>p-q);
+  const pos=[],uv=[],idx=[];for(const z of zs)for(let i=0;i<=n;i++){const p=S[i%n];pos.push(p[0],p[1],z);uv.push(i/n*8,z)}
+  const R=n+1;for(let j=0;j<zs.length-1;j++)for(let i=0;i<n;i++){const p=S[i],q=S[(i+1)%n],cx=(p[0]+q[0])/2,cyy=(p[1]+q[1])/2,cz=(zs[j]+zs[j+1])/2;
+    if(holes.some(h=>Math.sign(cx)===h.s&&Math.abs(cx)>.6&&cz>h.z0&&cz<h.z1&&cyy>h.y0&&cyy<h.y1))continue;const A0=j*R+i,B0=A0+R;idx.push(A0,A0+1,B0,A0+1,B0+1,B0)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return new THREE.Mesh(g,mat)}
+// a frame round an opening, bridging skin and lining so the cut never shows
+function holeFrame(h,m,p){const t=.07,dep=.09;const xs=y=>h.s*(hullX(y)-.025);
+  for(let y=h.y0;y<h.y1-1e-6;y+=.1){const y2=Math.min(h.y1,y+.1),ym=(y+y2)/2;for(const z of[h.z0,h.z1]){const b=box(dep,y2-y+.01,t,m,p,xs(ym),ym,z)}}
+  for(const y of[h.y0,h.y1])box(dep,t,h.z1-h.z0+t,m,p,xs(y),y,(h.z0+h.z1)/2)}
+function cabinTex(col,quilt){const T=canvasTex(512,512),x=T.c,W=512;x.fillStyle=col;x.fillRect(0,0,W,W);
+  for(let i=0;i<1400;i++){x.fillStyle=Math.random()<.5?'rgba(255,255,255,.035)':'rgba(0,0,0,.05)';x.fillRect(Math.random()*W,Math.random()*W,2+Math.random()*8,1+Math.random()*3)}
+  if(quilt){x.strokeStyle='rgba(0,0,0,.25)';x.lineWidth=2;for(let i=0;i<=W;i+=64){x.beginPath();x.moveTo(i,0);x.lineTo(i,W);x.stroke();x.beginPath();x.moveTo(0,i);x.lineTo(W,i);x.stroke()}
+    for(let i=0;i<W;i+=64)for(let j=0;j<W;j+=64){const g=x.createRadialGradient(i+32,j+32,4,i+32,j+32,40);g.addColorStop(0,'rgba(255,255,255,.07)');g.addColorStop(1,'rgba(0,0,0,.08)');x.fillStyle=g;x.fillRect(i,j,64,64)}}
+  else{x.strokeStyle='rgba(0,0,0,.22)';x.lineWidth=1.5;for(let i=0;i<W;i+=128){x.beginPath();x.moveTo(0,i);x.lineTo(W,i);x.stroke()}x.fillStyle='rgba(0,0,0,.3)';for(let i=0;i<W;i+=128)for(let k=4;k<W;k+=16){x.beginPath();x.arc(k,i,1.6,0,7);x.fill()}}
+  T.t.wrapS=T.t.wrapT=THREE.RepeatWrapping;T.t.repeat.set(1,1);T.t.needsUpdate=true;return T.t}
+function bulkhead(z,d,m,p,door){const S=hullSec(d),sh=new THREE.Shape();S.forEach(([x,y],i)=>i?sh.lineTo(x,y):sh.moveTo(x,y));
+  if(door){const h=new THREE.Path();h.moveTo(door[0],door[2]);h.lineTo(door[1],door[2]);h.lineTo(door[1],door[3]);h.lineTo(door[0],door[3]);h.lineTo(door[0],door[2]);sh.holes.push(h)}
+  const o=new THREE.Mesh(new THREE.ShapeGeometry(sh),m);o.position.z=z;p.add(o);return o}
+function airframe(type){const g=grp(),era=G.war.era,bomber=type==='bomber',modern=era>=6,col=bomber?0x5a6048:modern?0x6a7078:0x4b5131,c=M(col,{map:A.tex.metal,r:.55,m:.35,side:DS}),
+  dk=M(0x1a1a1a,{r:.8}),gl=M(0x2b3a44,{r:.1,m:.6}),props=[],FLOOR=-1.04,ZF=bomber?.6:6.6,ZA=-8.0;
+  const inCol=bomber?'#8c908a':modern?'#8a9086':'#6b7a3a',inner=new THREE.MeshStandardMaterial({map:cabinTex(inCol,modern&&!bomber),roughness:.75,metalness:bomber?.45:.15,side:DS}),
+    rib=M(bomber?0x7a7e78:modern?0x7a8078:0x5a6830,{r:.6,m:.35}),glass=new THREE.MeshStandardMaterial({color:0xa8c0d0,transparent:true,opacity:.22,roughness:.05,metalness:.6,depthWrite:false,side:DS});
+  // the openings: the jump door or the waist gun window on the right, cabin windows along both sides
+  const holes=[];if(bomber){holes.push({s:1,z0:-4.4,z1:-1.6,y0:-.35,y1:.95,open:1},{s:-1,z0:-3.6,z1:-1.2,y0:-.2,y1:.8});for(const z of[-6.6,1.8])for(const s of[-1,1])holes.push({s,z0:z-.17,z1:z+.17,y0:.25,y1:.6})}
+  else{holes.push({s:1,z0:-6.2,z1:-4.2,y0:FLOOR,y1:1.0,open:1});for(const z of[-2.6,-1.0,.6,2.2,3.8,5.4])for(const s of[-1,1])holes.push({s,z0:z-.17,z1:z+.17,y0:.25,y1:.6});holes.push({s:-1,z0:-5.37,z1:-5.03,y0:.25,y1:.6})}
+  const eZ=[],eY=[];holes.forEach(h=>{eZ.push(h.z0,h.z1);eY.push(h.y0,h.y1)});
+  g.add(hullShell(0,-9,9,holes,c,eZ,eY));g.add(hullShell(.05,ZA,ZF,holes,inner,eZ,eY));
+  for(const h of holes){holeFrame(h,rib,g);if(!h.open){const ym=(h.y0+h.y1)/2;for(const d of[.012,.038]){const pn=new THREE.Mesh(new THREE.PlaneGeometry(h.z1-h.z0,h.y1-h.y0),glass);pn.rotation.y=PI/2;pn.position.set(h.s*(hullX(ym)-d),ym,(h.z0+h.z1)/2);g.add(pn)}}}
+  // the ends: an outer cap behind, and the bulkheads inside
+  bulkhead(-9,0,c,g);const bm=M(bomber?0x7a7e78:modern?0x7f857c:0x5f6c34,{r:.7,m:.3,side:DS});bulkhead(ZA,.05,bm,g);
+  bulkhead(ZF,.05,bm,g,[-.36,.36,FLOOR,.78]);
+  {const dr=grp();dr.position.set(-.36,0,ZF-.035);g.add(dr);box(.72,1.82,.04,bm,dr,.36,FLOOR+.91,.02);box(.3,.22,.045,M(0x2b3a44,{r:.1,m:.6}),dr,.36,.4,.02);box(.03,.1,.06,M(0x9a9c98,{m:.8,r:.3}),dr,.64,-.05,.05)}
+  // frames and stringers
+  const ribZ=[];for(let z=ZA+.5;z<ZF-.2;z+=.5)ribZ.push(z);
+  for(const z of ribZ){const cut=holes.filter(h=>z>h.z0-.06&&z<h.z1+.06);const S=hullSec(.075).filter(([x,y])=>y>FLOOR+.02&&!cut.some(h=>Math.sign(x)===h.s&&Math.abs(x)>.6&&y>h.y0-.06&&y<h.y1+.06));
+    // break the frame into runs where it is cut by an opening
+    let run=[];const flush=()=>{if(run.length>1){const cv=new THREE.CatmullRomCurve3(run.map(([x,y])=>new V3(x,y,z)));const t=new THREE.Mesh(new THREE.TubeGeometry(cv,run.length*2,.022,4,false),rib);g.add(t)}run=[]};
+    const all=hullSec(.075);let prev=-2;for(const p of S){const i=all.indexOf(p);if(i!==prev+1)flush();run.push(p);prev=i}flush()}
+  for(const [s,y] of [[1,-.4],[1,.3],[1,.85],[-1,-.4],[-1,.3],[-1,.85]]){const x=s*(hullX(y,.05)-.03),segs=[[ZA,ZF]];
+    for(const h of holes)if(h.s===s&&y>h.y0-.05&&y<h.y1+.05){for(let i=segs.length-1;i>=0;i--){const[a,b]=segs[i];if(h.z1<a||h.z0>b)continue;segs.splice(i,1);if(h.z0-.05>a)segs.push([a,h.z0-.05]);if(h.z1+.05<b)segs.push([h.z1+.05,b])}}
+    for(const[a,b]of segs)if(b-a>.1)box(.03,.04,b-a,rib,g,x,y,(a+b)/2)}
+  // the floor: plate with tread strips
+  const fw=hullX(FLOOR,.05)*2-.02;box(fw,.1,ZF-ZA,M(modern?0x3a3c38:0x4a4a40,{map:A.tex.metal,r:.8,m:.3}),g,0,FLOOR-.05,(ZF+ZA)/2);
+  for(let x=-fw/2+.15;x<fw/2-.1;x+=.3)box(.03,.012,ZF-ZA-.1,M(0x8a8c88,{m:.7,r:.35}),g,x,FLOOR+.006,(ZF+ZA)/2);
+  if(!bomber){// troop seats down both sides, clear of the door
+    const alu=M(0x9a9c98,{m:.7,r:.35}),web=M(0x8a2a20,{map:A.tex.fabric,r:.95}),tube=M(0x8a8c88,{m:.8,r:.3});
+    for(const s of[-1,1]){const zs=s>0?[-3.9,ZF-.3]:[ZA+.6,ZF-.3],x=s*(hullX(-.45,.05)-.24);
+      if(modern){box(.42,.03,zs[1]-zs[0],web,g,x,-.5,(zs[0]+zs[1])/2);for(let z=zs[0];z<zs[1];z+=.12)box(.02,.5,.035,web,g,s*(hullX(-.2,.05)-.03),-.25,z);
+        for(let z=zs[0];z<=zs[1];z+=1)box(.03,.5,.03,tube,g,x+s*-.18,-.77,z)}
+      else{for(let z=zs[0]+.25;z<zs[1]-.2;z+=.5){const se=grp();se.position.set(x,-.5,z);g.add(se);box(.42,.03,.42,alu,se,0,0,0);box(.42,.08,.03,alu,se,0,.03,.21);box(.42,.08,.03,alu,se,0,.03,-.21);box(.03,.45,.42,alu,se,s*.2,.22,0);
+          box(.03,.5,.03,tube,se,-s*.18,-.27,0)}}}
+    // the jump lights by the door, a red and a green lens in a box
+    const jl=box(.04,.22,.14,dk,g,hullX(.9,.05)-.03,.9,-3.95);jl.castShadow=false;
+    // dim red cabin lamps overhead
+    for(let z=ZA+1;z<ZF-.5;z+=2.6){const l=box(.16,.03,.1,new THREE.MeshBasicMaterial({color:0x7a1a10}),g,0,HULL.cy+HULL.b-.07,z);l.castShadow=false}}
+  else{// the waist: ammunition boxes under the window, the feed chute up to the gun, oxygen bottles, the ball-turret housing
+    const ol=M(0x4a5236,{r:.7,m:.2}),yl=M(0xc8a020,{r:.5,m:.3});for(let i=0;i<3;i++)box(.3,.22,.42,ol,g,hullX(-.6,.05)-.2,FLOOR+.11,-4.0+i*.5);
+    box(.12,.7,.06,M(0x6a6a66,{m:.7,r:.4}),g,hullX(-.2,.05)-.18,-.55,-3.0).rotation.z=.3;
+    for(const z of[-5.6,-5.0])for(const s of[-1,1]){const b2=cyl(.11,.11,.6,yl,g,s*(hullX(.1,.05)-.14),.15,z,12)}
+    cyl(.55,.55,.28,M(0x3a3e3a,{m:.5,r:.45}),g,0,FLOOR+.14,-.2,24);cyl(.3,.3,.06,M(0x1a1a1a,{r:.4,m:.5}),g,0,FLOOR+.31,-.2,18);
+    for(let z=ZA+1;z<ZF-.5;z+=2.2){const l=box(.16,.03,.1,new THREE.MeshBasicMaterial({color:0xb8a070}),g,0,HULL.cy+HULL.b-.07,z);l.castShadow=false}}
+  // extinguisher and first-aid box on the forward bulkhead
+  {const ex=cyl(.07,.07,.42,M(0xb01a10,{r:.45,m:.2}),g,.75,-.35,ZF-.1,12);box(.3,.22,.12,M(0xd8d4c8,{r:.6}),g,-.78,.2,ZF-.08);box(.08,.02,.125,M(0xc01010),g,-.78,.2,ZF-.08);box(.02,.08,.125,M(0xc01010),g,-.78,.2,ZF-.08)}
+  // outside: nose, tail, wings, engines
+  A.mesh(new THREE.SphereGeometry(1,14,10),bomber?gl:c,g,0,0,9.1).scale.set(1.3,1.2,2);A.mesh(new THREE.SphereGeometry(1,10,8),gl,g,0,.9,8.6).scale.set(.9,.5,1.1);
   cylZ(1.25,.35,7,c,g,0,.3,-12.5,10);box(.12,3.2,2.6,c,g,0,2.3,-14.6);box(7.4,.08,1.9,c,g,0,.5,-14.6);
-  plan([[-13.5,1.6],[13.5,1.6],[13,-1.4],[-13,-1.4]],.24,c,g,0,type==='bomber'?-.2:1.25,2.5);
-  for(const s of[-1,1]){cylZ(.65,.55,3.4,c,g,s*4.3,type==='bomber'?-.1:.85,3.8,12);const p=grp();p.position.set(s*4.3,type==='bomber'?-.1:.85,5.6);g.add(p);for(let k=0;k<3;k++){const pv=grp();pv.rotation.z=k*PI*2/3;p.add(pv);box(.16,1.6,.05,dk,pv,0,.8,0)}props.push(p)}
-  const lamp=new THREE.PointLight(type==='bomber'?0xffe0b0:0xff5a3a,.9,9,2);lamp.position.set(0,.9,-2);g.add(lamp);
-  A.shade(g);return{g,props}}
+  // a high wing on the transport, clear of the cabin roof; the bomber's mid wing passes behind the radio-room bulkhead
+  plan([[-13.5,1.6],[13.5,1.6],[13,-1.4],[-13,-1.4]],.24,c,g,0,bomber?-.2:1.4,2.5);
+  for(const s of[-1,1]){cylZ(.65,.55,3.4,c,g,s*4.3,bomber?-.1:.85,3.8,12);const p=grp();p.userData.dyn=1;p.position.set(s*4.3,bomber?-.1:.85,5.6);g.add(p);for(let k=0;k<3;k++){const pv=grp();pv.rotation.z=k*PI*2/3;p.add(pv);box(.16,1.6,.05,dk,pv,0,.8,0)}props.push(p)}
+  {const lamp=box(.12,.06,.12,new THREE.MeshBasicMaterial({color:bomber?0xffe0b0:0xff5a3a}),g,0,HULL.cy+HULL.b+.03,-2);lamp.castShadow=false}   // a glowing lens, not a light: adding lights recompiles every shader
+  if(X.bake)X.bake(g);A.shade(g);g.traverse(m=>{if(m.isMesh&&m.material&&m.material.transparent)m.castShadow=false});return{g,props}}
 function chute(col){const g=grp(),cm=M(col||0x6a6e58,{map:A.tex.fabric,r:.95,side:DS}),ln=M(0x2a2a26);
   const can=A.mesh(new THREE.SphereGeometry(3.6,18,8,0,PI*2,0,PI*.42),cm,g,0,7.4,0);can.scale.y=.55;
   for(let i=0;i<8;i++){const a=i*PI/4,l=box(.02,5.6,.02,ln,g,Math.sin(a)*1.3,4.6,Math.cos(a)*1.3);l.rotation.z=-Math.sin(a)*.42;l.rotation.x=Math.cos(a)*.42}return{g,can}}
@@ -216,13 +291,13 @@ function chuteSim(C,s,dt,inp){// s: {p:V3 harness, v:V3, th:[x,z], om:[x,z], ope
   s.open+=dt;C.st=Math.max(0,Math.min(3,s.open<.28?s.open/.28:s.open<.55?1+(s.open-.28)/.27:2+(s.open-.55)/.45));
   const gh=Math.max(G.SEA,G.H(s.p.x,s.p.z)),hgt=s.p.y-1.45-gh;
   const fill=C.st<2?0:Math.min(1,C.st-2);const holes=C.holes;
-  let vt=(hgt>120?13:6.2)*(1+.13*Math.min(holes,12));if(C.torn)vt=Math.max(vt,hgt>120?24:15);
+  let vt=(hgt>120&&!C.para?13:C.para?6.5:6.2)*(1+.13*Math.min(holes,12));if(C.torn)vt=Math.max(vt,hgt>120?24:15);
   const free=55;const tv=lerp(free,vt,fill);const prev=s.v.clone();
   // vertical: drag pulls toward the canopy's sink rate; the opening shock is a hard deceleration
-  s.v.y+=(-tv-s.v.y)*Math.min(1,dt*(fill>0?3.2:.35))-(fill>0?0:9.8*dt*.15);
+  if(C.para&&fill===0)s.v.y=Math.max(-22,s.v.y-9.8*dt);else s.v.y+=(-tv-s.v.y)*Math.min(1,dt*(fill>0?3.2:.35))-(fill>0?0:9.8*dt*.15);
   // horizontal: steering (round canopies only crab slowly), wind drift, torn canopies spin and slide
   const wind=G.wind||{x:1.1,z:.5};const ctl=Math.max(0,1-holes*.06)*(C.torn?.3:1);
-  const tx=(inp?inp.x:0)*(hgt>120?9:4.2)*ctl+wind.x*fill,tz=(inp?inp.z:0)*(hgt>120?9:4.2)*ctl+wind.z*fill;
+  const drv=C.para?3.2:hgt>120?9:4.2,tx=(inp?inp.x:0)*drv*ctl+wind.x*fill,tz=(inp?inp.z:0)*drv*ctl+wind.z*fill;
   const hr=fill>0?1.1:.25;s.v.x+=(tx-s.v.x)*Math.min(1,dt*hr);s.v.z+=(tz-s.v.z)*Math.min(1,dt*hr);
   if(C.torn){const sp=C.t*.35;s.v.x+=Math.cos(sp)*2.2*dt;s.v.z+=Math.sin(sp)*2.2*dt}
   s.p.addScaledVector(s.v,dt);
@@ -350,11 +425,11 @@ function pose(o,dt){o.t+=dt;const t=o.t,arr=sm(t/13);
     o.yaw=Math.atan2(Math.cos(a),-Math.sin(a));o.roll=-o.bank*arr-Math.sin(t*.6)*.02;o.pitch=0;o.g.position.set(o.x,o.y,o.z);o.g.rotation.set(o.kind==='gunship'?.06:0,o.yaw,o.roll);
     if(o.m.prop)o.m.prop.rotation.z+=dt*40;if(o.m.props)o.m.props.forEach(p=>p.rotation.z+=dt*45);if(o.m.rotor)o.m.rotor.rotation.y+=dt*26;if(o.m.tr)o.m.tr.rotation.x+=dt*40}
   if(o.sl)o.sl.set(o.x,o.y,o.z,1,o.air?1.1:.4)}
-function updatePlat(dt){if(PL){if(PL.kind==='gunboat')boatMove(PL,dt);else if(PL.kind==='jet'){flyMove(PL,dt);if(!G._intro&&soloOf(PL))flyFire(PL,dt)}else pose(PL,dt)}if(!G._intro){if(G.jets.length||G.missiles.length||G.flares.length||G._airOn||G.strikes.length)updateEnemyJets(dt);chuteTick(dt);ejTick(dt);casKey()}}
+function updatePlat(dt){if(PL){if(PL.kind==='gunboat')boatMove(PL,dt);else if(PL.kind==='jet'){flyMove(PL,dt);if(!G._intro&&soloOf(PL))flyFire(PL,dt)}else pose(PL,dt)}if(!G._intro&&(STICK.length||POSTP.length))stickTick(dt);if(!G._intro){if(G.jets.length||G.missiles.length||G.flares.length||G._airOn||G.strikes.length)updateEnemyJets(dt);chuteTick(dt);ejTick(dt);casKey()}}
 const _up=G.updatePlayer;G.updatePlayer=function(dt){updatePlat(dt);_up(dt);if(!P.ride&&P.alive&&!P.chute){P.lx=P.x;P.lz=P.z}};   // no wall at the water's edge: you wade in and swim
 const _si=G.startIntro;G.startIntro=function(w,sp,done){G._intro=true;return _si(w,sp,()=>{G._intro=false;done&&done()})};
 const _uv=G.updateVehicles;G.updateVehicles=function(dt){_uv(dt);laidTick(dt);shedTick(dt);canopyVis();if(PL&&PL.kind==='jet')ladAnim(PL,dt);if(PL&&PL.kind==='jet'&&PL.landed&&!CV&&!(P.ride&&P.ride.obj===PL))plAnim(PL,dt);if(P.chute&&P.chute.msg)G.prompt=P.chute.msg;if(nearPlane())G.prompt='E — climb into the plane';if(P.ride&&P.ride.obj.locked)G.prompt=P.ride.type==='jet'?(PL&&PL.landed?(role(PL)==='wso'?(PL.spd<3?'E get out':'Your pilot is braking'):PL.spd<3?'E get out · to take off: W full throttle, then pull the mouse up (the hills are inland, take off toward the sea)':'S brake · A/D steer'):PL&&PL.t>15?'':role(PL)==='wso'?'BACK SEAT (weapons officer) · Mouse look · F, click or right-click '+(PL&&PL.C?PL.C.mname:'rockets')+' · Space bomb · T air/ground · X flares · G ask pilot to land · E eject':role(PL)==='pilot'?'FRONT SEAT (pilot) · Mouse steer · W/S throttle · A/D roll · G gear · Click guns (red button) · your back-seater fires missiles, bombs and flares · J flight assist '+(G.fAssist===false?'OFF':'ON')+' · E eject':'Mouse steer · W/S throttle · A/D roll · G gear · Click guns · F or right-click '+(PL&&PL.C?PL.C.mname:'rockets')+' · Space bomb · T air/ground · X flares · J flight assist '+(G.fAssist===false?'OFF':'ON')+' · E eject')+(PL&&(P.hp<90||PL.dying)?'   ⚠ DAMAGED — E to eject':''):PL&&PL.kind==='gunboat'?'W/S throttle · A/D steer · mouse aims the gun · click to fire · R to reload':'Mouse to aim · click to fire · R to reload · right-click to zoom'};
-const _cv=G.clearVehicles;G.clearVehicles=function(){for(const C of [...G.chutes])C.remove();for(const L of LAID)clothRemove(L);LAID.length=0;if(RIP){RIP.g.parent&&RIP.g.parent.remove(RIP.g);RIP=null}if(SHED){SHED.g.parent&&SHED.g.parent.remove(SHED.g);SHED=null}G.shed=null;G.chuteSway=null;G.introPlay=false;G.carrier=null;if(CV){for(const p of CV.launch)if(p.sl){p.sl.stop();p.sl=null}CV.g.parent&&CV.g.parent.remove(CV.g);CV=null}if(PL){PL.sl&&PL.sl.stop();PL.g.parent&&PL.g.parent.remove(PL.g);PL=null}G.jets.forEach(v=>{v.sl&&v.sl.stop();v.g.parent&&v.g.parent.remove(v.g)});G.jets=[];if(UI)UI.r.style.display='none';G.missiles.forEach(m=>G.world.remove(m.g));G.missiles=[];G.flares.forEach(f=>G.world.remove(f.spr));G.flares=[];G._toldMis=G._toldFlare=0;G._airOn=false;G._casT=null;if(G.casReq){G.world.remove(G.casReq.spr);G.casReq=null}G.strikes.forEach(s=>G.world.remove(s.spr));G.strikes=[];G._strikeCD=0;if(P.chute){G.world.remove(P.chute.c.g);P.chute=null}P.off=false;P.lx=null;G._intro=false;_cv()};
+const _cv=G.clearVehicles;G.clearVehicles=function(){stickClear();for(const C of [...G.chutes])C.remove();for(const L of LAID)clothRemove(L);LAID.length=0;if(RIP){RIP.g.parent&&RIP.g.parent.remove(RIP.g);RIP=null}if(SHED){SHED.g.parent&&SHED.g.parent.remove(SHED.g);SHED=null}G.shed=null;G.chuteSway=null;G.introPlay=false;G.carrier=null;if(CV){for(const p of CV.launch)if(p.sl){p.sl.stop();p.sl=null}CV.g.parent&&CV.g.parent.remove(CV.g);CV=null}if(PL){PL.sl&&PL.sl.stop();PL.g.parent&&PL.g.parent.remove(PL.g);PL=null}G.jets.forEach(v=>{v.sl&&v.sl.stop();v.g.parent&&v.g.parent.remove(v.g)});G.jets=[];if(UI)UI.r.style.display='none';G.missiles.forEach(m=>G.world.remove(m.g));G.missiles=[];G.flares.forEach(f=>G.world.remove(f.spr));G.flares=[];G._toldMis=G._toldFlare=0;G._airOn=false;G._casT=null;if(G.casReq){G.world.remove(G.casReq.spr);G.casReq=null}G.strikes.forEach(s=>G.world.remove(s.spr));G.strikes=[];G._strikeCD=0;if(P.chute){G.world.remove(P.chute.c.g);P.chute=null}P.off=false;P.lx=null;G._intro=false;_cv()};
 const _mv=G.muteVehicles;G.muteVehicles=function(){if(PL&&PL.sl){PL.sl.stop();PL.sl=null}G.jets.forEach(v=>{if(v.sl){v.sl.stop();v.sl=null}});_mv()};
 const _hp=G.hurtPlayer;G.hurtPlayer=function(d,...a){const D=G.div;if(D&&D.armor)d*=D.armor;if(P.off)d*=.6;return _hp(d,...a)};
 
@@ -420,28 +495,83 @@ function seaIntro(kind){return function(I,E,w,sp){const d=G.div,end=G.roleSpawn?
     else if(dt&&ms&&w.era<=3&&Math.random()<dt*.25){const mz=ms.g.localToWorld(new V3(ms.Bm/2,2,rand(-14,14)));G.muzzle(mz,new V3(-1,.1,0),'musket',true);for(let i=0;i<6;i++)G.smoke(mz.x+i*.8,mz.y,mz.z-i*.4,{s:2,s1:5,life:8,a:.6,c:.85,vx:-2});AU.cannon(mz.x,mz.y,mz.z,1)}};
   const cb=boats[0];I.cam={o:cb,off:kind==='lcvp'?new V3(.1,1.68,-4.6):kind==='boat'?new V3(0,1.32,-3.2):new V3(-.4,cb.m.deck+1.62,-9)};I.lp=kind==='lcvp'?.02:-.04;I.vib=0}}
 G.INTRO.galley=seaIntro('galley');G.INTRO.longship=seaIntro('longship');G.INTRO.boat=seaIntro('boat');G.INTRO.lcvp=seaIntro('lcvp');
-// paratroopers
-G.INTRO.para=function(I,E,w,sp){const S={x:P.x,z:P.z},gy=G.H(S.x,S.z),alt=gy+140,v=48,tj=6.5,dur=19;I.dur=dur;I.cap=CAPS.para;
-  const planes=[];for(const[ox,oz]of[[0,0],[-30,22],[-30,-22]]){const a=airframe('transport');a.g.rotation.order='YXZ';G.world.add(a.g);I.objs.push(a.g);planes.push({a,ox,oz,g:a.g,yaw:PI/2})}
-  const pa=planes[0].a;for(let i=0;i<5;i++)crew(pa.g,-.95,-.6,-6+i*1.6,PI/2,'sit');for(let i=0;i<3;i++)crew(pa.g,.95,-.6,-1+i*1.6,-PI/2,'sit');
-  const J={x:S.x-14,z:S.z+6},x0=J.x-v*tj;I.snd.push(AU.loop('plane'),AU.loop('plane'));
-  const mkc=()=>{const c=makeChute('mil');G.chutes.splice(G.chutes.indexOf(c),1);I.objs.push(c.g,c.lines);c.st=0;return c};const mine=mkc(),others=[];
-  for(let i=0;i<7;i++){const c=mkc(),bg=grp();G.world.add(bg);I.objs.push(bg);const u=crew(bg,0,0,0,0,'stand');others.push({c,u,bg,dx:rand(-26,26),dz:rand(-20,20),lag:i*.45+rand(0,.3)});c.yaw=rand(0,6);c.hp.set(0,-999,0);chuteDraw(c,0)}
-  mine.self=1;mine.hp.set(0,-999,0);chuteDraw(mine,0);const stOf=tt=>tt<.45?0:Math.min(3,(tt-.45)/.75*3),T0=1.55,stMine=tt=>tt<T0-.75?0:Math.min(3,(tt-T0+.75)/.75*3);
-  I.custom=(dt,T)=>{const t=I.t;for(const p of planes){const x=x0+v*t+p.ox,y=alt+p.oz*.1+Math.sin(t*.7)*.6;p.g.position.set(x,y,J.z+p.oz);p.g.rotation.set(0,PI/2,Math.sin(t*.5)*.02);p.a.props.forEach(q=>q.rotation.z+=(dt||0)*45);p.x=x;p.y=y;p.z=J.z+p.oz}
-    I.snd[0]&&I.snd[0].set(planes[0].x,planes[0].y,planes[0].z,1,t<tj?1.6:1);I.snd[1]&&I.snd[1].set(planes[1].x,planes[1].y,planes[1].z,1,.8);
-    for(const o of others){const tt=t-tj-o.lag;if(tt<0)continue;const k=clamp(tt/(dur-tj-1),0,1),gy2=G.H(S.x+o.dx,S.z+o.dz);
-      const y=tt<1.3?alt-1.5-4.9*tt*tt:lerp(alt-10,gy2,sm(k)*.98);o.bg.position.set(S.x+o.dx+(J.x-S.x)*(1-k)+tt*.5,y,S.z+o.dz+(J.z-S.z)*(1-k));
-      const sw=Math.sin(tt*1.25+o.lag)*Math.exp(-tt*.12)*.22+Math.sin(tt*.6)*.03;o.bg.rotation.set(sw,o.c.yaw,0);o.c.st=stOf(tt);o.c.tilt=[-sw,0];o.c.hp.set(o.bg.position.x,y+1.45,o.bg.position.z);chuteDraw(o.c,dt||0)}};
-  I.camFn=dt=>{const t=I.t;let cx,cy,cz,yaw=PI/2,shake=0;
-    if(t<tj){const p=planes[0];const k=sm((t-tj+2.6)/2.4),w=p.g.localToWorld(new V3(lerp(.1,.8,k),.42,lerp(-2.6,-5.2,k)));cx=w.x;cy=w.y;cz=w.z;shake=.004;yaw=PI/2+lerp(2.2,PI/2,k);
-      if(t>tj-2.4&&!I.gl){I.gl=1;const l=new THREE.PointLight(0x40ff60,1.2,6,2);l.position.set(-1.1,1,-5);p.g.add(l)}}
-    else{const tt=t-tj,k=clamp(tt/(dur-tj-.6),0,1);mine.g.visible=tt>T0-.75;if(tt<T0-.7){ripPose(clamp((tt-.15)/(T0-.9),0,1))}else ripEnd();const y=tt<T0?alt-1.2-4.9*tt*tt:lerp(alt-1.2-4.9*T0*T0,gy+1.7,sm(k)*.985+.015*k);
-      cx=lerp(J.x+tt*2,S.x,sm(k));cz=lerp(J.z,S.z,sm(k));cy=Math.max(y,G.H(cx,cz)+1.7);if(tt<T0)shake=.03;const sw=Math.sin(tt*1.3)*Math.exp(-tt*.15)*.2;mine.yaw=PI;mine.st=stMine(tt);mine.tilt=[-sw,0];mine.hp.set(cx,cy-.2,cz);chuteDraw(mine,dt||0);if(mine.st>2.2&&mine.st<2.9)shake=.05;
-      if(tt>=T0-.15&&!I.op){I.op=1;AU.mech('out');G.shake&&G.shake(.5)}yaw=PI}
-    G.cam.position.set(cx+(Math.random()-.5)*shake,cy+(Math.random()-.5)*shake,cz);G.cam.rotation.set(I.lp+(t<tj?0:-.42*sm((t-tj)/2)),yaw+PI+I.ly,0);
-    G.cam.fov+=(70*(G.set.fov/75)-G.cam.fov)*.1;G.cam.updateProjectionMatrix();AU.listener(cx,cy,cz,yaw+PI+I.ly)};
-  I.ly=0;I.lp=-.05};
+// paratroopers: a static-line jump as it was really done. Red light and the jumpmaster's commands, the stick shuffles to the door,
+// green light, out one a second; the static line opens your canopy for you, you check it, then you steer it down yourself.
+// No lights are added (each new light makes every shader recompile) and every figure is made before the jump starts.
+const STICK=[],POSTP=[];
+function stickTick(dt){for(let i=STICK.length-1;i>=0;i--){const b=STICK[i];if(!b.sim)continue;const C=b.c;
+    const tx=b.goal?clamp((b.goal.x-b.sim.p.x)/40,-1,1):0,tz=b.goal?clamp((b.goal.z-b.sim.p.z)/40,-1,1):0;const r=chuteSim(C,b.sim,dt,{x:tx,z:tz});
+    if(Math.hypot(tx,tz)>.1)C.yaw+=ad(Math.atan2(tx,tz),C.yaw)*Math.min(1,dt*.6);
+    const far=G.cam&&b.sim.p.distanceToSquared(G.cam.position)>220*220;if(!far||(b.skip=(b.skip||0)+1)%3===0)chuteDraw(C,far?dt*3:dt);
+    const x=b.sim.p.x,y=b.sim.p.y-1.45,z=b.sim.p.z;b.fg.position.set(x,y,z);b.fg.rotation.set(b.sim.th[0]*.8,C.yaw+PI,b.sim.th[1]*.8);
+    if(!far)poseSet(b.f,poseMix(PS.arch,PS.hang,clamp((C.st-1)/1.6,0,1)));
+    if(r.hgt<.25){const gy=G.H(x,z);if(LAID.length<6){const LC=chuteDown(C,new V3(x,0,z));dropPack(LC,x+rand(-.4,.4),z+rand(-.4,.4),rand(0,PI*2))}else C.remove();
+      b.fg.parent&&b.fg.parent.remove(b.fg);STICK.splice(i,1);if(gy>G.SEA+.2&&!b.noUnit&&G.battle&&!G.battle.camp)G.spawn(0,'rifle',x,z,{dressDiv:G.div||null})}}
+  for(let i=POSTP.length-1;i>=0;i--){const p=POSTP[i];p.t+=dt;p.x+=p.v*dt;p.g.position.x=p.x;p.a.props.forEach(q=>q.rotation.z+=dt*45);p.snd&&p.snd.set(p.x,p.y,p.z,1,.9);
+    if(p.t>28){p.snd&&p.snd.stop();p.g.parent&&p.g.parent.remove(p.g);POSTP.splice(i,1)}}}
+function stickClear(){for(const b of STICK){b.c&&b.c.remove();b.fg&&b.fg.parent&&b.fg.parent.remove(b.fg)}STICK.length=0;for(const p of POSTP){p.snd&&p.snd.stop();p.g.parent&&p.g.parent.remove(p.g)}POSTP.length=0}
+G.INTRO.para=function(I,E,w,sp){const S={x:P.x,z:P.z},gy=G.H(S.x,S.z),agl=w.era>=6?250:150,alt=gy+agl,v=46,me=4,gap=1.05,tg=7,tj=tg+me*gap,dur=tj+5.6;I.dur=dur;I.cap=CAPS.para;I.seamless=1;
+  stickClear();
+  const wd=G.wind||new V3(1,0,.3),fall=agl/6.5;const ex={x:S.x-92-wd.x*fall,z:S.z-wd.z*fall};   // exit upwind of the drop zone, so the drift carries you onto it
+  const planes=[];for(const[ox,oz]of[[0,0],[-38,-26],[-38,26]]){const a=airframe('transport');a.g.rotation.order='YXZ';G.world.add(a.g);planes.push({a,ox,oz,g:a.g,x:0,y:0,z:0})}
+  const pa=planes[0],x0=ex.x+5.2-v*tj,dmat=new THREE.MeshBasicMaterial({color:0xff2a1a});
+  // inside: the anchor-line cable, the jump light by the door, a stick of eight standing and hooked up
+  box(.03,.03,11,M(0x8a8a86,{m:.8,r:.3}),pa.g,.35,1.06,-.5);const lamp=box(.1,.07,.05,dmat,pa.g,1.15,.95,-3.95);lamp.castShadow=false;
+  const men=[];for(let k=0;k<8;k++){const f=crewFig();pa.g.add(f.root);f.root.scale.copy(f.sc0);poseSet(f,{rsh:[-2.5,0,.15],rel:[-.5,0,0],lsh:[-.25,0,-.1],lel:[-.6,0,0]});
+    men.push({f,k,z:-3.5+k*.92,x:.2,ry:PI,out:false})}
+  const extra=[];for(const p of planes.slice(1))for(let k=0;k<3;k++){const f=crewFig();f.root.visible=false;extra.push({f,p,k})}
+  // static lines: shoulder to cable inside; after each exit the line and empty bag stream from the door
+  const sl=new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(16*6),3)),new THREE.LineBasicMaterial({color:0xc9c2a0}));sl.frustumCulled=false;pa.g.add(sl);
+  I.snd.push(AU.loop('plane'),AU.loop('plane'));let wind=null;
+  const say=(b,s)=>{const ic=document.getElementById('icap');if(!ic)return;ic.querySelector('b').textContent=b;ic.querySelector('span').textContent=s};
+  const CMD=[[.5,'Get ready!','The jumpmaster shouts over the engines. The red light is on: a few minutes to the drop zone.'],[1.6,'Stand up! Hook up!','Each man clips his static line to the cable overhead. It will open his parachute for him.'],
+    [3.1,'Check equipment!','Every man checks the harness and static line of the man in front of him.'],[4.4,'Sound off!','From the back: "Eight OK! Seven OK!…" down to the door.'],[5.7,'Stand in the door!','The first man faces the open door, hands outside on the skin of the plane.'],[tg,'GO!','Green light. One man a second, out into the slipstream.']];
+  const pool=[];for(let i=0;i<14;i++){const c=makeChute('mil');c.g.visible=false;c.lines.visible=false;pool.push(c)}
+  let ci=0;const mkJumper=(f,wp,vel,goal,noUnit)=>{const fg=grp();G.world.add(fg);fg.add(f.root);f.root.position.set(0,0,0);f.root.rotation.set(0,0,0);f.root.visible=true;poseSet(f,PS.arch);
+    const c=pool.pop()||makeChute('mil');c.g.visible=true;c.para=1;c.yaw=PI/2+rand(-.3,.3);const b={f,fg,c,goal,noUnit,sim:{p:new V3(wp.x,wp.y+1.45,wp.z),v:vel.clone(),th:[0,0],om:[0,0],open:-1.1}};STICK.push(b);return b};
+  let mine=null;
+  I.custom=(dt,T)=>{const t=I.t;dt=dt||0;
+    for(const p of planes){p.x=x0+v*t+p.ox;p.y=alt+p.oz*.08+Math.sin(t*.7+p.oz)*.5;p.z=ex.z+p.oz;p.g.position.set(p.x,p.y,p.z);p.g.rotation.set(Math.sin(t*1.3)*.006,PI/2,Math.sin(t*.5+p.oz)*.025);p.a.props.forEach(q=>q.rotation.z+=dt*45)}
+    I.snd[0]&&I.snd[0].set(pa.x,pa.y,pa.z,1,t<tj?1.6:1);I.snd[1]&&I.snd[1].set(planes[1].x,planes[1].y,planes[1].z,1,.8);
+    while(ci<CMD.length&&t>=CMD[ci][0]){say(CMD[ci][1],CMD[ci][2]);if(AU.shout)AU.shout(pa.x,pa.y,pa.z);ci++}
+    if(t>=tg&&!I.green){I.green=1;dmat.color.setHex(0x2aff4a)}
+    pa.g.updateMatrixWorld(true);const pv=new V3(v,0,0);
+    // the stick: everyone moves up one place as each man goes; at the door he turns, steps and is gone
+    const gone=men.filter(m=>m.out).length;
+    for(const m of men){if(m.out)continue;const slot=m.k-gone,tgt=-3.5+slot*.92,jt=tg+m.k*gap;
+      if(t>=tg+m.k*gap-.5&&slot===0){m.ry+=ad(PI/2,m.ry)*Math.min(1,dt*8);m.x+=(1.05-m.x)*Math.min(1,dt*6)}
+      m.z+=clamp(tgt-m.z,-1.6*dt,1.6*dt);m.f.root.position.set(m.x,-1.1+Math.abs(Math.sin(m.z*7))*.02,m.z);m.f.root.rotation.y=m.ry;
+      if(t>=jt&&m.k!==me){m.out=true;const wp=pa.g.localToWorld(new V3(1.4,-1.0,-5.2));mkJumper(m.f,wp,pv.clone().add(new V3(0,-.5,-1.6)),{x:S.x+rand(-30,30),z:S.z+rand(-18,18)})}
+      if(t>=jt&&m.k===me&&!mine){m.out=true;m.f.root.visible=false;const wp=pa.g.localToWorld(new V3(1.4,-1.0,-5.2));mine=mkJumper(m.f,wp,pv.clone().add(new V3(0,-.5,-1.6)),null,true);mine.f.root.visible=false;STICK.splice(STICK.indexOf(mine),1);mine.c.self=1;
+        AU.mech&&AU.mech('out');G.shake&&G.shake(.4);wind=AU.wind&&AU.wind();say('One thousand… two thousand…','Count. The static line pulls the bag off your back and the canopy out behind you.')}}
+    for(const e of extra){const jt=tg+.4+e.k*gap*1.1;if(!e.out&&t>=jt){e.out=1;e.p.g.updateMatrixWorld(true);const wp=e.p.g.localToWorld(new V3(1.4,-1.0,-5.2));mkJumper(e.f,wp,pv.clone().add(new V3(0,-.5,-1.6)),{x:S.x+rand(-60,60),z:S.z+rand(-40,30)})}}
+    // static lines
+    const a=sl.geometry.attributes.position.array;let q=0;const put=(x,y,z)=>{a[q++]=x;a[q++]=y;a[q++]=z};
+    for(const m of men){if(m.out||!m.f.root.visible){continue}put(m.x-.05,.5,m.z);put(.35,1.05,m.z+.35)}
+    for(let i=0;i<gone;i++){const ph=t*9+i;put(.35,1.05,-4.6);put(1.6+.4*Math.sin(ph),-.2+.3*Math.cos(ph*1.3),-6.4-i*.08)}
+    while(q<a.length)a[q++]=0;sl.geometry.attributes.position.needsUpdate=true;
+    stickTick(dt);
+    if(mine){const r=chuteSim(mine.c,mine.sim,dt,null);chuteDraw(mine.c,dt);if(wind)wind.set(mine.sim.v.length());
+      if(mine.c.st>=2.3&&!I.shock){I.shock=1;AU.canopy&&AU.canopy();G.shake&&G.shake(.9);say('Check canopy!','A full round canopy above you. Look around: other jumpers everywhere, and keep clear of them.')}}};
+  I.camFn=dt=>{const t=I.t;let cx,cy,cz,yaw,pitch=I.lp,roll=0;
+    if(!mine){const m=men[me];pa.g.updateMatrixWorld(true);const wp=pa.g.localToWorld(new V3(m.x-.02,.52,m.z+.05));cx=wp.x+(Math.random()-.5)*.006;cy=wp.y+(Math.random()-.5)*.006;cz=wp.z;
+      yaw=PI/2+m.ry+PI;roll=Math.sin(t*.5)*.025}
+    else{const s=mine.sim,tt=t-tj;cx=s.p.x;cy=s.p.y+.2;cz=s.p.z;yaw=PI/2+PI*.5;
+      // out the door: the slipstream turns you, you snap round to look up at the canopy as it fills, then down to pick a landing spot
+      const look=tt<.9?.5*Math.sin(tt*3):tt<2.2?lerp(.5,1.15,sm((tt-.9)/1.1)):lerp(1.15,-.35,sm((tt-3.2)/1.6));pitch+=look;roll=tt<1.2?Math.sin(tt*9)*.25*(1-tt/1.2):s.th[1]*.6;
+      if(tt<2.4)G.shake&&G.shake(.03)}
+    G.cam.position.set(cx,cy,cz);G.cam.rotation.set(pitch,yaw+I.ly,roll);G.cam.fov+=(70*(G.set.fov/75)-G.cam.fov)*.1;G.cam.updateProjectionMatrix();AU.listener(cx,cy,cz,yaw+I.ly)};
+  // the intro ends with your canopy open and you steering it; the planes fly on
+  I.finish=()=>{wind&&wind.stop();G._seamless=I.fadeOut<0;
+    for(const p of planes){const snd=p===pa?AU.loop('plane'):null;POSTP.push({g:p.g,a:p.a,x:p.x,y:p.y,z:p.z,v,t:0,snd})}sl.parent&&sl.parent.remove(sl);
+    for(const m of men)if(!m.out){m.f.root.parent&&m.f.root.parent.remove(m.f.root)}
+    for(const e of extra)if(!e.out){const wp=e.p.g.localToWorld(new V3(1.4,-1.0,-5.2));mkJumper(e.f,wp,new V3(v,-.5,-1.6),{x:S.x+rand(-60,60),z:S.z+rand(-40,30)})}
+    if(!mine){const wp=pa.g.localToWorld(new V3(1.4,-1.0,-5.2));const f=men[me].f;mine=mkJumper(f,wp,new V3(v,-.5,-1.6),null,true);STICK.splice(STICK.indexOf(mine),1);f.root.parent&&f.root.parent.remove(f.root);mine.sim.open=1.2;mine.c.self=1;mine.c.st=3}
+    else{mine.f.root.parent&&mine.f.root.parent.remove(mine.f.root)}
+    for(const c of pool)c.remove();pool.length=0;mine.fg.parent&&mine.fg.parent.remove(mine.fg);mine.c.self=1;
+    const s=mine.sim;P.x=s.p.x;P.z=s.p.z;P.y=s.p.y-1.45;P.yaw=PI/2+PI*.5+I.ly;P.pitch=-.3;P.chute={t:3,c:mine.c,sim:s,ripDone:1,shock:1};
+    if(window.NMLLEARN)NMLLEARN.read('r:static','Static-line jumps','Military paratroopers jump low, from about 150 to 400 metres, so they spend as little time in the air as possible. A static line hooked inside the aircraft pulls the parachute open automatically a few seconds after the jump. A round military canopy comes down at about 5 to 7 metres a second, and every jumper is taught to land feet together and roll.')};
+  I.ly=0;I.lp=-.08};
 // drive your own vehicle up to the line
 G.INTRO.drive=function(I,E,w){const d=G.div,v=d&&d._veh;if(!v){I.dur=1;I.custom=()=>{};I.camFn=()=>{};return}
   const curve=X.groundPath(E),Lt=curve.getLength(),dur=15,L=Math.min((v.light?7:v.kind==='ww1'?2.6:5.5)*dur*.95,Lt-1);I.dur=dur;I.cap=d.start==='tank'?CAPS.tank:CAPS.mech;
@@ -906,7 +1036,8 @@ const JETV={f4:{name:'F-4 Phantom II',eye:[0,1.2,3.75],vmax:200,guns:[[0,-.75,1.
   a10:{name:'A-10 Thunderbolt II',eye:[0,1.45,3.95],vmax:150,vmin:38,pr:2.3,rr:4.6,bombs:10,ammo:1800,dmg:85,rate:.03,mis:4,guns:[[0,-.4,9.2]]},
   f22:{name:'F-22 Raptor',eye:[0,1.22,3.55],vmax:230,mis:8,guns:[[.9,.3,3.2]]},
   f35:{name:'F-35 Lightning II',eye:[0,1.26,3.45],vmax:205,bombs:8,mis:6,guns:[[-.9,.35,2.6]]}};
-const jetSet=()=>{const y=G.war?G.war.s:2000;return y<1975?[['f4'],['mig']]:y<2005?[['f16','a10','f4'],['mig','flanker']]:[['f22','f35','f16','a10'],['flanker','mig']]};
+// the jets of the battle's own year: the Phantom flew in combat until 1991; the F-22 from 2014 and the F-35 from 2018
+const jetSet=()=>{const w=G.war||{},y=w.by!=null?w.by:w.s!=null?w.s:2000;return y<1975?[['f4'],['mig']]:y<1992?[['f16','a10','f4'],['mig','flanker']]:y<2014?[['f16','a10'],['mig','flanker']]:y<2018?[['f22','f16','a10'],['flanker','mig']]:[['f22','f35','f16','a10'],['flanker','mig']]};
 G.jetSet=jetSet;const pick=a=>a[Math.floor(Math.random()*a.length)];
 const jetC=v=>v&&JETV[v]?Object.assign({},PLANES.jet,JETV[v]):PLANES.jet;
 const QFLIP=new THREE.Quaternion().setFromAxisAngle(new V3(0,1,0),PI),UPV=new V3(0,1,0);
@@ -1132,8 +1263,6 @@ const FRAMES={f16:{bows:[-.6],arch:false},f22:{bows:[],arch:false},f35:{bows:[-.
 // the cockpit tub: lower panel, side consoles with switches, throttle and stick, so the floor is closed in
 function cockpitTub(ck,pw,ph,py,pz){const gr=M(0x2c3034,{r:.8,m:.2}),dk=M(0x111214,{r:.9}),lo=py-ph/2;
   box(pw+.12,.5,.04,gr,ck,0,lo-.25,pz+.01).rotation.x=.18;box(pw+.5,.04,1.1,dk,ck,0,lo-.52,pz-.45);
-  for(const s of[-1,1]){const cx=s*(pw/2+.13);box(.2,.08,.8,gr,ck,cx,-.46,.05);for(let i=0;i<10;i++){const b=box(.012,.01,.012,M(i%3?0xb8bcc0:0xd0a030,{m:.6,r:.4}),ck,cx+(Math.random()-.5)*.14,-.415,-.25+i*.07);b.rotation.x=-.4}
-    box(.03,.5,1.0,gr,ck,s*(pw/2+.24),-.62,.05)}
 }
 function canopyRig(ck,o){const t=o.type,key=t==='jet'?o.v:'fighter',E=o.C.eye;let D;
   const c0=o.cano||(t==='jet'?CANO[key]||CANO.f16:null);if(c0)D={cy:c0[1]-E[1],cz:c0[2]-E[2],sx:c0[3]*1.02,sy:c0[4]*1.02,sz:c0[5]*1.02};else D={cy:-.3,cz:.08,sx:.43,sy:.5,sz:1.12};
@@ -1154,20 +1283,113 @@ function carveCockpit(o,D){const hx=(D?D.sx*.97:.42),loc=[[1,0,0,-hx],[-1,0,0,-h
   const wp=loc.map(p=>p.clone());o.clip={loc,wp};G.R.localClippingEnabled=true;
   o.g.traverse(c=>{if(!c.isMesh)return;let q=c;while(q&&q!==o.g){if(q===o.ck||q===o.gearG)return;q=q.parent}const ms=Array.isArray(c.material)?c.material:[c.material];
     c.material=Array.isArray(c.material)?ms.map(m=>clipM(m,wp)):clipM(c.material,wp)})}
-function clipM(m,wp){if(!m||m.transparent)return m;const n=m.clone();n.clippingPlanes=wp;n.clipIntersection=true;n.clipShadows=false;return n}
+// clipped surfaces draw both faces: where the cut goes through a thin part you see its inside, never a sliver of sky
+function clipM(m,wp){if(!m||m.transparent)return m;const n=m.clone();n.clippingPlanes=wp;n.clipIntersection=true;n.clipShadows=false;n.side=THREE.DoubleSide;return n}
 function seatedIn(o){return !!(P.ride&&P.ride.obj===o)&&!(o.seq&&(o.seq.kind==='in'?o.seq.t<o.seq.dur-.45:o.seq.t>.45))}
-function carveUpdate(o){if(!o.clip)return;const ins=seatedIn(o);if(!ins&&o.extCk){carveOutside(o);return}o.ck.updateMatrixWorld(true);const mw=o.ck.matrixWorld;
+function carveUpdate(o){if(!o.clip)return;const ins=seatedIn(o);if(o.clipE)o.clipE.forEach((p,i)=>{if(ins){o.ck.updateMatrixWorld(true);p.copy(o.clip.loc[i]).applyMatrix4(o.ck.matrixWorld)}else p.set(new V3(0,1,0),1e6)});if(!ins&&o.extCk){carveOutside(o);return}o.ck.updateMatrixWorld(true);const mw=o.ck.matrixWorld;
   o.clip.loc.forEach((p,i)=>{if(ins)o.clip.wp[i].copy(p).applyMatrix4(mw);else o.clip.wp[i].set(new V3(0,1,0),1e6)})}
+/* ---------- the cockpit's inner walls ----------
+   Seated, the fuselage skin is cut away in a box round your head so it never blocks the view. Below the canopy sill that box is lined:
+   side walls, a front wall behind the panel, a back wall behind the seat and a floor, each wall's top edge following the real skin of
+   this aircraft (found by casting rays down onto the model), so there is never a gap to the sky or into the fuselage. Then consoles,
+   pedals and the seat on top of it. The biplane gets a real open cockpit: an opening cut in the top decking with a padded rim. */
+const LRC=new THREE.Raycaster();
+function skinList(o){const L=[];o.g.updateMatrixWorld(true);
+  o.g.traverse(c=>{if(!c.isMesh)return;const ms=Array.isArray(c.material)?c.material:[c.material];if(ms.some(m=>!m||m.transparent))return;if(c.name==='canopy'||c.name==='coaming')return;
+    let q=c;while(q&&q!==o.g){if(!q.visible||q===o.ck||q===o.gearG||q.name==='pilot'||q.name==='pilotMe'||q===o.extCk)return;q=q.parent}L.push(c)});return L}
+// the height of the skin under (x,z) in the cockpit frame, looking down from yTop; null if there is none
+function skinY(o,L,x,z,yTop,yMin){const ck=o.ck;ck.updateMatrixWorld(true);const a=ck.localToWorld(new V3(x,yTop,z)),b=ck.localToWorld(new V3(x,yMin,z)),d=b.clone().sub(a),len=d.length();
+  LRC.set(a,d.normalize());LRC.far=len;LRC.near=0;const h=LRC.intersectObjects(L,false);return h.length?yTop-h[0].distance:null}
+// a wall: a run of [x,z,yBottom,yTop] points, uv in metres so a 1 m texture tiles
+function wallGeo(pts){const pos=[],uv=[],idx=[];let d=0;pts.forEach((p,i)=>{if(i)d+=Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1]);pos.push(p[0],p[2],p[1],p[0],p[3],p[1]);uv.push(d,p[2],d,p[3])});
+  for(let i=0;i<pts.length-1;i++){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g}
+// what the inside of the cockpit is painted: modern dark gull grey, American interior green or German grey-black in the 1940s, doped linen in 1914-18
+function linerScheme(o){if(o.type==='biplane')return{base:'#b9a57c',rib:'#6a4a2a',wood:true,col:0xb9a57c};if(o.type==='fighter'){const en=o.m&&o.m.g&&o.m.g.userData.en;return en?{base:'#3a3d3c',rib:'#2a2c2b',col:0x3a3d3c}:{base:'#5d6a3c',rib:'#45502c',col:0x5d6a3c}}
+  return{base:'#43484d',rib:'#33373b',col:0x43484d}}
+const LTEX={};function linerTex(S){const k=S.base+S.rib;if(LTEX[k])return LTEX[k];const T=canvasTex(512,512),x=T.c,W=512;x.fillStyle=S.base;x.fillRect(0,0,W,W);
+  for(let i=0;i<900;i++){x.fillStyle=Math.random()<.5?'rgba(255,255,255,.03)':'rgba(0,0,0,.05)';x.fillRect(Math.random()*W,Math.random()*W,2+Math.random()*6,1+Math.random()*3)}
+  if(S.wood){// linen over the frame: the wooden longerons and uprights show through as darker bands, with lacing
+    for(const yy of[.18,.72]){x.fillStyle=S.rib;x.fillRect(0,W*(1-yy)-14,W,28);x.fillStyle='rgba(255,230,180,.15)';x.fillRect(0,W*(1-yy)-14,W,4)}
+    for(const xx of[.1,.6]){x.fillStyle=S.rib;x.fillRect(W*xx-10,0,20,W)}x.strokeStyle='rgba(60,40,20,.6)';x.lineWidth=1.2;for(let i=0;i<W;i+=12){x.beginPath();x.moveTo(i,W*.5-3);x.lineTo(i+6,W*.5+3);x.stroke()}}
+  else{// frames every 25 cm and a stringer, riveted
+    for(let i=0;i<4;i++){const fx=i*W/4+20;x.fillStyle=S.rib;x.fillRect(fx,0,18,W);x.fillStyle='rgba(255,255,255,.08)';x.fillRect(fx,0,3,W);x.fillStyle='rgba(0,0,0,.35)';for(let r=6;r<W;r+=14){x.beginPath();x.arc(fx+9,r,1.6,0,7);x.fill()}}
+    x.fillStyle=S.rib;x.fillRect(0,W*.55,W,10);x.fillStyle='rgba(0,0,0,.3)';for(let r=4;r<W;r+=13){x.beginPath();x.arc(r,W*.55+5,1.4,0,7);x.fill()}
+    x.fillStyle='rgba(225,215,170,.85)';x.fillRect(W*.32,W*.18,80,34);x.fillStyle='#222';x.font='bold 11px system-ui';x.fillText('NO STEP',W*.32+12,W*.18+14);x.font='9px system-ui';x.fillText('HYD LINE 3000 PSI',W*.32+4,W*.18+28)}
+  T.t.wrapS=T.t.wrapT=THREE.RepeatWrapping;T.t.needsUpdate=true;return LTEX[k]=T.t}
+// a console top: panels of switches, knobs and lights, drawn in a canvas and given real switches and knobs where the drawing shows them
+function consoleTop(o,ck,cx,cz,w,L,y,side){const jet=o.type==='jet',ww2=o.type==='fighter',T=canvasTex(256,Math.round(256*L/w)),x=T.c,W=T.cv.width,H=T.cv.height;
+  x.fillStyle=jet?'#16181a':ww2?'#262826':'#3a2818';x.fillRect(0,0,W,H);x.save();x.translate(W,H);x.rotate(PI);
+  const parts=[],N=jet?6:4,LBL=jet?(side>0?['FUEL','ENG','EXT LT','COMM 1','IFF','ANTI-ICE','AUX','JETT']:['ECS','OXY','INS','LIGHTS','SENSOR','ELEC','TEST','AVIONICS']):ww2?(side>0?['FUEL','TRIM','MIX','PROP']:['RADIO','OXYGEN','IGN','GUNS']):['MAG','FUEL','AIR','OIL'];
+  for(let i=0;i<N;i++){const y0=i*H/N+6,y1=(i+1)*H/N-6;x.fillStyle=jet?'#1f2224':'#2e302c';x.fillRect(8,y0,W-16,y1-y0);x.strokeStyle='rgba(255,255,255,.12)';x.lineWidth=2;x.strokeRect(8,y0,W-16,y1-y0);
+    for(const[sx,sy]of[[16,y0+8],[W-16,y0+8],[16,y1-8],[W-16,y1-8]]){x.fillStyle='#777';x.beginPath();x.arc(sx,sy,3,0,7);x.fill()}
+    x.fillStyle=jet?'#e8e8e0':'#e8dcb8';x.font=`bold ${jet?17:15}px system-ui`;x.textAlign='center';x.fillText(LBL[i%LBL.length],W/2,y0+26);
+    const n=jet?3:2;for(let k=0;k<n;k++){const px=W*(k+1)/(n+1),py=(y0+y1)/2+10,kind=(i+k)%3;x.font='11px system-ui';x.fillText(kind===0?'ON  OFF':kind===1?'NORM':'',px,py+30);parts.push({kind,px,py})}}
+  x.restore();T.t.needsUpdate=true;
+  const top=new THREE.Mesh(new THREE.PlaneGeometry(w,L),new THREE.MeshStandardMaterial({map:T.t,roughness:.7,metalness:.15}));top.rotation.x=-PI/2;top.position.set(cx,y+.002,cz);ck.add(top);
+  const sw=M(0xc8c8c0,{m:.7,r:.3}),kn=M(0x1a1a1a,{r:.5}),lens=[0x30ff60,0xffb020,0xff3020];
+  for(const p of parts){const lx=cx+w/2-p.px/W*w,lz=cz+L/2-p.py/H*L;
+    if(p.kind===0){cyl(.008,.008,.006,sw,ck,lx,y+.003,lz,10);const lv=cyl(.0025,.0035,.028,sw,ck,lx,y+.016,lz,6);lv.rotation.x=Math.random()<.5?.35:-.35}
+    else if(p.kind===1){cyl(.016,.018,.016,kn,ck,lx,y+.008,lz,14);box(.003,.004,.014,M(0xe8e8e0,{r:.5}),ck,lx,y+.017,lz+.002)}
+    else{const c=lens[Math.floor(Math.random()*3)];cyl(.007,.007,.006,M(c,{em:c,ei:.35,r:.3}),ck,lx,y+.003,lz,10)}}}
+function cockpitLiner(o,box6){const ck=o.ck,S=linerScheme(o),tex=linerTex(S),wm=new THREE.MeshStandardMaterial({map:tex,color:0xffffff,roughness:.82,metalness:.12,side:DS}),
+  fm=new THREE.MeshStandardMaterial({color:S.wood?0x5a3c22:0x1c1e20,map:S.wood?A.tex.wood:A.tex.metal,roughness:.9,metalness:S.wood?0:.3,side:DS}),L=skinList(o),g=grp();g.name='liner';ck.add(g);
+  const{poly,yF,yTop,cap}=box6,n=poly.length,tops=[],cx0=poly.reduce((q,p)=>q+p[0],0)/n,cz0=poly.reduce((q,p)=>q+p[1],0)/n;
+  for(let i=0;i<n;i++){const a=poly[i],b=poly[(i+1)%n],seg=Math.max(3,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.06)),pts=[];
+    for(let k=0;k<=seg;k++){const t=k/seg,px=a[0]+(b[0]-a[0])*t,pz=a[1]+(b[1]-a[1])*t;
+      // the skin anywhere just inside this wall is cut away too, so the wall rises to the highest skin within 25 cm inward of it
+      const ix=cx0-px,iz=cz0-pz,il=Math.hypot(ix,iz)||1;let y=null;for(let j=0;j<=5;j++){const d=j*.05,h=skinY(o,L,px+ix/il*d,pz+iz/il*d,yTop,yF);if(h!=null&&(y==null||h>y))y=h}
+      y=y==null?cap(px,pz):Math.min(y+.004,cap(px,pz));pts.push([px,pz,yF,Math.max(yF,y)])}
+    tops.push(pts);g.add(new THREE.Mesh(wallGeo(pts),wm))}
+  // the floor
+  const sh=new THREE.Shape();poly.forEach(([px,pz],i)=>i?sh.lineTo(px,-pz):sh.moveTo(px,-pz));const fl=new THREE.Mesh(new THREE.ShapeGeometry(sh),fm);fl.rotation.x=-PI/2;fl.position.y=yF+.002;g.add(fl);
+  g.traverse(m=>{if(m.isMesh){m.castShadow=false;m.receiveShadow=true}});o.liner={g,tops};return g}
+// jets and the 1940s fighter: the box that is cut away, and what goes in it
+function jetLiner(o,D,pw,ph,py,pz){const hx=D.sx*.97-.004,z0=-.6+.004,z1=.78-.004,yF=-.8+.004,sill=D.cy,ck=o.ck;
+  const poly=[[hx,z1],[-hx,z1],[-hx,z0],[hx,z0]];
+  cockpitLiner(o,{poly,yF,yTop:.9,cap:(px,pz)=>pz>z1-.01?Math.max(sill,py+ph/2+.03):sill});
+  // consoles along both walls, at elbow height, with the throttle quadrant on the left one
+  const yc=Math.min(-.47,sill-.06),inn=Math.min(.24,hx-.12),w=hx-inn,cz=-.04,Lc=1.0,dk=M(0x202326,{r:.6,m:.3}),jet=o.type==='jet';
+  for(const s of[-1,1]){const cx=s*(inn+w/2);box(w,yc-yF,Lc,dk,ck,cx,(yc+yF)/2,cz);consoleTop(o,ck,cx,cz,w-.01,Lc-.01,yc,s)}
+  o.ckIn={hx,yc,inn};
+  // rudder pedals, and (jets) the ejection handle at the front of the seat
+  for(const s of[-1,1]){const pv=grp();pv.position.set(s*.13,yF+.12,.62);pv.rotation.x=-.35;ck.add(pv);box(.08,.14,.012,M(0x2a2c2e,{m:.5,r:.5}),pv,0,0,0);for(let i=0;i<3;i++)box(.08,.006,.004,M(0x111111),pv,0,-.04+i*.04,-.008);box(.012,.012,.12,M(0x555,{m:.6}),pv,0,-.07,.06)}
+  if(jet){const yl=M(0xd8b020,{r:.5}),bk=M(0x111111,{r:.6});const r=new THREE.Mesh(new THREE.TorusGeometry(.045,.008,6,18,PI),yl);r.position.set(0,yF+.2,-.05);r.rotation.x=-.3;ck.add(r);
+    for(let i=0;i<5;i++){const b=new THREE.Mesh(new THREE.TorusGeometry(.0455,.0085,6,3,PI/12),bk);b.rotation.set(-.3,0,i*PI/5+.1);b.position.copy(r.position);ck.add(b)}
+    // the ejection seat's sides either side of you, yellow-and-black firing handles on top of them
+    for(const s of[-1,1]){box(.05,.32,.5,M(0x26282a,{r:.6,m:.3}),ck,s*.25,yF+.16,-.33);const hd=box(.03,.05,.12,yl,ck,s*.25,yF+.35,-.2);for(let i=0;i<3;i++)box(.031,.051,.012,bk,ck,s*.25,yF+.35,-.25+i*.04)}}
+  else{// the 1940s: a trim wheel on the left wall, the canopy crank on the right, a compass on the floor, the seat bucket with its harness
+    const tw=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.02,20),M(0x161616,{r:.5}));tw.rotation.z=PI/2;tw.position.set(hx-.012,yc-.1,.18);ck.add(tw);
+    const cr=grp();cr.position.set(-hx+.02,sill-.1,-.05);ck.add(cr);box(.02,.02,.1,M(0x2a2a2a,{m:.6}),cr,0,0,.05);cyl(.012,.012,.05,M(0x8a1a10,{r:.5}),cr,-.03,0,.1,8).rotation.z=PI/2;
+    const cp=new THREE.Mesh(new THREE.SphereGeometry(.05,14,10,0,PI*2,0,PI/2),M(0x1a1a1a,{r:.3,m:.3}));cp.position.set(0,yF+.02,.5);ck.add(cp);
+    const bucket=M(0x3a3c38,{r:.6,m:.4});box(.42,.04,.36,bucket,ck,0,yF+.24,-.3);box(.42,.4,.03,bucket,ck,0,yF+.44,-.5);for(const s of[-1,1])box(.03,.2,.36,bucket,ck,s*.21,yF+.34,-.3);
+    const web=M(0x8a7a5a,{map:A.tex.fabric,r:.95});for(const s of[-1,1]){box(.05,.006,.4,web,ck,s*.1,yF+.27,-.15);box(.05,.006,.3,web,ck,s*.18,yF+.3,-.35).rotation.y=s*.4}}}
+// the biplane: cut an opening in the decking with chamfered corners, lined with doped linen over the wooden frame, floorboards,
+// a wicker seat, and a padded leather rim round the edge
+function biplaneCockpit(o){const ck=o.ck,a=.25,z0=-.3,z1=.42,c=.09,yF=-.7;
+  const poly=[[a,z1-c],[a-c,z1],[-a+c,z1],[-a,z1-c],[-a,z0+c],[-a+c,z0],[a-c,z0],[a,z0+c]];
+  // the round coaming ring of the model is replaced by a rim that follows this opening
+  o.g.traverse(m=>{if(m.isMesh&&m.geometry&&m.geometry.type==='TorusGeometry'&&Math.abs((m.geometry.parameters.radius||0)-.32)<.001){m.visible=false;o.ring0=m}});
+  cockpitLiner(o,{poly,yF,yTop:.5,cap:()=>-.08});const tops=o.liner.tops;
+  const rim=[];for(const t of tops)for(let k=0;k<t.length-1;k++){const p=t[k];rim.push(new V3(p[0]*1.04,p[3]+.012,p[1]+(p[1]>0?.02:-.02)*Math.abs(p[1]/z1)))}
+  const curve=new THREE.CatmullRomCurve3(rim,true),lth=M(0x3a2214,{r:.7});const rm=new THREE.Mesh(new THREE.TubeGeometry(curve,96,.032,8,true),lth);rm.name='coaming';ck.add(rm);
+  // planes cut: four sides and four chamfers, from the floor up through the decking
+  const r2=Math.SQRT1_2,planes=[[1,0,0,-a],[-1,0,0,-a],[0,0,1,-z1],[0,0,-1,z0],[r2,0,r2,-(a-c+z1)*r2],[-r2,0,r2,-(a-c+z1)*r2],[r2,0,-r2,-(a-c-z0)*r2],[-r2,0,-r2,-(a-c-z0)*r2],[0,1,0,-.6],[0,-1,0,yF+.004]];
+  const loc=planes.map(p=>new THREE.Plane(new V3(p[0],p[1],p[2]),p[3]));const wp=loc.map(p=>p.clone());o.clip={loc,wp};G.R.localClippingEnabled=true;
+  o.g.traverse(m=>{if(!m.isMesh)return;let q=m;while(q&&q!==o.g){if(q===o.ck||q===o.gearG)return;q=q.parent}m.material=Array.isArray(m.material)?m.material.map(x=>clipM(x,wp)):clipM(m.material,wp)});
+  // floorboards, a wicker seat behind you, and the hand pump for the fuel pressure
+  const wd=M(0x6a4a2a,{map:A.tex.wood,r:.7});for(let i=-1;i<=1;i++)box(.14,.02,.6,wd,ck,i*.15,yF+.012,.05);
+  const wk=M(0x9a7a48,{map:A.tex.fabric,r:.95});const sb=new THREE.Mesh(new THREE.CylinderGeometry(.21,.19,.34,18,1,true,-PI*.75,PI*1.5),new THREE.MeshStandardMaterial({color:0x9a7a48,map:A.tex.fabric,roughness:.95,side:DS}));sb.position.set(0,yF+.3,-.12);sb.rotation.y=PI;ck.add(sb);
+  cyl(.2,.2,.04,wk,ck,0,yF+.16,-.12,18);box(.02,.16,.02,M(0x2a2a2a,{m:.6}),ck,a-.05,yF+.25,.25);cyl(.015,.015,.05,wd,ck,a-.05,yF+.35,.25,8).rotation.z=PI/2}
 function buildCockpit(o){const t=o.type,ck=grp();ck.position.set(...o.C.eye);o.g.add(ck);o.ck=ck;
   const frame=M(t==='biplane'?0x4a3a2a:0x2a2d30,{r:.55,m:t==='biplane'?0:.5}),dark=M(0x18191a,{r:.8}),leather=M(0x3a2618,{r:.9}),
     glass=new THREE.MeshStandardMaterial({color:0xa8c0d0,transparent:true,opacity:t==='biplane'?.12:.06,roughness:.05,metalness:.9,depthWrite:false,side:THREE.DoubleSide});
-  const pw=t==='biplane'?.46:.64,ph=t==='biplane'?.2:.31,pz=t==='biplane'?.6:.66,py=t==='biplane'?-.26:-.33;
+  const pw=t==='biplane'?.36:.64,ph=t==='biplane'?.2:.31,pz=t==='biplane'?.36:.66,py=t==='biplane'?-.4:-.33;
   o.panel=canvasTex(1024,Math.round(1024*ph/pw));
   const pm=new THREE.MeshStandardMaterial({map:o.panel.t,emissive:0xffffff,emissiveMap:o.panel.t,emissiveIntensity:.38,roughness:.75});
   const pnl=facing(new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),pm));pnl.position.set(0,py,pz);pnl.rotation.x=.12;ck.add(pnl);
   box(pw+.05,ph+.04,.03,t==='biplane'?M(0x5a3c22,{map:A.tex.wood}):dark,ck,0,py,pz+.02).rotation.x=.12;
   box(pw+.1,.04,.14,t==='biplane'?leather:dark,ck,0,py+ph/2+.03,pz+.1);
-  for(const s of[-1,1]){box(.06,.06,1.3,t==='biplane'?leather:frame,ck,s*(pw/2+.13),py+ph/2-.02,0);box(.2,.08,.6,dark,ck,s*(pw/2+.05),-.5,.1)}
   if(t==='jet'){
     o.D=canopyRig(ck,o);glareShield(ck,pw,py+ph/2+.012,pz-.02,M(0x141516,{r:.97}));cockpitTub(ck,pw,ph,py,pz);
     for(const s of[-1,1])bar([s*.075,-.15,.55],[s*.075,-.07,.55],.012,frame,ck);
@@ -1187,7 +1409,7 @@ function buildCockpit(o){const t=o.type,ck=grp();ck.position.set(...o.C.eye);o.g
     for(const a of[0,PI/2])bar([Math.cos(a)*.05,Math.sin(a)*.05,.95],[-Math.cos(a)*.05,-Math.sin(a)*.05,.95],.0025,gm,ck);
     A.mesh(new THREE.SphereGeometry(.007,8,6),gm,ck,0,0,1.65);bar([0,0,1.65],[0,-.1,1.65],.006,gm,ck);
     const ws=facing(new THREE.Mesh(new THREE.PlaneGeometry(.34,.13),glass));ws.position.set(0,-.08,.42);ws.rotation.x=-.3;ck.add(ws);bar([-.17,-.15,.44],[-.17,-.02,.4],.012,frame,ck);bar([.17,-.15,.44],[.17,-.02,.4],.012,frame,ck)}
-  if(t==='jet'&&GLASS(o.v))glassControls(o,pnl,pw,ph);o.pT=0;drawPanel(o);if(o.D)carveCockpit(o,o.D);buildControls(o)}
+  if(t==='jet'&&GLASS(o.v))glassControls(o,pnl,pw,ph);o.pT=0;drawPanel(o);if(o.D){jetLiner(o,o.D,pw,ph,py,pz);carveCockpit(o,o.D)}else if(t==='biplane')biplaneCockpit(o);buildControls(o)}
 function drawReflector(c){c.clearRect(0,0,256,256);c.shadowColor='rgba(40,10,0,.8)';c.shadowBlur=4;c.strokeStyle='rgba(255,150,60,.95)';c.fillStyle='rgba(255,150,60,.95)';c.lineWidth=3;
   c.beginPath();c.arc(128,128,86,0,7);c.stroke();c.lineWidth=2;c.beginPath();c.arc(128,128,30,0,7);c.stroke();c.beginPath();c.arc(128,128,4,0,7);c.fill();
   for(const[a,b,x,y]of[[128,10,128,60],[128,196,128,246],[10,128,60,128],[196,128,246,128]]){c.beginPath();c.moveTo(a,b);c.lineTo(x,y);c.stroke()}}
@@ -1381,10 +1603,11 @@ function spawnAir(team,o={}){const heli=!!o.heli,type=heli?'heli':['','','','','
   if(G.jets.filter(j=>j.sl).length<10)v.sl=AU.loop(heli?'heli':C.snd);G.jets.push(v);flyPose(v);return v}
 function spawnEnemyJet(i){return spawnAir(1,{wave:true,role:'fighter',x:rand(-250,250)+i*70,z:-900-i*90})}
 function startAir(){if(G._airOn||!AIRERA())return;G._airOn=true;const e=G.war.era;G._airQ={p:e>=5?5:3,h:HELIOK()?2:0};
-  for(const team of[0,1]){for(let i=0;i<G._airQ.p;i++)spawnAir(team);for(let i=0;i<G._airQ.h;i++)spawnAir(team,{heli:true})}
+  for(const team of[0,1]){if(team===1&&G.war.tac==='guerrilla')continue;for(let i=0;i<G._airQ.p;i++)spawnAir(team);for(let i=0;i<G._airQ.h;i++)spawnAir(team,{heli:true})}
   G._airNext=[G.time+15,G.time+15];G._heliNext=[G.time+25,G.time+25];
   if(!flying())setTimeout(()=>{if(G._airOn&&!flying()&&G.banner)G.banner('Air support available','Aim at the ground and press B to call in an air strike.')},9000)}
-function ambientAir(){if(!G._airOn)return;for(const team of[0,1]){const cur=G.jets.filter(v=>v.alive&&!v.wave&&v.team===team),q=G._airQ;
+function ambientAir(){if(!G._airOn)return;for(const team of[0,1]){if(team===1&&G.war&&G.war.tac==='guerrilla')continue;   // guerrillas had no aircraft
+    const cur=G.jets.filter(v=>v.alive&&!v.wave&&v.team===team),q=G._airQ;
   if(cur.filter(v=>!v.heli).length<q.p&&G.time>G._airNext[team]){spawnAir(team);G._airNext[team]=G.time+rand(10,20)}
   if(cur.filter(v=>v.heli).length<q.h&&G.time>G._heliNext[team]){spawnAir(team,{heli:true});G._heliNext[team]=G.time+rand(20,35)}}}
 function killAir(v,src){if(!v.alive)return;v.alive=false;v.hp=0;v.vy=v.vy||0;G.explosion(v.x,v.y,v.z,1.6);AU.cannon(v.x,v.y,v.z,1.2);
@@ -1703,7 +1926,7 @@ function buildControls(o){const ck=o.ck,t=o.type,ww1=t==='biplane',jet=t==='jet'
     rub=M(0x151515,{r:.7}),blk=M(0x1e1f20,{r:.5,m:.4}),red=M(0xa01010,{r:.5}),wood=M(0x5a3a22,{map:A.tex.wood,r:.7});
   const C={};
   // centre stick: pivot near the floor, grip in the bottom of your view
-  const st=grp();st.position.set(-.06,-.62,.25);ck.add(st);C.stick=st;const gpos=new V3(0,.38,.1);
+  if(ww1)o.ckIn={hx:.25,yc:-.5};const st=grp();st.position.set(-.06,ww1?-.68:-.62,ww1?.2:.25);ck.add(st);C.stick=st;const gpos=new V3(0,.38,.1);
   limb([0,0,0],gpos.toArray(),.014,ww1?wood:blk,st);const boot=new THREE.Mesh(new THREE.CylinderGeometry(.03,.07,.1,12),M(0x1a1a18,{r:1}));boot.position.set(0,.04,.01);st.add(boot);
   const gr=grp();gr.position.copy(gpos);gr.rotation.x=.18;st.add(gr);C.grip=gr;
   if(ww1){const sp=new THREE.Mesh(new THREE.TorusGeometry(.04,.009,8,20),wood);sp.position.y=.06;gr.add(sp);const g=new THREE.Mesh(new THREE.CylinderGeometry(.02,.022,.1,12),M(0x2a1a10,{r:.8}));gr.add(g);
@@ -1713,13 +1936,13 @@ function buildControls(o){const ck=o.ck,t=o.type,ww1=t==='biplane',jet=t==='jet'
     const hat=box(.012,.008,.012,M(0x3a3a3a,{m:.5}),gr,.012,.068,-.008);if(jet){box(.03,.012,.016,blk,gr,0,.03,-.026)}}
   C.R=handOn(-1,gm,sm,.022,[-.2,-.34,-.42]);gr.add(C.R.h);
   // throttle quadrant on the left
-  const tq=grp();tq.position.set(.27,-.44,.3);ck.add(tq);box(.06,.05,.2,blk,tq,0,0,.02);for(let i=0;i<5;i++)box(.062,.004,.004,M(0xd0d0c8),tq,0,.026,-.06+i*.035);
+  const CI=o.ckIn,tq=grp();tq.position.set(CI?Math.min(.27,CI.hx-.07):.27,CI?CI.yc+.025:-.44,.3);ck.add(tq);box(.06,.05,.2,blk,tq,0,0,.02);for(let i=0;i<5;i++)box(.062,.004,.004,M(0xd0d0c8),tq,0,.026,-.06+i*.035);
   const lv=grp();tq.add(lv);C.thr=lv;const tg=new V3(0,.24,.06);limb([0,0,0],tg.toArray(),.012,ww1?wood:blk,lv);
   const tgr=grp();tgr.position.copy(tg);lv.add(tgr);if(ww1){const k=new THREE.Mesh(new THREE.SphereGeometry(.024,12,9),wood);tgr.add(k)}
   else{const g=new THREE.Mesh(new THREE.BoxGeometry(.044,.1,.06),rub);tgr.add(g);const tb=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,.008,8),M(0xb0b0a8,{m:.5}));tb.position.set(-.012,.052,.012);tgr.add(tb)}
   C.L=handOn(1,gm,sm,.022,[.26,-.36,-.4]);ck.add(C.L.h);C.tgr=tgr;
   // landing-gear handle on the left of the panel (fixed wheels on the biplane)
-  if(!ww1){const gb=grp();gb.position.set(.37,-.3,.6);ck.add(gb);box(.05,.1,.02,blk,gb,0,0,.012);const gl=grp();gb.add(gl);C.gear=gl;limb([0,0,0],[0,0,-.075],.006,M(0xc0c0b8,{m:.7,r:.3}),gl);
+  if(!ww1){const gb=grp();gb.position.set(o.ckIn?Math.min(.37,o.ckIn.hx-.04):.37,-.3,.6);ck.add(gb);box(.05,.1,.02,blk,gb,0,0,.012);const gl=grp();gb.add(gl);C.gear=gl;limb([0,0,0],[0,0,-.075],.006,M(0xc0c0b8,{m:.7,r:.3}),gl);
     const wh=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.012,16),M(0xe8e4d8,{r:.5}));wh.position.set(0,0,-.08);wh.rotation.z=PI/2;gl.add(wh);C.gearK=wh;
     for(const s of[-1,1])box(.012,.005,.006,M(s>0?0x20a020:0xc02020,{em:s>0?0x20a020:0xc02020,ei:.6}),gb,.035,s*.03,.0)}
   C.pilotParts=[st,tq,C.gear&&C.gear.parent].filter(Boolean);
@@ -2037,12 +2260,13 @@ function cockpitExterior(o){if(o.type==='biplane'||!o.cano||o.extCk)return;const
   for(const st of seats){const pz=st.position.z+.68;if(pz<c[2]+L/2){const pn=box(w*1.8,.3,.06,pan,g,c[0],sill-.12,pz);pn.rotation.x=-.25;box(w*1.85,.06,.2,dk,g,c[0],sill+.05,pz+.02);
       for(let i=0;i<3;i++)box(.16,.12,.005,M(0x0d1a12,{r:.2,emissive:0x0a2a14,emissiveIntensity:.6}),g,c[0]-.2+i*.2,sill-.1,pz-.04)}
     const se=seatModel();se.position.set(st.position.x,fl+.02,st.position.z-.05);g.add(se);st.userData.extSeat=se;if(st.name==='pilotMe')o.extCk.own=se}
-  g.traverse(m=>{if(m.isMesh){m.castShadow=false;m.receiveShadow=true}})}
+  g.traverse(m=>{if(m.isMesh){m.castShadow=false;m.receiveShadow=true}});
+  if(o.clip){const wpE=o.clip.loc.map(()=>new THREE.Plane(new V3(0,1,0),1e6));o.clipE=wpE;g.traverse(m=>{if(m.isMesh)m.material=Array.isArray(m.material)?m.material.map(x=>clipM(x,wpE)):clipM(m.material,wpE)})}}
 // with nobody seated, open the fuselage skin over the whole tub so you can look in from outside
 function carveOutside(o){if(!o.clip||!o.extCk)return;const b=o.extCk.box;o.g.updateMatrixWorld(true);const mw=o.g.matrixWorld,P0=[[1,0,0,-(b.cx+b.x)],[-1,0,0,b.cx-b.x],[0,1,0,-b.y1],[0,-1,0,b.y0],[0,0,1,-b.z1],[0,0,-1,b.z0]];
   P0.forEach((a,i)=>{o.clip.wp[i].set(new V3(a[0],a[1],a[2]),a[3]).applyMatrix4(mw)})}
-const _cvX=canopyVis;canopyVis=function(){_cvX();if(PL&&PL.extCk){const ins=!!PL._ins;if(PL.extCk.ins===ins)return;PL.extCk.ins=ins;if(PL.ck)PL.ck.visible=ins;if(PL.extCk.own)PL.extCk.own.visible=!ins;PL.extCk.g.children.forEach(m=>{if(m.isMesh)m.visible=!ins})}};
-G.cockpitExterior=cockpitExterior;
+const _cvX=canopyVis;canopyVis=function(){_cvX();if(PL&&PL.extCk){const ins=!!PL._ins;if(PL.extCk.ins===ins)return;PL.extCk.ins=ins;if(PL.ck)PL.ck.visible=ins;if(PL.extCk.own)PL.extCk.own.visible=!ins}};
+G.cockpitExterior=cockpitExterior;G._makeJet=makeJet;G._airframe=airframe;G._hullX=hullX;
 
 // deck hands walk clear of the take-off path once the ladder comes away
 function clearDeck(dt){const c=CV;if(!c||!PL||!PL.cleared)return;const ox=c.g.position.x,oz=c.g.position.z,half=(PL.type==='jet'?6:7)+2.5;

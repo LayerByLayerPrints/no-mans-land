@@ -411,8 +411,8 @@ A.soldier=function(o){
   if(o.drum){const d=cyl(.17,.17,.2,A.mat(o.team?0xa8322b:0x26355e,{r:.6}),J.spine,.12,-.05,.18,16);d.rotation.z=Math.PI/2.4;cyl(.175,.175,.03,white,J.spine,.12,-.05,.18,16).rotation.z=Math.PI/2.4}
   // weapon in right hand
   const wt=o.weapon;let wpn=null;
-  if(wt){wpn=(o.gun&&A.gunModel&&A.gunModel(o.gun))||A.weapon(wt,{len:o.len||.6});wpn.rotation.y=Math.PI;const holder=new THREE.Group();J.spine.add(holder);holder.add(wpn);J.wpn=holder;J.wpnObj=wpn;
-    if(o.bay){const mz=wpn.userData.P.muzzle.position;box(.012,.024,.34,A.mat(0xc9cdd2,{m:.95,r:.2}),wpn,0,-.01,mz.z-.15)}}
+  if(wt){wpn=(o.gun&&A.gunModel&&A.gunModel(o.gun,{rand:1,team:o.team,bay:o.bay}))||A.weapon(wt,{len:o.len||.6});wpn.rotation.y=Math.PI;const holder=new THREE.Group();J.spine.add(holder);holder.add(wpn);J.wpn=holder;J.wpnObj=wpn;
+    if(o.bay&&!(wpn.userData.P&&wpn.userData.P.kitSpec&&wpn.userData.P.kitSpec.bay)){const mz=wpn.userData.P.muzzle.position;box(.012,.024,.34,A.mat(0xc9cdd2,{m:.95,r:.2}),wpn,0,-.01,mz.z-.15)}}
   root.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=false}});
   return{root,J,weapon:wpn};
 };

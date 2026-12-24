@@ -201,7 +201,7 @@ function assault(o){const g=new THREE.Group(),P={},m=mats(),k=o.kind,bl=o.bl,mz=
     // triangle front sight base
     const fz=m4?-.29:-.385;prof([[fz+.012,BY+.0],[fz-.012,BY+.0],[fz-.008,BY+.06],[fz+.008,BY+.06]],.016,m.park,g,.002);box(.003,.012,.003,m.steel,g,0,BY+.064,fz);for(const s of[-1,1])box(.003,.02,.008,m.park,g,s*.01,BY+.056,fz);
     // sights / optic
-    if(o.optic){for(let i=0;i<14;i++)box(.024,.004,.006,m.black,g,0,BY+.038,-.04+i*.02);P.sl=null;const op=new THREE.Group();g.add(op);
+    if(o.optic){for(let i=0;i<14;i++)box(.024,.004,.006,m.black,g,0,BY+.038,-.04+i*.02);P.sl=null;const op=new THREE.Group();op.name='optic';g.add(op);
       {const tb=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.12,20,1,true),A.mat(0x202224,{m:.5,r:.5}));tb.material.side=THREE.DoubleSide;tb.rotation.x=PI/2;tb.position.set(0,BY+.07,.08);op.add(tb);ring(.14,.018,.0025,m.park,op,BY+.07);ring(.02,.018,.0025,m.park,op,BY+.07)}for(const z of[.04,.12])box(.026,.03,.016,m.park,op,0,BY+.048,z);tube(.008,.011,m.park,op,.02,BY+.07,.08,8).rotation.z=PI/2;
       const lens=new THREE.Mesh(new THREE.CircleGeometry(.015,18),m.glass);lens.rotation.y=PI;lens.position.set(0,BY+.07,.019);op.add(lens);
       const dot=new THREE.Mesh(new THREE.CircleGeometry(.0011,10),new THREE.MeshBasicMaterial({color:0xff2010}));dot.position.set(0,BY+.07,.02);dot.rotation.y=PI;op.add(dot);dot.renderOrder=5;
@@ -470,7 +470,7 @@ function fallback(war,team){const y=war.s,e=war.era;if(e<2)return null;
   if(e===4)return S(team?'mauser93':'smle',null,team?'mg08':'maxim');
   if(e===5)return team?S('mosin','ppsh','dp28',.25):S('garand','thompson','bar',.15);
   return team?S('akm',null,'pkm'):S(y<1980?'m16a1':y<2000?'m16a2':'m4',null,y<1985?'m60':'m249')}
-function armsFor(war,team){if(!war)return null;let e=null;for(const x of ARMS)if(war.n.startsWith(x[0])&&(!e||x[0].length>e[0].length))e=x;const a=e&&e[1+team];return a||fallback(war,team)}
+function armsFor(war,team){if(!war)return null;team=team^((window.NMLG&&window.NMLG.flip)|0);let e=null;for(const x of ARMS)if(war.n.startsWith(x[0])&&(!e||x[0].length>e[0].length))e=x;const a=e&&e[1+team];return a||fallback(war,team)}
 
 // a gun for a soldier: rifle, or now and then the side's submachine gun
 function pickGun(war,team,role){const a=armsFor(war,team);if(!a)return null;if(role==='mg')return a.m||null;if(a.s&&Math.random()<a.k)return a.s;return a.r}

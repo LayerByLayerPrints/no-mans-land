@@ -683,7 +683,7 @@ G.interact=function(){if(!P.alive)return false;if(P.seatV){jeepLeave();return tr
   if(n.seat){jeepTake(n.o,n.seat);return true}
   P.ride={type:n.type,obj:n.o,hud:n.o.hud||null};P.state='ready';P.ads=0;P.stance=0;P.lean=0;
   if(n.type==='emp'){const e=n.o;e.rel=0;P.yaw=e.yawP;P.pitch=0;AU.mech('in')}
-  else if(n.type==='horse'){AU.neigh(n.o.x,n.o.y+2,n.o.z);n.o.spd=0}
+  else if(n.type==='horse'){AU.neigh(n.o.x,n.o.y+2,n.o.z);n.o.spd=0;n.o.rt=0;n.o.jl=1}
   else{if(!n.o.snd)n.o.snd=AU.loop(n.o.light?'truck':n.o.type==='tank'?'tank':'jeep');AU.mech('in')}
   return true};
 function regen(dt){P.hurtT+=dt;const hd=G.diff&&G.diff.hard;if(P.hurtT>(hd?4.5:3)&&P.hp<100)P.hp=Math.min(hd?60:100,P.hp+(hd?9:18)*dt);P.supp=Math.max(0,(P.supp||0)-dt*.35)}
@@ -692,17 +692,48 @@ G.rideUpdate=function(dt){const r=P.ride,o=r.obj;
   if(r.type==='horse')return horseRide(o,dt);
   regen(dt);if(r.type==='emp')empRide(o,dt);else if(r.type==='jeep')jeepRide(o,dt);else tankRide(o,dt);
   G.mouse.dx=G.mouse.dy=0;G.mouse.pressed=false;return true};
-function horseRide(h,dt){const k=G.keys,thr=(k.KeyW?1:0)-(k.KeyS?1:0),gal=(k.ShiftLeft||k.ShiftRight)&&thr>0;
-  const tgt=thr>0?(gal?10.5:3.8):thr<0?-1.6:0;h.spd+=(tgt-h.spd)*Math.min(1,dt*(tgt>h.spd?1.2:2.4));
-  const turn=(k.KeyA?1:0)-(k.KeyD?1:0);h.yaw+=turn*dt*1.9;if(thr>0&&!turn){const want=P.yaw+PI;h.yaw+=clamp(ad(h.yaw,want),-1.1*dt,1.1*dt)}
-  let inWire=false;for(const w of G.wire)if(h.x>w.x0&&h.x<w.x1&&h.z>w.z0&&h.z<w.z1){inWire=true;break}if(inWire)h.spd=Math.min(h.spd,1.2);
-  const fx=Math.sin(h.yaw),fz=Math.cos(h.yaw),nx=h.x+fx*h.spd*dt,nz=h.z+fz*h.spd*dt;
-  if(G.floorAt(nx,nz,h.y+.6)>h.y+.7){h.spd*=-.2}else{h.x=nx;h.z=nz}G.pushOut(h,.6,h.y);h.y=G.floorAt(h.x,h.z,h.y+.6);
-  const hf=G.H(h.x+fx,h.z+fz),hb=G.H(h.x-fx,h.z-fz);h.g.rotation.order='YXZ';h.g.position.set(h.x,h.y,h.z);h.g.rotation.set(-Math.atan2(hf-hb,2),h.yaw,0);
-  animHorse(h,dt,h.spd,h.x,h.y,h.z);
-  if(h.spd>6)for(const u of G.units){if(!u.alive||u.team!==1)continue;const dx=u.x-h.x,dz=u.z-h.z;if(Math.hypot(dx,dz)<1.4&&dx*fx+dz*fz>0)G.hitUnit(u,90,'torso',new V3(fx,0,fz),G.PT,true)}
-  P.x=h.x-fx*.1;P.z=h.z-fz*.1;P.y=h.y;P.ground=P.y;P.vy=0;P.eye=2.5+h.body.position.y;P.vx=fx*h.spd;P.vz=fz*h.spd;P.moving=Math.abs(h.spd)>.5;P.sprint=false;P.stance=0;P.lean=0;P.bob+=dt*Math.abs(h.spd)*.6;
+/* riding. Space gathers the horse and she leaps: hindquarters drive, forelegs fold, she arcs over, reaches down and lands on the
+   forelegs first. How high and how far depends on the pace you bring to it: a hop from a standstill, about nine metres at the gallop. */
+const HG=14,HPIV=1.35;
+function horseFloor(h){const base=G.H(h.x,h.z),f=G.floorAt(h.x,h.z,h.y-.3);if(f<=base+.05)return base;
+  const c=G.blocked(h.x,h.z,.01);return c&&Math.min(c.x1-c.x0,c.z1-c.z0)<1.6?base:f}   // she clears a fence, she doesn't perch on it
+function horseLaunch(h){const run=clamp(h.spd/10.5,0,1);h.vy=h.v0=4.6+run*1.5;h.spd=Math.max(h.spd+.6,2.8);h.air=1;h.at=0;h.leap=1;h.locked=true;h.leaps=(h.leaps||0)+1;
+  AU.hoof(h.x,h.y,h.z,true);AU.hoof(h.x,h.y,h.z,true);horseDust(h,3)}
+function horseDust(h,n){for(let i=0;i<n;i++)G.smoke(h.x+rand(-.5,.5),h.y+.1,h.z+rand(-.5,.5),{s:.5,s1:1.8,life:1.4,a:.3,c:.6,vy:.4})}
+// airborne: gravity, and the far side of whatever you jumped
+function horseFly(h,dt){h.at+=dt;h.vy-=HG*dt;h.y+=h.vy*dt;const f=horseFloor(h);
+  if(h.vy<=0&&h.y<=f){const v=-h.vy;h.y=f;h.vy=0;h.air=0;h.locked=false;h.land=1;h.lk=h.leap?Math.min(1,v/6):Math.min(.6,v/9);h.jcd=.18;h.bl=h.leap?1:0;h.leap=0;
+    AU.hoof(h.x,h.y,h.z,true);setTimeout(()=>AU.hoof(h.x,h.y,h.z,true),90);horseDust(h,4);return true}return false}
+// the leap itself, posed from how far through the arc she is (k: 0 leaving the ground, 1 touching down)
+function leapPose(h,dt){const vk=clamp(h.vy/(h.v0||5),-1,1),k=(1-vk)/2,e=Math.min(1,dt*18),mid=1-Math.abs(vk);
+  const set=(o,x)=>{o.rotation.x+=(x-o.rotation.x)*e};
+  h.legs.forEach((l,i)=>{const o=(i%2?.08:-.08);
+    if(l.front){set(l.hip,(k<.5?lerp(-.75,-1.1,k*2):lerp(-1.1,-.4,(k-.5)*2))+o);set(l.knee,k<.5?lerp(1.5,1.8,k*2):lerp(1.8,.08,(k-.5)*2))}
+    else{set(l.hip,(k<.5?lerp(.9,.5,k*2):lerp(.5,.1,(k-.5)*2))+o);set(l.knee,k<.5?lerp(.1,1.15,k*2):lerp(1.15,.6,(k-.5)*2))}});
+  set(h.neck,-1.12+mid*.34);const pw=.3+.14*clamp(h.spd/10.5,0,1);h.pit=lerp(h.pit||0,-pw*vk,Math.min(1,dt*14));horsePitch(h)}
+function horsePitch(h){const p=h.pit||0;h.body.rotation.x=p;h.body.position.y=HPIV*(1-Math.cos(p));h.body.position.z=-HPIV*Math.sin(p)}
+// after landing: the legs flow out of the leap into the stride, and she sinks on her forehand as she takes the weight
+function horseSettle(h,dt,from){if(h.bl>0){h.bl=Math.max(0,h.bl-dt*5.5);const k=h.bl*h.bl;h.legs.forEach((l,i)=>{l.hip.rotation.x=lerp(l.hip.rotation.x,from[i][0],k);l.knee.rotation.x=lerp(l.knee.rotation.x,from[i][1],k)})}
+  h.body.position.z=0;h.pit=0;if(h.land>0){h.land=Math.max(0,h.land-dt*3.2);const q=Math.sin(h.land*PI)*(h.lk||1);h.body.position.y-=q*.13;h.body.rotation.x+=q*.1;h.neck.rotation.x+=q*.16}
+  if(h.gath>0){const q=Math.sin(PI*(1-h.gath/.11));h.body.position.y-=q*.08;h.body.rotation.x-=q*.1;h.neck.rotation.x-=q*.12}}
+function horseRide(h,dt){const k=G.keys,thr=(k.KeyW?1:0)-(k.KeyS?1:0),gal=(k.ShiftLeft||k.ShiftRight)&&thr>0;h.rt=(h.rt||0)+dt;h.jcd=Math.max(0,(h.jcd||0)-dt);
+  const tgt=thr>0?(gal?10.5:3.8):thr<0?-1.6:0;if(!h.air)h.spd+=(tgt-h.spd)*Math.min(1,dt*(tgt>h.spd?1.2:2.4));
+  const turn=(k.KeyA?1:0)-(k.KeyD?1:0),tk=h.air?.2:1;h.yaw+=turn*dt*1.9*tk;if(thr>0&&!turn){const want=P.yaw+PI;h.yaw+=clamp(ad(h.yaw,want),-1.1*dt*tk,1.1*dt*tk)}
+  if(k.Space){if(!h.jl&&!h.air&&!h.jcd&&!(h.gath>0)&&h.spd>-.8){h.gath=.11;h.jl=1}}else h.jl=0;
+  if(h.gath>0&&!h.air){h.gath-=dt;if(h.gath<=0){h.gath=0;horseLaunch(h)}}
+  let inWire=false;if(!h.air)for(const w of G.wire)if(h.x>w.x0&&h.x<w.x1&&h.z>w.z0&&h.z<w.z1){inWire=true;break}if(inWire)h.spd=Math.min(h.spd,1.2);
+  const fx=Math.sin(h.yaw),fz=Math.cos(h.yaw),nx=h.x+fx*h.spd*dt,nz=h.z+fz*h.spd*dt,lift=h.air?.35:0;   // hooves tucked up under her
+  if(G.floorAt(nx,nz,h.y+.6)>h.y+.7+lift){h.spd*=h.air?-.1:-.2}else{h.x=nx;h.z=nz}G.pushOut(h,.6,h.y+lift);
+  if(h.air){if(horseFly(h,dt))G.shake&&G.shake(.1)}
+  else{const f=G.floorAt(h.x,h.z,h.y+.6);if(f<h.y-.65){h.air=1;h.at=0;h.leap=0;h.vy=0;h.v0=5;h.locked=true}else h.y=f}
+  const hf=G.H(h.x+fx,h.z+fz),hb=G.H(h.x-fx,h.z-fz);h.g.rotation.order='YXZ';h.g.position.set(h.x,h.y,h.z);
+  h.slope=h.air?lerp(h.slope||0,0,Math.min(1,dt*6)):lerp(h.slope||0,-Math.atan2(hf-hb,2),Math.min(1,dt*14));h.g.rotation.set(h.slope,h.yaw,0);
+  if(h.air)leapPose(h,dt);else{const from=h.bl>0?h.legs.map(l=>[l.hip.rotation.x,l.knee.rotation.x]):null;animHorse(h,dt,h.spd,h.x,h.y,h.z);horseSettle(h,dt,from)}
+  if(h.spd>6)for(const u of G.units){if(!u.alive||u.team!==1)continue;if(h.y-u.y>1)continue;const dx=u.x-h.x,dz=u.z-h.z;if(Math.hypot(dx,dz)<1.4&&dx*fx+dz*fz>0)G.hitUnit(u,90,'torso',new V3(fx,0,fz),G.PT,true)}
+  P.x=h.x-fx*.1;P.z=h.z-fz*.1;P.y=h.y;P.ground=P.y;P.vy=0;P.eye=2.5+h.body.position.y;P.vx=fx*h.spd;P.vz=fz*h.spd;P.moving=Math.abs(h.spd)>.5;P.sprint=false;P.stance=0;P.lean=0;if(!h.air)P.bob+=dt*Math.abs(h.spd)*.6;
   return false}
+// a horse left in mid-air (her rider was shot off her) still comes down
+function horseIdle(h,dt){if(h.air){horseFly(h,dt);h.g.position.set(h.x,h.y,h.z);leapPose(h,dt);if(h.air)return}const from=h.bl>0?h.legs.map(l=>[l.hip.rotation.x,l.knee.rotation.x]):null;animHorse(h,dt,0);horseSettle(h,dt,from)}
 function empRide(e,dt){const C=e.cfg,Mo=G.mouse;if(e.mount){e.g.updateWorldMatrix(true,false);const p=e.g.getWorldPosition(new V3()),q=e.g.getWorldQuaternion(_q),f=new V3(0,0,1).applyQuaternion(q);e.x=p.x;e.y=p.y;e.z=p.z;const ny=Math.atan2(f.x,f.z)+PI;if(e.lastY!=null)P.yaw+=ad(e.lastY,ny);e.lastY=ny;e.yawP=ny}let rel=clamp(ad(e.yawP,P.yaw),-C.arc,C.arc);P.yaw=e.yawP+rel;P.pitch=clamp(P.pitch,C.pmin,C.pmax);e.rel=rel;
   e.pivot.rotation.y=rel;e.elev.rotation.x=-P.pitch;e.kick=Math.max(0,e.kick-dt*3.5);e.elev.position.z=(e.elev.userData.z0!=null?e.elev.userData.z0:(e.elev.userData.z0=e.elev.position.z))-e.kick*.18;
   const s=seatPos(e);P.x=s.x;P.z=s.z;P.y=e.mount?e.y:G.H(s.x,s.z);P.ground=P.y;P.eye=e.y+e.eyeH-P.y;P.vx=P.vz=0;P.moving=false;
@@ -894,10 +925,10 @@ G.setupVehicles=function(w,sp){const e=w.era,trench=w.tac==='trench';
   G.airT=rand(20,40)};
 G.updateVehicles=function(dt){jeepHandsOff();crewTick(dt);
   for(const v of G.vehicles){if(v.team===1)aiTank(v,dt);else if(v.crew&&v.crew.drive&&v.alive&&!(P.ride&&P.ride.obj===v))botDrive(v,dt);else if(!(P.ride&&P.ride.obj===v)&&v.alive){v.spd*=1-Math.min(1,dt*2);if(Math.abs(v.spd)>.05){moveVeh(v,dt,v.type==='tank'?2.3:1.25);align(v,dt)}crush(v,dt)}}
-  for(const h of G.horses)if(!(P.ride&&P.ride.obj===h))animHorse(h,dt,0);
+  for(const h of G.horses)if(!(P.ride&&P.ride.obj===h))horseIdle(h,dt);
   for(const e of G.emps)if(!(P.ride&&P.ride.obj===e)&&e.spin&&e.spinV>0){e.spinV=Math.max(0,e.spinV-dt*20);e.spin.rotation.z+=e.spinV*dt}
   const w=G.war;if((w.era>=5||(w.era===4&&w.s>=1914))){G.airT-=dt;if(G.airT<=0){G.airT=rand(24,48);spawnAir()}}updateAir(dt);
-  if(P.seatV)G.prompt='E to get out · C to change seat · aim to lean out of the window';else if(!P.ride){const n=nearest();G.prompt=n?`Press E to ${n.verb}`:''}else G.prompt=P.ride.type==='horse'?'':P.ride.type==='emp'?'E to leave · R to reload · right-click to zoom':P.ride.type==='tank'?'WASD drive · mouse aims the turret · right-click gunner sight · E to get out':'WASD drive · E to get out';
+  if(P.seatV)G.prompt='E to get out · C to change seat · aim to lean out of the window';else if(!P.ride){const n=nearest();G.prompt=n?`Press E to ${n.verb}`:''}else G.prompt=P.ride.type==='horse'?(P.ride.obj.rt<9&&G.keyName?G.keyName('jump')+' to leap · '+G.keyName('sprint')+' to gallop · '+G.keyName('leanR')+' to dismount':''):P.ride.type==='emp'?'E to leave · R to reload · right-click to zoom':P.ride.type==='tank'?'WASD drive · mouse aims the turret · right-click gunner sight · E to get out':'WASD drive · E to get out';
   if(!P.ride||P.ride.type!=='tank')G.gunMark=null};
 
 /* ================= transport intros ================= */
@@ -961,10 +992,11 @@ function posIntro(dt){const T=clamp(I.t/I.dur,0,1),uu=easeU(T);
   G.cam.rotation.set(I.lp-(o.pitch||0)*Math.cos(I.ly)+(Math.random()-.5)*vib*.5,base+I.ly,(o.roll||0)*Math.cos(I.ly));
   G.cam.fov+=(70*(G.set.fov/75)-G.cam.fov)*.1;G.cam.updateProjectionMatrix();AU.listener(w.x,w.y,w.z,base+I.ly)}
 G.updateIntro=function(dt){if(!I)return;I.t+=dt;if(I.fadeOut<0)G.U.fade.value=Math.max(0,1-I.t/1.2);posIntro(dt);
+  if(I.fadeOut<0&&I.seamless&&I.t>I.dur){endIntro(false);return}
   if(I.fadeOut<0&&I.t>I.dur+1.3)I.fadeOut=0;if(I.fadeOut>=0){I.fadeOut+=dt;G.U.fade.value=Math.min(1,I.fadeOut/.7);if(I.fadeOut>=.8)endIntro(false)}};
 G.skipIntro=()=>{if(G.carrier)return;if(I&&I.fadeOut<0)I.fadeOut=0};
 G.introLook=(dx,dy)=>{if(!I)return;const k=.0021*G.set.sens;I.ly=clamp(I.ly-dx*k,-2.6,2.6);I.lp=clamp(I.lp-dy*k*(G.set.inv?-1:1),-.9,.7)};
-G.VX={X_KEEP,animPlane,grp,M,box,cyl,cylX,cylZ,sprof,plan,crew,heli,truck,jeep,horse,animHorse,wheel,plane:planeTwo,addEmp,addTank,addLight,addHorse,align,groundPath,easeU,EMP,seatPos,bigShot,introLook:()=>I&&{ly:I.ly,lp:I.lp},endIntro:s=>I&&endIntro(s)};
+G.VX={X_KEEP,bake,animPlane,grp,M,box,cyl,cylX,cylZ,sprof,plan,crew,heli,truck,jeep,horse,animHorse,wheel,plane:planeTwo,addEmp,addTank,addLight,addHorse,align,groundPath,easeU,EMP,seatPos,bigShot,introLook:()=>I&&{ly:I.ly,lp:I.lp},endIntro:s=>I&&endIntro(s)};
 function endIntro(silent){const i=I;I=null;if(i.finish)try{i.finish()}catch(e){}i.snd.forEach(s=>s&&s.stop());i.objs.forEach(o=>o.parent&&o.parent.remove(o));if(!silent&&i.done)i.done()}
 
 /* ================= jeep crew: a driver, a man in the passenger seat leaning out to shoot, and a gunner on the pedestal MG =================

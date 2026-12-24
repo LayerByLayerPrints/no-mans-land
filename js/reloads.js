@@ -33,11 +33,16 @@ const MG=['m',.035,-.07,0],MB=['m',.035,-.1,0],MD=['m',.035,-.24,.02];
 // AK pattern: the new magazine's lip knocks the paddle and sweeps the old one out; hook the front lug, rock it back to the click; empty, the right hand reaches over to the charging handle on the right and racks it
 function ak(empty){const r=T();r.pose(.22,'mag').L(.3,MG).s(.42,'click').c('magRX',.32,0).c('magRX',.55,.4).mh(.45,.7).L(.62,MD).ev(.7,'dropMag').mx(.7,1.05).s(.8,'drop')
   .L(.98,BD.chest).mh(1.05,1.45).L(1.3,['m',.03,-.1,-.05]).c('magRX',1.05,-.4).c('magRX',1.45,-.4).L(1.45,MG).c('magRX',1.72,0).L(1.72,MB).s(1.7,'in').s(1.74,'click');
-  if(!empty)return r.pose(1.85,'mag').pose(2.25,'hip').L(2.1,'F').end(2.4);
+  if(!empty)return akk();
   return r.pose(1.85,'mag').L(2.05,'F').R(2.05,['a','bolt',.02,-.01,.0]).c('boltZ',2.2,0).c('boltZ',2.32,1).s(2.3,'bolt').c('boltZ',2.42,0).s(2.42,'bolt').R(2.4,['a','bolt',.02,-.01,.09]).R(2.7,'G').pose(2.85,'hip').end(3.05)}
 // AR-15 pattern: right index on the release, the empty falls free; seat the new one, tap it; empty, slap the bolt catch on the left side
+const TUG=['m',.035,-.13,0];
+// with rounds left, nobody throws a magazine away: the partial one goes back in the pouch, and the round in the chamber stays (30+1)
+function ar15k(){const r=T();r.p.plus1=1;r.pose(.2,'magL').L(.32,MG).s(.36,'click').mh(.36,.78).L(.5,MD).ev(.62,'keepMag').L(.74,BD.beltL).s(.76,'flap').mx(.62,1.12).L(.98,BD.chest).mh(1.12,1.5).L(1.14,MD).L(1.36,MG).s(1.37,'in').L(1.44,MB).s(1.46,'click').L(1.53,TUG).L(1.6,MB).pose(1.68,'hip').L(1.82,'F').end(2.25);return r.p}
+// AK, not empty: thumb the paddle, rock the partial one forward and out, pouch it; hook and rock in a fresh one; tug
+function akk(){const r=T();r.p.plus1=1;r.pose(.22,'mag').L(.3,MG).s(.42,'click').c('magRX',.32,0).c('magRX',.55,.4).mh(.45,.85).L(.62,MD).ev(.7,'keepMag').L(.84,BD.beltL).s(.86,'flap').mx(.7,1.25).L(1.1,BD.chest).mh(1.25,1.62).L(1.42,['m',.03,-.1,-.05]).c('magRX',1.25,-.4).c('magRX',1.58,-.4).L(1.58,MG).c('magRX',1.84,0).L(1.84,MB).s(1.82,'in').s(1.86,'click').L(1.93,TUG).L(2.0,MB).pose(2.08,'hip').L(2.2,'F').end(2.55);return r.p}
 function ar15(empty){const r=T();r.pose(.2,'magL').s(.28,'click').ev(.3,'dropMag').mx(.3,.95).s(.5,'drop').L(.45,BD.chest).mh(.95,1.25).L(.95,['m',.035,-.26,.03]).L(1.15,MD).L(1.25,MG).s(1.25,'in').L(1.32,MB).s(1.34,'click');
-  if(!empty)return r.pose(1.5,'hip').L(1.6,'F').end(1.95);
+  if(!empty)return ar15k();
   return r.L(1.5,['g',-.04,.01,.06]).s(1.55,'bolt').curl(1.45,1.6,'l',.2).L(1.75,'F').pose(1.8,'hip').end(2.25)}
 // FAL / M14: rock in like the AK, the charging handle is on the left for the FAL (left hand reaches over)
 function fal(empty){const r=T();r.pose(.22,'mag').L(.3,MG).s(.4,'click').c('magRX',.32,0).c('magRX',.55,.35).mh(.45,.72).L(.62,MD).ev(.72,'dropMag').mx(.72,1.1).s(.82,'drop')
@@ -76,7 +81,20 @@ function boltStrip(n,o){const r=T();let t=boltOpen(r,0);
   return r.end(boltClose(r,t,!o.keep&&n>=5))}
 function boltSingles(n,o){const r=T();let t=boltOpen(r,0);for(let i=0;i<n;i++)t=single(r,t,o.gate?['g',.05,.0,.02]:null);return r.end(boltClose(r,t,false))}
 // Mannlicher-type en-bloc (Carcano, Gewehr 88, Hanyang): the whole clip goes in with its rounds and stays in the magazine
-function boltEnbloc(n){const r=T();let t=boltOpen(r,0);r.R(t+.1,BD.belly).prop(t+.32,t+.95,'clip','r').R(t+.6,['g',0,.18,.08]).R(t+.85,['g',0,.1,.08]).s(t+.85,'in').ev(t+.88,'add',n);return r.end(boltClose(r,t+1.0,false))}
+// partly fired: the left thumb presses the clip latch at the front of the trigger guard and the packet springs up out of the action
+// (the hand catches it and the loose rounds go back in the pouch). Then: open the pouch flap, take a fresh packet, turn it the right way
+// (the packet only goes in one way up), start it into the open action, thumb down on the top round against the follower spring
+// until the clip latch clicks over it, slide the thumb off, and close the bolt, which strips the top round off the packet.
+function boltEnbloc(n,partial){const r=T();let t=boltOpen(r,0);
+  if(partial){r.L(t+.05,['g',0,-.055,.1]).curl(t+.05,t+.4,'l',.6).s(t+.28,'latch').ev(t+.3,'clipOut').R(t+.32,['g',.02,.2,.08]).curl(t+.32,t+.6,'r',.55).R(t+.6,BD.belly).s(t+.62,'rounds').L(t+.55,'F');t+=.7}
+  r.R(t+.1,BD.belly).s(t+.12,'flap').curl(t+.18,t+.3,'r',.8)            // into the pouch
+   .prop(t+.3,t+1.55,'clip','r').R(t+.5,['g',.02,.3,.12])                // out, lifted to the eye
+   .R(t+.62,['g',0,.24,.09]).R(t+.72,['g',0,.2,.085]).s(t+.72,'in')         // turned, lined up, started into the well
+   .R(t+.95,['g',0,.15,.08]).s(t+.95,'rounds').curl(t+.72,t+1.3,'r',.3)    // thumb on the top round, pressing against the spring
+   .R(t+1.15,['g',0,.115,.08]).R(t+1.25,['g',0,.105,.08]).s(t+1.25,'latch').ev(t+1.27,'add',n) // the latch clicks over the clip
+   .R(t+1.45,['g',.05,.13,.05]);                                          // the thumb slides off sideways
+  r.pose(t+.35,'portUp').pose(t+1.4,'port');
+  return r.end(boltClose(r,t+1.55,false))}
 
 /* ---------- single-shot breechloaders ---------- */
 const MZL=['a','muzzle',-.03,-.03,.34],LV=['a','lever',0,-.06,.03],HAM=['g',.03,.06,.1];
@@ -126,12 +144,27 @@ function plan(gid,w,mag,res,scoped){const st=styleOf(gid,w,scoped);if(!st)return
     case'garand':p=garand(empty);p.refill=1;break;
     case'stripsemi':p=boltStrip(Math.min(need,10)>=10?10:need,{keep:false});p.semi=1;break;
     case'strip':p=boltStrip(need,{keep:false});break;case'stripKeep':p=boltStrip(need,{keep:true});break;
-    case'enbloc':if(!empty)return{refuse:'The clip only drops out once it is empty'};p=boltEnbloc(need);break;
+    case'enbloc':p=boltEnbloc(empty?need:Math.min(w.mag,res+mag),!empty);break;
     case'singles':p=boltSingles(need,{});break;case'gate':p=boltSingles(need,{gate:1});break;
     case'martini':p=martini();break;case'rolling':p=rolling(false);break;case'sharps':p=rolling(true);break;case'trapdoor':p=snider(false);break;case'snider':p=snider(true);break;
     case'needle':p=turnbolt(true,true);break;case'paperbolt':p=turnbolt(true,false);break;case'turnbolt':p=turnbolt(false,false);break;
     case'perc':p=perc();break;case'flint':p=flint(false);break;case'rifle':p=flint(true);break;case'match':p=match();break}
-  if(p){p.style=st;p.empty=empty}return p}
+  if(p){p.style=st;p.empty=empty;try{p.fing=fingers(p)}catch(e){p.fing=[]}}return p}
+// the fingers, read off what the hands are doing: hooking a bolt or charging handle, the index laid along a fresh magazine,
+// the index or thumb on the release, the heel of the hand driving a magazine home, the thumb stripping rounds off a clip,
+// a finger and thumb pinching a single round, cap or cartridge
+function fingers(p){const F=[],st=p.style;
+  for(const side of['L','R']){const K=p[side];for(let i=0;i<K.length;i++){const g=K[i][1];if(!Array.isArray(g))continue;const nx=i+1<K.length?K[i+1][0]:K[i][0]+.1,t0=Math.max(0,K[i][0]-.05),t1=K[i][0]+(nx-K[i][0])*.6;
+    if(g[0]==='a'&&g[1]==='bolt')F.push([t0,t1,side.toLowerCase(),'hook']);else if(g[0]==='a')F.push([t0,t1,side.toLowerCase(),'grip']);else if(g[0]==='rod')F.push([t0,t1,side.toLowerCase(),'pinch'])}}
+  for(const[a,b]of p.magHand)F.push([a,b,'l','magGrip']);
+  for(const[a,b,k,sd]of p.props){const s=sd||'l';if(k==='strip'||k==='clip'){F.push([a,a+(b-a)*.4,s,'pinch']);F.push([a+(b-a)*.4,b,s,'thumbPress'])}
+    else if(/round|cart|cap|paper|ball|bullet/.test(k))F.push([a,b,s,'pinch']);else F.push([a,b,s,'grip'])}
+  const fin=p.snd.find(e=>e[1]==='in');
+  for(const[t,k]of p.snd){if(k==='in'){if(/^(ak|fal|g3|boxsemi|ar15)$/.test(st))F.push([t-.035,t+.04,'l','heel']);else if(/garand|enbloc/.test(st))F.push([t-.06,t+.03,'r','thumbPress'])}else if(k==='slap')F.push([t-.05,t+.05,'l','open']);else if(k==='latch')F.push([t-.05,t+.03,'r','thumbPress']);
+    else if(k==='rounds'){const pr=p.props.find(q=>t>=q[0]-.02&&t<=q[1]+.02);F.push([t-.06,t+.02,pr&&pr[3]||'r','thumbPress'])}
+    else if(k==='click'&&(!fin||t<fin[0])&&/^(ak|fal|g3|boxsemi|ar15)$/.test(st))F.push([t-.06,t+.03,st==='ar15'?'r':'l',st==='ar15'?'pressIdx':'thumbPress']);
+    else if(k==='bolt'&&st==='ar15')F.push([t-.06,t+.03,'l','thumbPress'])}
+  return F}
 
 /* the guns as fired: real magazine, cyclic rate and fire modes */
 const ST={m16a1:{rate:.075,auto:1},m16a2:{rate:.07,auto:1,burst:3},m4:{rate:.067,auto:1,burst:3},m4iron:{rate:.067,auto:1,burst:3},ak47:{rate:.1,auto:1},akm:{rate:.1,auto:1},type56:{rate:.1,auto:1},

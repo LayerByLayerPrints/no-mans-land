@@ -31,7 +31,7 @@ function onPeers(ch){for(const p of ch.joined)if(!p.sameTab&&G.banner&&inBattle(
 function myState(){const P=G.P,cam=G.cam,d=cam.getWorldDirection(new V3());let k='foot',q=null,v=null,ty=null;
   if(P.ride&&P.ride.type==='jet'&&G.playerPlane&&G.playerPlane()){const o=G.playerPlane();k='jet';q=[o.q.x,o.q.y,o.q.z,o.q.w].map(n=>+n.toFixed(3));v=o.v||null;ty=o.type;return{k,p:[+o.x.toFixed(1),+o.y.toFixed(1),+o.z.toFixed(1)],q,v,ty,sh:G.stats.shots,a:[+d.x.toFixed(3),+d.y.toFixed(3),+d.z.toFixed(3)],h:Math.round(P.hp),al:P.alive?1:0}}
   if(P.chute)k='chute';else if(P.ride)k=P.ride.type==='horse'?'horse':'ride';
-  return{k,p:[+P.x.toFixed(2),+P.y.toFixed(2),+P.z.toFixed(2)],yw:+P.yaw.toFixed(3),st:P.prone>.5?2:(P.eye<1.35?1:0),sh:G.stats?G.stats.shots:0,a:[+d.x.toFixed(3),+d.y.toFixed(3),+d.z.toFixed(3)],c:[+cam.position.x.toFixed(2),+cam.position.y.toFixed(2),+cam.position.z.toFixed(2)],h:Math.round(P.hp),al:P.alive?1:0,d:G.div?G.div.id:'inf'}}
+  return{k,p:[+P.x.toFixed(2),+P.y.toFixed(2),+P.z.toFixed(2)],yw:+P.yaw.toFixed(3),st:P.prone>.5?2:(P.eye<1.35?1:0),sh:G.stats?G.stats.shots:0,a:[+d.x.toFixed(3),+d.y.toFixed(3),+d.z.toFixed(3)],c:[+cam.position.x.toFixed(2),+cam.position.y.toFixed(2),+cam.position.z.toFixed(2)],h:Math.round(P.hp),al:P.alive?1:0,d:G.div?G.div.id:'inf',cp:G.battle&&G.battle.camp?1:0,ac:G.fpAnim&&G.fpAnim.kind()||(G.lifeWorld&&G.lifeWorld.riding&&G.lifeWorld.riding()?'ride':null),ua:P.unarmed?1:0}}
 
 // how the others look to you
 function tag(){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.fillStyle='rgba(20,40,80,.75)';x.beginPath();x.roundRect?x.roundRect(8,10,240,44,10):x.rect(8,10,240,44);x.fill();x.fillStyle='#bfe0ff';x.font='bold 26px Inter,system-ui,sans-serif';x.textAlign='center';x.fillText('ALLY PLAYER',128,42);
@@ -49,8 +49,12 @@ function tickRemotes(dt){if(!wr)return;const seen=new Set();
     const k=Math.min(1,dt*(want==='jet'?10:12));r.x+=(s.p[0]-r.x)*k;r.y+=(s.p[1]-r.y)*k;r.z+=(s.p[2]-r.z)*k;
     if(r.kind==='jet'&&r.m){r.m.g.position.set(r.x,r.y,r.z);if(Array.isArray(s.q)&&s.q.length===4){const tq=new THREE.Quaternion(...s.q);r.m.g.quaternion.slerp(tq,k)}if(r.tag)r.tag.position.set(r.x,r.y+5,r.z)}
     if(r.kind==='foot'&&r.u){const u=r.u,sp=Math.hypot(s.p[0]-u.x,s.p[2]-u.z)/Math.max(dt,.001);u.x=r.x;u.y=r.y;u.z=r.z;u.yaw=(Number.isFinite(s.yw)?s.yw:0)+PI;u.mv+=(Math.min(6,sp*.25)-u.mv)*Math.min(1,dt*5);u.st=s.st===2?2:s.st===1?1:0;u.aimB=1;
-      u.alive=s.al!==0;u.root.visible=s.k!=='ride';u.root.position.set(u.x,u.y,u.z);u.root.rotation.y=u.yaw;try{G.animateUnit&&G.animateUnit(u,dt)}catch(e){}
-      if(r.tag){r.tag.position.set(r.x,r.y+2.35,r.z);r.tag.visible=s.al!==0}}
+      // in camp and at the front are different places: you only see the players who are where you are
+      const here=(s.cp|0)===(G.battle&&G.battle.camp?1:0);u.alive=s.al!==0;u.root.visible=s.k!=='ride'&&here;u.root.position.set(u.x,u.y,u.z);u.root.rotation.y=u.yaw;try{G.animateUnit&&G.animateUnit(u,dt)}catch(e){}
+      // what they are doing, you see them doing: dressing, eating, washing, cleaning a rifle, digging…
+      try{if(s.ac==='ride'){G.sitPose&&G.sitPose(u);// sitting on the bench in the truck with you
+        }else if(s.ac&&G.routine&&G.routine.npcPose)G.routine.npcPose(u,s.ac,G.time||0);if(u.J&&u.J.wpn)u.J.wpn.visible=!s.ua&&!s.ac;u.root.updateMatrixWorld(true)}catch(e){}
+      if(r.tag){r.tag.position.set(r.x,r.y+2.35,r.z);r.tag.visible=here&&s.al!==0}}
     // their shots fly in your world and hit your enemies
     const shots=(s.sh|0)-(r.sh|0);r.sh=s.sh|0;
     if(shots>0&&shots<20&&s.al!==0&&Array.isArray(s.a)&&s.a.every(Number.isFinite)){const d=new V3(...s.a).normalize();const o=r.kind==='jet'?new V3(r.x,r.y,r.z).addScaledVector(d,6):Array.isArray(s.c)&&s.c.every(Number.isFinite)?new V3(...s.c).addScaledVector(d,.8):new V3(r.x,r.y+1.5,r.z).addScaledVector(d,.8);

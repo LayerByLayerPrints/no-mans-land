@@ -118,13 +118,20 @@ kbd{font:600 12px Inter,sans-serif;background:rgba(255,255,255,.08);border:1px s
 #fmode{position:absolute;right:0;bottom:-18px;font:600 10px/1 ui-monospace,monospace;letter-spacing:.12em;opacity:.75}
 #breath{position:fixed;left:50%;top:calc(50% + 46px);transform:translateX(-50%);width:120px;height:3px;background:rgba(255,255,255,.18);opacity:0;transition:opacity .25s;pointer-events:none;z-index:6}
 #breath i{display:block;height:100%;width:100%;background:#e9e4d8}#breath em{position:absolute;top:7px;left:0;right:0;text-align:center;font:500 10px/1 system-ui;letter-spacing:.14em;text-transform:uppercase;color:#e9e4d8;font-style:normal;opacity:.75}
-#ammo{position:relative}
 .dv{position:relative;overflow:hidden}.dv canvas.pv{display:block;width:calc(100% + 28px);height:auto;aspect-ratio:8/5;margin:-14px -14px 6px;border-bottom:1px solid var(--line);background:#1a1a18;-webkit-mask-image:linear-gradient(#000 82%,rgba(0,0,0,.55));mask-image:linear-gradient(#000 82%,rgba(0,0,0,.55))}
 body.hard #xh,body.hard #hm,body.hard #cmarks,body.hard #ally{display:none!important}
 #scope{display:none;position:fixed;inset:-40px;pointer-events:none;z-index:5}
 #scope .sc-ring{position:absolute;inset:0;background:radial-gradient(circle at center,transparent 0,transparent 33vmin,rgba(0,0,0,.55) 34vmin,#000 35.5vmin);box-shadow:inset 0 0 12vmin rgba(0,0,0,.4)}
 #scope .sc-ring::after{content:'';position:absolute;left:50%;top:50%;width:68vmin;height:68vmin;transform:translate(-50%,-50%);border-radius:50%;box-shadow:inset 0 0 6vmin 1vmin rgba(0,0,0,.65),inset 0 0 0 2px rgba(255,255,255,.05);background:radial-gradient(circle at 35% 30%,rgba(140,170,200,.08),transparent 45%)}
 #scope i{position:absolute;background:#050505;left:50%;top:50%}
+#scope b{display:none;position:absolute;left:50%;top:50%}
+#scope[data-r=acog] i,#scope[data-r=post] i{display:none}#scope[data-r=pso] .v,#scope[data-r=pso] .v2{display:none}
+#scope[data-r=acog] .chev,#scope[data-r=pso] .chev,#scope[data-r=acog] .bdc,#scope[data-r=pso] .bdc,#scope[data-r=post] .post{display:block}
+#scope .chev{width:0;height:0;border-left:1.3vmin solid transparent;border-right:1.3vmin solid transparent;border-bottom:2.1vmin solid #111;transform:translate(-50%,-.2vmin)}
+#scope[data-r=acog] .chev{border-bottom-color:#ff3a1c;filter:drop-shadow(0 0 .5vmin rgba(255,60,30,.9))}
+#scope .bdc{width:1px;height:24vmin;transform:translate(-50%,2.4vmin);background:#0a0a0a;-webkit-mask:none}
+#scope .bdc::after{content:'';position:absolute;left:-1.2vmin;top:0;width:2.4vmin;height:100%;background:repeating-linear-gradient(to bottom,transparent 0,transparent 4.6vmin,#0a0a0a 4.6vmin,#0a0a0a calc(4.6vmin + 1px))}
+#scope .post{width:1vmin;height:34vmin;transform:translate(-50%,0);background:#0a0a0a;clip-path:polygon(50% 0,100% 3vmin,100% 100%,0 100%,0 3vmin)}
 #scope .h{width:66vmin;height:1px;transform:translate(-50%,-50%)}#scope .v{height:66vmin;width:1px;transform:translate(-50%,-50%)}
 #scope .h2{width:26vmin;height:4px;transform:translate(-50%,-50%);background:linear-gradient(90deg,#050505 0 30%,transparent 30% 70%,#050505 70%)}#scope .v2{height:26vmin;width:4px;transform:translate(-50%,-50%);background:linear-gradient(180deg,transparent 0 50%,#050505 50%);top:calc(50% + 0px)}
 </style></head><body>
@@ -137,7 +144,7 @@ body.hard #xh,body.hard #hm,body.hard #cmarks,body.hard #ally{display:none!impor
   <div id="tl" tabindex="0" aria-label="Timeline: drag or use arrow keys to change year"><div id="eras"></div><div id="track"></div><div id="cursor"><b></b></div><div id="ticks"></div></div>
   <p class="tlhint">Drag across the timeline to scrub through history. Click a bar to jump to that war.</p>
   <section class="res"><h2 id="rh"></h2><p class="sub" id="rs"></p><div id="cards"></div></section>
-  <div class="foot"><button class="ghost" id="setb">Settings</button><span>Simplified skirmishes, not reconstructions. Needs a keyboard and mouse.</span></div>
+  <div class="foot"><button class="ghost" id="jnb">Field journal</button><button class="ghost" id="setb">Settings</button><span>Simplified skirmishes, not reconstructions. Needs a keyboard and mouse.</span></div>
 </div></div>
 <div id="hud">
   <div id="lb"></div>
@@ -147,7 +154,7 @@ body.hard #xh,body.hard #hm,body.hard #cmarks,body.hard #ally{display:none!impor
   <div id="xh"><i></i><i></i><i></i><i></i><b></b></div><div id="hm"></div><div id="gm"></div><div id="dmg"></div><div id="nade"></div>
   <div id="rl"><i id="rlb"></i></div><div id="prompt"></div>
   <div id="vitals"><div class="lab"><span>Health</span><span id="hpn">100</span></div><div class="bar"><i id="hpb"></i></div><div class="sbar"><i id="stb"></i></div></div>
-  <div id="ammo"><b id="am">0</b><span id="ar"></span><small id="an"></small><div id="gr"></div><span id="fmode"></span></div><div id="scope"><div class="sc-ring"></div><i class="h"></i><i class="v"></i><i class="h2"></i><i class="v2"></i></div><div id="breath"><i></i><em>Holding breath</em></div>
+  <div id="ammo"><b id="am">0</b><span id="ar"></span><small id="an"></small><div id="gr"></div><span id="fmode"></span></div><div id="scope"><div class="sc-ring"></div><i class="h"></i><i class="v"></i><i class="h2"></i><i class="v2"></i><b class="bdc"></b><b class="chev"></b><b class="post"></b></div><div id="breath"><i></i><em>Holding breath</em></div>
   <div id="banner"><h2></h2><p></p></div><div id="card"></div>
 </div>
 <div id="icap"><em></em><b></b><span></span><small><kbd>Space</kbd> to skip · move the mouse to look around</small></div>
@@ -161,6 +168,7 @@ body.hard #xh,body.hard #hm,body.hard #cmarks,body.hard #ally{display:none!impor
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script src="js/data.js"></script>
+<script src="js/history.js"></script>
 <script src="js/battles.js"></script>
 <script src="js/battles2.js"></script>
 <script src="js/geo2.js"></script>
@@ -185,6 +193,32 @@ body.hard #xh,body.hard #hm,body.hard #cmarks,body.hard #ally{display:none!impor
 <script src="js/damage.js"></script>
 <script src="js/net.js"></script>
 <script src="js/pvscene.js"></script>
+<script src="js/drones.js"></script>
+<script src="js/lifedata.js"></script>
+<script src="js/life.js"></script>
+<script src="js/realism.js"></script>
+<script src="js/routine.js"></script>
+<script src="js/fpanim.js"></script>
+<script src="js/rank.js"></script>
+<script src="js/range.js"></script>
+<script src="js/drill.js"></script>
+<script src="js/realism2.js"></script>
+<script src="js/learn.js"></script>
+<script src="js/land.js"></script>
+<script src="js/rush.js"></script>
+<script src="js/anim2.js"></script>
+<script src="js/botlife.js"></script>
+<script src="js/notes2.js"></script>
+<script src="js/chron.js"></script>
+<script src="js/acts.js"></script>
+<script src="js/attach.js"></script>
+<script src="js/gunlook.js"></script>
+<script src="js/realism3.js"></script>
+<script src="js/realism4.js"></script>
+<script src="js/look.js"></script>
+<script src="js/sides.js"></script>
 <script src="js/main.js"></script>
 <script src="js/uiselect.js"></script>
+<script src="js/medals.js"></script>
+<script src="js/mornings.js"></script>
 </body></html>

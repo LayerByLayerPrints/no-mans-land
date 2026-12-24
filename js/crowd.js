@@ -29,7 +29,9 @@ function animMat(base){base.onBeforeCompile=sh=>{sh.uniforms.uT=G.windU;
     transformed.y+=abs(sin(uT*aAnim.z+aAnim.x))*.05*aAnim.y;`)};return base}
 function inst(geo,mat,n){const m=new THREE.InstancedMesh(geo,mat,n);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.castShadow=true;m.receiveShadow=false;m.frustumCulled=false;return m}
 
-function build(){clear();const war=G.war;if(!war||!G.world||!G.battle)return;const q=G.quality?G.quality():{sh:2048},n=N_BY_Q(q.sh),era=war.era;
+function build(){clear();const war=G.war;if(!war||!G.world||!G.battle)return;
+  // guerrilla wars were fought by small groups: no massed armies marching along a front
+  if(war.tac==='guerrilla'){C={war,world:G.world,none:1,M:[]};G.crowd=null;return}const q=G.quality?G.quality():{sh:2048},n=N_BY_Q(q.sh),era=war.era;
   const anim=new THREE.InstancedBufferAttribute(new Float32Array(n*2*3),3);anim.setUsage(THREE.DynamicDrawUsage);
   const bg=figGeo();bg.setAttribute('aAnim',anim);const hg=headGeo(),hag=hatGeo(era);
   const body=inst(bg,animMat(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,map:A.tex&&A.tex.fabric||null})),n*2),
@@ -44,13 +46,18 @@ function build(){clear();const war=G.war;if(!war||!G.world||!G.battle)return;con
   G.crowd=C}
 // close up, a crowd soldier is swapped for a full soldier model, posed by the same animator as the main armies
 const PX={pool:[[],[]],map:new Map(),t:0};
-function pxMake(team){const role=C.era<=1?'melee':'rifle';const u=G.spawn(team,role,0,0,{style:'hold'});const i=G.units.indexOf(u);if(i>=0)G.units.splice(i,1);u.root.visible=false;u.isProxy=1;u.flank=false;return u}
+function pxMake(team){const role=C.era<=1?'melee':'rifle';const u=G.spawn(team,role,0,0,{style:'hold',dressDiv:null});const i=G.units.indexOf(u);if(i>=0)G.units.splice(i,1);u.root.visible=false;u.isProxy=1;u.flank=false;return u}
 function pxFree(m,u){PX.map.delete(m);m.px=null;if(u.rag){const h=u.rag.p,hp=h.hips,dx=h.head.x-hp.x,dz=h.head.z-hp.z;m.x=hp.x;m.z=hp.z;m.yaw=Math.atan2(dx,dz)+Math.PI;G.rag.clear(u)}u.root.visible=false;PX.pool[u.team].push(u)}
-function pxClear(){for(const[m,u]of PX.map){m.px=null;PX.pool[u.team].push(u)}PX.map.clear();for(const p of PX.pool)for(const u of p)u.root.parent&&u.root.parent.remove(u.root);PX.pool=[[],[]]}
-function pxTick(dt){if(!G.animUnit||!G.cam)return;const cam=G.cam.position,K=G.quality&&G.quality().sh<=1024?8:18,R=72;
+// the dead near you stay as real bodies: a proxy that has fallen and settled is left lying where it is and needs no more updates
+const CORPSE=[],CMAX=60;
+function corpseFree(i){const{m,u}=CORPSE[i];CORPSE.splice(i,1);m.corpse=null;G.rag&&u.rag&&G.rag.clear(u);u.root.visible=false;PX.pool[u.team].push(u)}
+function pxClear(){while(CORPSE.length){const{m,u}=CORPSE.pop();m.corpse=null;G.rag&&u.rag&&G.rag.clear(u);PX.pool[u.team].push(u)}for(const[m,u]of PX.map){m.px=null;PX.pool[u.team].push(u)}PX.map.clear();for(const p of PX.pool)for(const u of p)u.root.parent&&u.root.parent.remove(u.root);PX.pool=[[],[]]}
+function pxTick(dt){if(!G.animUnit||!G.cam)return;const cam=G.cam.position,K=G.quality&&G.quality().sh<=1024?10:24,R=72;
   PX.t-=dt;if(PX.t<=0){PX.t=.25;
-    for(const[m,u]of PX.map){const d=Math.hypot(m.x-cam.x,m.z-cam.z);if(d>R+14||m.respawned||(m.dead&&m.dt>24&&d>32))pxFree(m,u)}
-    if(PX.map.size<K){const c=[];for(const m of C.M){if(m.px||(m.dead&&m.dt>12))continue;const d=Math.hypot(m.x-cam.x,m.z-cam.z);if(d<R)c.push([d,m])}c.sort((a,b)=>a[0]-b[0]);
+    for(const[m,u]of PX.map){const d=Math.hypot(m.x-cam.x,m.z-cam.z);if(d>R+14||m.respawned)pxFree(m,u);
+      else if(m.dead&&!u.alive&&u.dT>=3&&(!u.rag||u.rag.sleep||m.dt>8)&&CORPSE.length<CMAX){PX.map.delete(m);m.px=null;m.corpse=u;CORPSE.push({m,u})}}
+    for(let i=CORPSE.length-1;i>=0;i--){const{m}=CORPSE[i];if(!m.dead||m.gone||Math.hypot(m.x-cam.x,m.z-cam.z)>R+30)corpseFree(i)}
+    if(PX.map.size<K){const c=[];for(const m of C.M){if(m.px||m.corpse||m.gone||(m.dead&&CORPSE.length>=CMAX))continue;const d=Math.hypot(m.x-cam.x,m.z-cam.z);if(d<R)c.push([d,m])}c.sort((a,b)=>a[0]-b[0]);
       for(const[,m]of c){if(PX.map.size>=K)break;const u=PX.pool[m.team].pop()||pxMake(m.team);if(u.root.parent!==G.world)G.world.add(u.root);m.respawned=0;
         u.alive=!m.dead;u.dT=m.dead?2.95:0;u.fling=null;u.dType=m.fy?1:0;u.dSide=1;u.root.visible=true;u.root.rotation.set(0,m.yaw,0);u.ph=m.ph;u.mv=0;u.relT=-1;u.swT=-1;u.thT=-1;PX.map.set(m,u);m.px=u}}}
   for(const[m,u]of PX.map){u.x=m.x;u.z=m.z;u.y=m.y;u.yaw=m.yaw;u.mv=m.walk*(C.era<=1?1.6:C.era<=3?1.25:2.2);u.st=m.prone>.5?2:0;u.aimB=m.walk<.3&&!m.reserve&&C.era>1?1:0;u.look=0;u.aimP=0;
@@ -63,11 +70,13 @@ function clear(){pxClear();if(!C)return;for(const k of['body','head','hat'])if(C
 function land(x,z){const h=G.H(x,z);return h>G.SEA+.6&&h<48?h:null}
 function slot(m,init){for(let k=0;k<30;k++){const r=Math.random();let x,z;
     if(r<.62){const s=Math.random()<.5?-1:1;x=s*rand(225,470);z=m.team?rand(-250,-150):rand(-10,60)}      // flank armies
-    else if(r<.8){x=rand(-240,240);z=m.team?rand(-262,-228):rand(64,82)}                                  // reserve lines
+    else if(r<.8){x=(Math.random()<.5?-1:1)*rand(135,240);z=m.team?rand(-262,-228):rand(64,82)}                                  // reserve lines
     else{const s=Math.random()<.5?-1:1;x=s*rand(150,235);z=m.team?rand(-240,-180):rand(30,70)}              // the edges of your sector
     if(!init){z+=m.team?-25:20}
-    if(land(x,z)!=null)return[x,z]}return[m.team?-300:300,m.team?-240:60]}
-function spawn(m,init){const[x,z]=slot(m,init);if(m.px)m.respawned=1;m.x=x;m.z=z;m.lane=x;m.dead=0;m.fall=0;m.dt=0;m.prone=0;m.reserve=Math.abs(x)<240&&(m.team?z<-225:z>62);m.y=G.H(x,z);pickTarget(m)}
+    // never inside your own sector: the fight around you is the one you can see up close
+    if(Math.abs(x)<130&&z>-130&&z<115)continue;
+    if(land(x,z)!=null)return[x,z]}return null}
+function spawn(m,init){if(m.corpse){const i=CORPSE.findIndex(c=>c.m===m);if(i>=0)corpseFree(i)}const s=slot(m,init);if(!s){m.gone=1;m.dead=1;m.dt=999;m.fall=1;m.x=9e3;m.z=9e3;m.y=0;return}m.gone=0;const[x,z]=s;if(m.px)m.respawned=1;m.x=x;m.z=z;m.lane=x;m.dead=0;m.fall=0;m.dt=0;m.prone=0;m.reserve=Math.abs(x)<240&&(m.team?z<-225:z>62);m.y=G.H(x,z);pickTarget(m)}
 function frontZ(x,t){return C.front+Math.sin(t*.012+x*.006)*28+Math.sin(t*.031+x*.017)*9}
 function pickTarget(m){const era=C.era,gap=era<=1?2:era<=3?55:era===4?95:120,f=frontZ(m.lane,C.t);
   if(m.reserve){m.tx=m.x+rand(-3,3);m.tz=m.z+rand(-2,2);return}
@@ -78,7 +87,7 @@ function nearestFoe(m){let best=null,bd=1e9;const ks=key(m.x,m.z);for(let dx=-3;
 const CELL=24;function key(x,z){return Math.floor(x/CELL)*10000+Math.floor(z/CELL)}
 
 const _z0=new V3(0,0,0),_m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_p=new V3(),_s=new V3(1,1,1);
-function update(dt){if(!G.war||!G.world||!G.battle)return;if(!C||C.world!==G.world||C.war!==G.war)build();if(!C)return;
+function update(dt){if(!G.war||!G.world||!G.battle||G.battle.camp)return;if(!C||C.world!==G.world||C.war!==G.war)build();if(!C||C.none)return;
   C.t+=dt;const era=C.era,P=G.P,melee=era<=1,musket=era===2||era===3;
   // the front drifts as the battle sways
   C.front+=Math.sin(C.t*.02)*dt*.8;
@@ -98,7 +107,7 @@ function update(dt){if(!G.war||!G.world||!G.battle)return;if(!C||C.world!==G.wor
   const B=C.body,H=C.head,T=C.hat,an=C.anim.array;
   for(const m of C.M){let rx=0,ry=m.yaw,yo=0;
     if(m.dead){rx=-PI/2*easeOut(m.fall)*(m.fy?-1:1);yo=.05}else if(m.prone>0){rx=-PI/2*m.prone*.92;yo=.12*m.prone}
-    _e.set(rx,ry,0,'YXZ');_q.setFromEuler(_e);_p.set(m.x,m.y+yo,m.z);_m.compose(_p,_q,m.px?_z0:_s);B.setMatrixAt(m.i,_m);H.setMatrixAt(m.i,_m);T.setMatrixAt(m.i,_m);
+    _e.set(rx,ry,0,'YXZ');_q.setFromEuler(_e);_p.set(m.x,m.y+yo,m.z);_m.compose(_p,_q,m.px||m.corpse||m.gone?_z0:_s);B.setMatrixAt(m.i,_m);H.setMatrixAt(m.i,_m);T.setMatrixAt(m.i,_m);
     an[m.i*3]=m.ph;an[m.i*3+1]=m.dead?0:m.walk*(1-m.prone);an[m.i*3+2]=melee?8:7}
   B.instanceMatrix.needsUpdate=H.instanceMatrix.needsUpdate=T.instanceMatrix.needsUpdate=true;C.anim.needsUpdate=true;
   pxTick(dt);
@@ -168,7 +177,7 @@ function kill(m,src,dir,blast){if(m.dead)return;m.dead=1;m.kd=dir?dir.clone():nu
   if(src===G.PT&&G.onKill)G.onKill({team:m.team,x:m.x,z:m.z,y:m.y},G.PT,'body')}
 
 // your bullets (and everyone's) can hit them
-G.crowdRay=function(o,d,len,team){if(!C)return null;let best=null,bt=len;const steps=Math.ceil(len/CELL)+1,seen=new Set();
+G.crowdRay=function(o,d,len,team){if(!C||C.none)return null;let best=null,bt=len;const steps=Math.ceil(len/CELL)+1,seen=new Set();
   for(let s=0;s<=steps;s++){const t=Math.min(len,s*CELL),px=o.x+d.x*t,pz=o.z+d.z*t;for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const k=key(px+dx*CELL,pz+dz*CELL);if(seen.has(k))continue;seen.add(k);const b=C.grid.get(k);if(!b)continue;
       for(const m of b){if(m.dead||m.team===team)continue;const h=m.prone>.5?.45:1.75,cy=m.y+h/2,wx=m.x-o.x,wy=cy-o.y,wz=m.z-o.z,tt=wx*d.x+wy*d.y+wz*d.z;if(tt<0||tt>bt)continue;
         const ex=o.x+d.x*tt-m.x,ey=o.y+d.y*tt-cy,ez=o.z+d.z*tt-m.z;if(ex*ex+ez*ez<.12&&Math.abs(ey)<h/2){bt=tt;best=m}}}}
