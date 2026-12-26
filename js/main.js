@@ -10,15 +10,18 @@ const NEARBY=[w=>'Two scorpion bolt throwers and a pair of horses',w=>'Two sprin
 const TODN={noon:'Midday',dawn:'Dawn',dusk:'Dusk',overcast:'Overcast',haze:'Hazy heat',mist:'Morning mist'};
 
 /* ---------------- settings ---------------- */
-const DEF={cam:'real',q:'medium',diff:'regular',sens:1,adsSens:.8,fov:75,vol:.8,inv:false,adsHold:true,bob:1,notes:true,dronesAll:false,binds:{}};
+const DEF={cam:'real',q:'medium',diff:'regular',sens:1,adsSens:.8,fov:75,vol:.8,inv:false,adsHold:true,bob:1,notes:true,look:'auto',dronesAll:false,binds:{}};
 // rebindable controls: each action has a default key; a rebind maps the new physical key onto the default so every system keeps working
-const ACTS=[['Movement',[['fwd','Move forward','KeyW'],['back','Move back','KeyS'],['left','Strafe left','KeyA'],['right','Strafe right','KeyD'],['sprint','Sprint / hold breath when aiming','ShiftLeft'],['jump','Jump / climb / vault / horse leap','Space'],['crouch','Crouch','KeyC'],['prone','Go prone','KeyZ'],['leanL','Lean left','KeyQ'],['leanR','Lean right / interact / eject','KeyE']]],
-  ['Combat',[['reload','Reload','KeyR'],['fmode','Fire mode (single / burst / auto)','Tab'],['nade','Grenade','KeyG'],['melee','Melee / bayonet','KeyT'],['scope','Aim / scope (toggle)','KeyF'],['order','Order your men (with rank)','KeyY'],['w1','Primary weapon','Digit1'],['w2','Sidearm / blade','Digit2'],['bandage','Bandage a wound','KeyX'],['strike','Call air strike','KeyB'],['drone','Drones (modern wars)','KeyN']]],
-  ['Aircraft',[['gear','Landing gear','KeyG'],['missile','Missile / rockets','KeyF'],['flare','Flares','KeyX'],['lockm','Air / ground targets','KeyT']]],
+const ACTS=[['Movement',[['fwd','Move forward','KeyW'],['back','Move back','KeyS'],['left','Strafe left','KeyA'],['right','Strafe right','KeyD'],['sprint','Sprint / hold breath when aiming','ShiftLeft'],['jump','Jump / climb / vault / horse leap','Space'],['crouch','Crouch (hold to go prone)','KeyC'],['prone','Go prone (extra key, unset)','KeyZ',''],['leanL','Lean left','KeyQ'],['leanR','Lean right / interact / eject','KeyE']]],
+  ['Combat',[['reload','Reload','KeyR'],['fmode','Fire mode (single / burst / auto)','Tab','KeyB'],['nade','Grenade','KeyG'],['melee','Melee / bayonet','KeyT','KeyV'],['scope','Aim / scope (toggle)','KeyF'],['laser','Laser / weapon light on-off','KeyL'],['order','Order your men (with rank)','KeyY'],['w1','Primary weapon','Digit1'],['w2','Sidearm / blade','Digit2'],['bandage','Bandage a wound','KeyX'],['strike','Call air strike','KeyB','KeyM'],['drone','Drones (modern wars)','KeyN']]],
+  ['Aircraft',[['gear','Landing gear','KeyG'],['missile','Missile / rockets','KeyF'],['flare','Flares','KeyX'],['lockm','Air / ground targets','KeyT','KeyV']]],
   ['Interface',[['help','Show controls','KeyH']]]];
 const KEYN=c=>({Space:'Space',ShiftLeft:'Left Shift',ShiftRight:'Right Shift',ControlLeft:'Left Ctrl',ControlRight:'Right Ctrl',AltLeft:'Left Alt',AltRight:'Right Alt',Tab:'Tab',CapsLock:'Caps Lock',Backquote:'`',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\'}[c]||c.replace(/^Key/,'').replace(/^Digit/,'').replace(/^Numpad/,'Num ').replace(/^Arrow/,''));
-let KMAP={};function buildKmap(){KMAP={};const used={};for(const[,L]of ACTS)for(const[id,,def]of L){const k=G.set.binds[id]||def;(used[k]=used[k]||[]).push(def);}
-  for(const k in used)KMAP[k]=[...new Set(used[k])];for(const[,L]of ACTS)for(const[id,,def]of L){const k=G.set.binds[id];if(k&&k!==def&&!KMAP[def])KMAP[def]=[]}}
+const physOf=(def,ph)=>ph===undefined?def:ph;
+let KMAP={};function buildKmap(){KMAP={};const used={};for(const[,L]of ACTS)for(const[id,,def,ph]of L){const k=G.set.binds[id]||physOf(def,ph);if(k)(used[k]=used[k]||[]).push(def);}
+  for(const k in used)KMAP[k]=[...new Set(used[k])];for(const[,L]of ACTS)for(const[id,,def,ph]of L){const k=G.set.binds[id]||physOf(def,ph);if(k!==def&&!KMAP[def])KMAP[def]=[]}
+  // Tab only ever doubled the fire-mode key; V is still the airliner's view key as well as melee
+  if(!used.Tab)KMAP.Tab=[];if(KMAP.KeyV&&!KMAP.KeyV.includes('KeyV'))KMAP.KeyV.push('KeyV')}
 const mapKey=c=>KMAP[c]||[c];
 G.set=Object.assign({},DEF);try{Object.assign(G.set,JSON.parse(localStorage.getItem('nml-settings')||'{}'))}catch(e){}if(!G.set.camV){G.set.camV=1;if(G.set.cam==='bodycam')G.set.cam='real'}
 const saveSet=()=>{try{localStorage.setItem('nml-settings',JSON.stringify(G.set))}catch(e){}buildKmap()};buildKmap();
@@ -27,15 +30,26 @@ const applySet=()=>{G.diff=DIFF[G.set.diff]||DIFF.regular;document.body.classLis
 
 /* ---------------- boot ---------------- */
 let state='boot',cur=null,menuT=0;G.time=0;G.timeScale=1;G.stats={};
-const load=(t,p)=>{$('ld').style.display='grid';$('ldt').textContent=t;$('ldb').style.width=Math.round(p*100)+'%'};
-const loaded=()=>{$('ld').style.display='none'};
+const load=(t,p)=>{tipStart();$('ld').style.display='grid';$('ldt').textContent=t;$('ldb').style.width=Math.round(p*100)+'%'};
+const loaded=()=>{$('ld').style.display='none';tipStop()};
+// while it loads: a line of history, changed every few seconds
+const TIPS=['At Cannae in 216 BC Hannibal let his centre give way, then closed both wings round the Roman army.','A musket ball was accurate to perhaps 80 metres; that is why lines of men fired volleys at close range.','In 1916 a British soldier spent, on average, only a few days a month in the front-line trench; the rest was reserve and rest.','Stand-to at dawn and dusk: the hours an attack was most likely, so every man in the trench was on the fire-step.','The Roman legionary marched about 30 km a day carrying some 30 kg, and built a fortified camp each night.','Most wounds in the First World War were caused by artillery, not by bullets or bayonets.','A tourniquet on a limb wound saves more lives on the modern battlefield than almost anything else.','Medieval armies spent far more time besieging castles than fighting battles in the open field.','The M1 Garand\'s clip made a distinct "ping" when the last round was fired.','The first drones used in war to drop explosives were cheap quadcopters bought for filming.'];
+let tipI=Math.floor(Math.random()*TIPS.length),tipH=null;function tipShow(){const e=$('ldtip');if(!e)return;e.style.opacity=0;setTimeout(()=>{e.textContent=TIPS[tipI++%TIPS.length];e.style.opacity=.85},350)}
+function tipStart(){if(tipH)return;tipShow();tipH=setInterval(tipShow,5200)}function tipStop(){if(tipH){clearInterval(tipH);tipH=null}}
+
 async function boot(){
-  applySet();load('Preparing textures',.1);await new Promise(r=>setTimeout(r,30));
+  const t0=performance.now();applySet();load('Preparing textures',.1);await new Promise(r=>setTimeout(r,30));
   G.initRenderer($('game'));A.makeTextures();G.initFX();
   load('Building the first battlefield',.4);
   const bd=['World War I','Napoleonic Wars','Hundred Years\' War','World War II','American Civil War','Vietnam War','Punic Wars'];
   const w=WARS.find(x=>x.n===pick(bd))||WARS[0];await backdrop(w);
-  loaded();state='menu';$('menu').classList.add('on');
+  {const w=1700-(performance.now()-t0);if(w>0)await new Promise(r=>setTimeout(r,w))}
+  loaded();state='menu';
+  // the splash gives way; the title waits for you (a click also lets the browser start the sound)
+  const sp=$('splash');if(sp){sp.classList.add('out');setTimeout(()=>sp.remove(),800)}
+  const ti=$('title');if(ti&&!G.skipTitle){const D=G.device||{};const td=$('tdev');if(td)td.textContent=D.quest?'Meta Quest detected: the game is set up for the headset. Pick a battle, then press Enter VR.':D.mobile?'This game needs a keyboard and mouse, or a VR headset.':'';
+    ti.classList.add('on');const go=()=>{if(!ti.classList.contains('on'))return;ti.classList.remove('on');removeEventListener('keydown',kk,true);try{AU.init()}catch(e){}$('menu').classList.add('on')};const kk=e=>{e.preventDefault();go()};$('tgo').onclick=go;addEventListener('keydown',kk,true)}
+  else $('menu').classList.add('on');
   initMenu();requestAnimationFrame(loop);
 }
 const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -98,28 +112,30 @@ function settings(from){
   <label>Volume <output id="ovl">${Math.round(s.vol*100)}%</output><input type="range" id="svl" min="0" max="1" step=".05" value="${s.vol}"></label>
   <label>Aiming sensitivity <output id="oas">${s.adsSens.toFixed(2)}</output><input type="range" id="sas" min=".3" max="1.5" step=".05" value="${s.adsSens}"></label>
   <label>Head bob <output id="obb">${Math.round(s.bob*100)}%</output><input type="range" id="sbb" min="0" max="1" step=".05" value="${s.bob}"></label>
+  <label>Character look <select id="slk"><option value="auto">Auto (blocky on Meta Quest)</option><option value="real">Realistic</option><option value="blocky">Blocky</option></select></label>
   <label class="chk"><input type="checkbox" id="siv" ${s.inv?'checked':''}> Invert mouse Y</label>
   <label class="chk"><input type="checkbox" id="sah" ${s.adsHold?'checked':''}> Hold right mouse to aim (off: click to toggle)</label>
   <label class="chk"><input type="checkbox" id="snt" ${s.notes!==false?'checked':''}> Show field notes: short history in the lulls of a battle</label>
   <label class="chk"><input type="checkbox" id="sdr" ${s.dronesAll?'checked':''}> Allow drones in every modern war, even where they were not really used</label></div>
-  <p class="note">Graphics quality changes grass density and shadow detail on the next battlefield you load.</p>
+  <p class="note">Graphics quality and character look change on the next battlefield you load.</p>
   <div class="row"><button id="sok">Done</button><button class="ghost" id="skb">Controls and key bindings</button></div>`);
-  $('sdr').onchange=e=>{s.dronesAll=e.target.checked;saveSet()};$('snt').onchange=e=>{s.notes=e.target.checked;saveSet()};$('sq').value=s.q;$('scm').value=s.cam||'real';$('scm').onchange=e=>{s.cam=e.target.value;saveSet()};$('sd').value=s.diff;$('sas').oninput=e=>{s.adsSens=+e.target.value;$('oas').textContent=s.adsSens.toFixed(2)};$('sbb').oninput=e=>{s.bob=+e.target.value;$('obb').textContent=Math.round(s.bob*100)+'%'};
+  $('sdr').onchange=e=>{s.dronesAll=e.target.checked;saveSet()};if($('slk')){$('slk').value=s.look||'auto';$('slk').onchange=e=>{s.look=e.target.value;saveSet()}}$('snt').onchange=e=>{s.notes=e.target.checked;saveSet()};$('sq').value=s.q;$('scm').value=s.cam||'real';$('scm').onchange=e=>{s.cam=e.target.value;saveSet()};$('sd').value=s.diff;$('sas').oninput=e=>{s.adsSens=+e.target.value;$('oas').textContent=s.adsSens.toFixed(2)};$('sbb').oninput=e=>{s.bob=+e.target.value;$('obb').textContent=Math.round(s.bob*100)+'%'};
   $('skb').onclick=()=>{s.q=$('sq').value;s.diff=$('sd').value;s.inv=$('siv').checked;s.adsHold=$('sah').checked;saveSet();controls(from)};
   $('ssn').oninput=e=>{s.sens=+e.target.value;$('osn').textContent=s.sens.toFixed(2)};$('sfv').oninput=e=>{s.fov=+e.target.value;$('ofv').textContent=s.fov+'°'};
   $('svl').oninput=e=>{s.vol=+e.target.value;$('ovl').textContent=Math.round(s.vol*100)+'%';AU.setVol(s.vol)};
   $('sok').onclick=()=>{s.q=$('sq').value;s.diff=$('sd').value;s.inv=$('siv').checked;s.adsHold=$('sah').checked;saveSet();applySet();if(from==='pause')pauseMenu();else hideOv()};
 }
 let rebinding=null;
-function controls(from){const b=G.set.binds;const row=([id,n,def])=>`<div class="kb"><span>${esc(n)}</span><button type="button" class="key${b[id]?' mod':''}" data-id="${id}">${esc(KEYN(b[id]||def))}</button></div>`;
+function controls(from){const b=G.set.binds;const row=([id,n,def,ph])=>`<div class="kb"><span>${esc(n)}</span><button type="button" class="key${b[id]?' mod':''}" data-id="${id}">${esc((b[id]||physOf(def,ph))?KEYN(b[id]||physOf(def,ph)):'—')}</button></div>`;
   overlay(`<h2>Controls</h2><p class="note">Click a key, then press the new one. Esc cancels. Mouse: left fires, right aims, wheel swaps weapons.</p>
   <div class="kbs">${ACTS.map(([g,L])=>`<section><h4>${esc(g)}</h4>${L.map(row).join('')}</section>`).join('')}</div>
   <div class="row"><button id="kok">Done</button><button class="ghost" id="krs">Reset to defaults</button></div>`);$('ovp').classList.add('wide');
   $('ovp').querySelector('.kbs').onclick=e=>{const k=e.target.closest('[data-id]');if(!k)return;document.querySelectorAll('.key.wait').forEach(x=>x.classList.remove('wait'));k.classList.add('wait');k.textContent='Press a key…';rebinding={id:k.dataset.id,from}};
   $('krs').onclick=()=>{G.set.binds={};saveSet();controls(from)};$('kok').onclick=()=>{rebinding=null;$('ovp').classList.remove('wide');if(from==='pause')pauseMenu();else settings(from)}}
-G.keyName=id=>{for(const[,L]of ACTS)for(const[i,,def]of L)if(i===id)return KEYN(G.set.binds[id]||def);return id};
+G.keyName=id=>{for(const[,L]of ACTS)for(const[i,,def,ph]of L)if(i===id){const k=G.set.binds[id]||physOf(def,ph);return k?KEYN(k):'—'}return id};
+G.physKey=(id,d)=>{for(const[,L]of ACTS)for(const[i,,def,ph]of L)if(i===id)return G.set.binds[id]||physOf(def,ph);return G.set.binds[id]||d};
 function helpCard(){const el=$('khelp');if(el){el.remove();return}const d=document.createElement('div');d.id='khelp';const k=G.keyName;
-  d.innerHTML=`<b>Controls</b><span>${k('fwd')}${k('left')}${k('back')}${k('right')}</span>move<span>${k('sprint')}</span>sprint · hold breath<span>${k('jump')}</span>jump · vault · horse leap<span>${k('crouch')} / ${k('prone')}</span>crouch / prone<span>${k('leanL')} / ${k('leanR')}</span>lean<span>${k('reload')}</span>reload<span>${k('fmode')}</span>fire mode<span>${k('nade')}</span>grenade<span>${k('melee')}</span>melee<span>${k('w1')} / ${k('w2')}</span>weapons<span>${k('leanR')}</span>use · board<span>${k('strike')}</span>air strike<span>${k('drone')}</span>drones<span>${k('help')}</span>hide`;document.body.appendChild(d)}
+  d.innerHTML=`<b>Controls</b><span>${k('fwd')}${k('left')}${k('back')}${k('right')}</span>move<span>${k('sprint')}</span>sprint · hold breath<span>${k('jump')}</span>jump · vault · horse leap<span>${k('crouch')}</span>crouch · hold: prone<span>${k('leanL')} / ${k('leanR')}</span>lean<span>${k('reload')}</span>reload<span>${k('fmode')}</span>fire mode<span>${k('nade')}</span>grenade<span>${k('melee')}</span>melee<span>${k('scope')}</span>aim · scope<span>${k('laser')}</span>laser · light<span>${k('w1')} / ${k('w2')}</span>weapons<span>${k('leanR')}</span>use · board<span>${k('strike')}</span>air strike<span>${k('drone')}</span>drones<span>${k('help')}</span>hide`;document.body.appendChild(d)}
 function overlay(h){$('ovp').innerHTML=h;$('ov').style.display='grid'}
 function hideOv(){$('ov').style.display='none'}
 
@@ -320,7 +336,7 @@ function updatePicks(dt){for(let i=picks.length-1;i>=0;i--){const k=picks[i];k.t
 function feed(s,c){if(!s)return;const d=document.createElement('div');d.className=c||'';d.textContent=s;$('feed').prepend(d);setTimeout(()=>d.classList.add('out'),3500);setTimeout(()=>d.remove(),4200);while($('feed').children.length>6)$('feed').lastChild.remove()}
 function hitmark(kill,head){const h=$('hm');h.className=(kill?'kill ':'')+(head?'head':'');void h.offsetWidth;h.classList.add('go')}
 function banner(t,s,d=3.2){const b=$('banner');b.querySelector('h2').textContent=t;b.querySelector('p').textContent=s||'';b.classList.add('on');$('lb').classList.add('on');clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('on');$('lb').classList.remove('on')},d*1000)}
-G.banner=banner;
+G.banner=banner;G._loop=t=>loop(t);
 const comp=$('cstrip');{let h='';for(let d=-360;d<=720;d+=15){const n=((d%360)+360)%360,lab={0:'N',45:'NE',90:'E',135:'SE',180:'S',225:'SW',270:'W',315:'NW'}[n];h+=`<span style="left:${(d+360)*3}px" class="${lab?'l':''}">${lab||(n%45?'':n)}</span>`}comp.innerHTML=h}
 const allyPool=[];const pv=new V3();
 let hbT=0;
@@ -390,7 +406,7 @@ const ri=(a,b)=>Math.floor(rand(a,b+1));
 /* ---------------- loop ---------------- */
 let last=performance.now(),camA=0;
 function loop(now){
-  requestAnimationFrame(loop);let dt=Math.min(.05,(now-last)/1000);last=now;if(state==='boot')return;
+  if(!G.xrLoop)requestAnimationFrame(loop);let dt=Math.min(.05,(now-last)/1000);last=now;if(state==='boot')return;
   dt*=G.timeScale;
   if(state==='play'||state==='menu'){G.time+=dt;if(G._cmist&&performance.now()-(G._cmT||0)>250){G._cmist.style.display='none';G._cm=0}G.windU.value=G.time;G.updateFoam&&G.updateFoam(G.time)}
   if(state==='play'){
@@ -418,10 +434,11 @@ function waveBanner(n){const t=cur.tac;const msg={phalanx:['The phalanx advances
 
 /* ---------------- input ---------------- */
 addEventListener('keydown',e=>{
-  if(rebinding){e.preventDefault();const r=rebinding;rebinding=null;if(e.code!=='Escape'){let def;for(const[,L]of ACTS)for(const[i,,d]of L)if(i===r.id)def=d;if(e.code===def)delete G.set.binds[r.id];else G.set.binds[r.id]=e.code;saveSet()}controls(r.from);return}
+  if(rebinding){e.preventDefault();const r=rebinding;rebinding=null;if(e.code!=='Escape'){let def;for(const[,L]of ACTS)for(const[i,,d,ph]of L)if(i===r.id)def=physOf(d,ph);if(e.code===def)delete G.set.binds[r.id];else G.set.binds[r.id]=e.code;saveSet()}controls(r.from);return}
   if(state==='play'&&e.code===(G.set.binds.help||'KeyH')&&!e.repeat){helpCard();return}
   const codes=mapKey(e.code);if(codes.length>1||codes[0]!==e.code){for(const c of codes)dispatchKey(c,e);e.preventDefault();return}
   dispatchKey(e.code,e)});
+let cHold=0;
 function dispatchKey(code,e0){const e={code,repeat:e0.repeat,preventDefault:()=>e0.preventDefault()};
   if(state==='intro'&&!G.introPlay){if(['Space','Enter','Escape'].includes(e.code)){e.preventDefault();G.skipIntro()}return}
   if(state==='intro'&&G.introPlay&&!G.carrier&&(e.code==='Escape'||e.code==='Space')){e.preventDefault();G.skipIntro();return}
@@ -429,8 +446,10 @@ function dispatchKey(code,e0){const e={code,repeat:e0.repeat,preventDefault:()=>
   if(e.code==='Enter'&&!e.repeat&&state==='play'&&G.battle&&G.battle.camp){moveUp();return}
   if(e.code==='KeyE'&&!e.repeat&&G.interact()){G.keys.KeyE=false;return}
   G.keys[e.code]=true;
-  const a={KeyR:'reload',Digit1:'slot0',Digit2:'slot1',KeyG:'grenade',KeyT:'melee',KeyC:'crouch',KeyZ:'prone',ControlLeft:'crouch',KeyX:'bandage'}[e.code];if(a&&!e.repeat)G.playerAction(a);
-  if((e.code==='Tab'||e.code==='KeyV')&&!e.repeat)G.playerAction('fmode');
+  const a={KeyR:'reload',Digit1:'slot0',Digit2:'slot1',KeyG:'grenade',KeyT:'melee',KeyC:'crouch',KeyZ:'prone',KeyX:'bandage'}[e.code];if(a&&!e.repeat)G.playerAction(a);
+  // crouch: tap to crouch, keep it held to go on down to prone
+  if(e.code==='KeyC'&&!e.repeat){const n=++cHold;setTimeout(()=>{if(n===cHold&&G.keys.KeyC&&state==='play'&&P.stance===1)G.playerAction('prone')},380)}
+  if(e.code==='Tab'&&!e.repeat)G.playerAction('fmode');
   // F: aim down the sights, or look through the scope, until pressed again (on foot only: in aircraft F is the missile key)
   if(e.code==='KeyF'&&!e.repeat&&!P.ride&&!G.plf&&!(G.fpAnim&&G.fpAnim.busy()))G.mouse.r=!G.mouse.r;
   if(e.code==='KeyY'&&!e.repeat&&G.rank)G.rank.cmd();

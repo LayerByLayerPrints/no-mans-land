@@ -18,7 +18,7 @@ function nearest(){if(!P.alive||P.ride||P.seatV)return null;const fx=-Math.sin(P
   for(const t of G.things){if(t.unit&&!t.unit.alive)continue;const p=pos(t),dx=p.x-P.x,dz=p.z-P.z,d=Math.hypot(dx,dz);if(d>t.r||Math.abs(p.y-ey)>2.2)continue;
     const facing=d<.6?1:(dx*fx+dz*fz)/d;if(facing<.35)continue;const s=d*(1.6-facing)*(t.prio&&t.prio()?.45:1)*(t.spent&&t.spent()?3:1);if(s<bs){bs=s;best=t}}return best}
 let near=null;
-const ANIM={letter:'read',news:'read',photo:'read',pay:'read',map:'map',water:'drink',kit:'pickup',weapons:'pickup',fire:'warm',radio:'radio',horse:'pat',door:'door',officer:'salute',sergeant:'salute',cards:'pickup',rest:'pickup',faith:null,food:'pickup'};
+const ANIM={church:'kneel',barn:'door',house:'door',latrine:'door',medic:'take',sick:'pat',job:'pickup',spade:'pickup',person:'attention',letter:'read',news:'read',photo:'read',pay:'read',map:'map',water:'drink',kit:'pickup',weapons:'pickup',fire:'warm',radio:'radio',horse:'pat',door:'door',officer:'salute',sergeant:'salute',cards:'pickup',rest:'pickup',faith:'kneel',food:'pickup'};
 function use(t){const an=t.anim!==undefined?t.anim:ANIM[t.kind];if(an&&!t.duty&&G.fpAnim&&!G.fpAnim.busy()&&!(an==='salute'&&era()<2))G.fpAnim.play(an,{block:false});if(t.act)t.act(t);else learnKind(t.kind,t.src);t.used=1;AU.mech&&AU.mech(t.snd||'paper');G.onThing&&G.onThing(t)}
 const _ia=G.interact;G.interact=function(){if(near&&!P.ride&&!P.seatV){use(near);return true}return _ia.apply(this,arguments)};
 const _uv=G.updateVehicles;G.updateVehicles=function(dt){const r=_uv.apply(this,arguments);near=nearest();if(near&&!G.prompt)G.prompt='Press '+(G.keyName?G.keyName('leanR'):'E')+' to '+near.verb+(near.used?'':' ·  new');tickDoors(dt);return r};

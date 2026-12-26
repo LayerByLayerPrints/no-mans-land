@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>No Man's Land</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1b1e15"><link rel="icon" type="image/png" href="icons/favicon-64.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="application-name" content="No Man's Land">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -19,7 +20,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,#tl:focus-visible{
 #game{position:fixed;inset:0}#game canvas{display:block;width:100%;height:100%}
 /* loading */
 #ld{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:radial-gradient(ellipse at center,#1b1e15,#090a07);}
-#ld .in{width:min(420px,80vw);text-align:center}#ld h1{font-size:56px}#ld h1 span{color:var(--acc)}
+#ld .in{width:min(420px,80vw);text-align:center}#ld h1{font-size:56px}#ld .lg{width:92px;height:92px;border-radius:18px;margin-bottom:10px;box-shadow:0 6px 30px rgba(0,0,0,.5)}#ldtip{margin-top:22px;color:var(--dim);font-size:13px;line-height:1.5;min-height:3em;opacity:.85;transition:opacity .5s}
+#splash{position:fixed;inset:0;z-index:90;display:grid;place-content:center;justify-items:center;background:#090a07;transition:opacity .7s;text-align:center}#splash img{width:min(230px,42vw);border-radius:28px;box-shadow:0 10px 60px rgba(216,69,47,.25);animation:splIn 1.4s cubic-bezier(.2,.7,.2,1) both}#splash h1{font-size:64px;margin:20px 0 0;animation:splIn 1.4s .35s both}#splash p{color:var(--dim);letter-spacing:.18em;text-transform:uppercase;font-size:12px;animation:splIn 1.4s .6s both}#splash.out{opacity:0;pointer-events:none}
+@keyframes splIn{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+#title{position:fixed;inset:0;z-index:15;display:none;place-items:center;background:radial-gradient(ellipse at center,rgba(9,10,7,.35),rgba(9,10,7,.82));text-align:center}#title.on{display:grid}#title .in{max-width:min(640px,88vw)}#title img{width:120px;border-radius:24px;box-shadow:0 8px 40px rgba(0,0,0,.6)}#title h1{font-size:clamp(56px,9vw,104px);margin:14px 0 4px;text-shadow:0 4px 30px rgba(0,0,0,.6)}#title .tag{color:#ddd6c4;font-size:16px;line-height:1.5;margin:0 0 26px}#title #tgo{font:400 26px/1 'Bebas Neue',sans-serif;letter-spacing:.08em;padding:14px 54px;background:var(--acc);color:#fff;border:0;border-radius:4px;cursor:pointer;box-shadow:0 6px 24px rgba(216,69,47,.35)}#title #tgo:hover{filter:brightness(1.1)}#title .press{color:var(--dim);font-size:12px;letter-spacing:.14em;text-transform:uppercase;animation:pulse 2s infinite}#title #tdev{color:#c9d8b0;font-size:13px;margin-top:18px}#title .ver{position:absolute;right:18px;bottom:12px;color:var(--dim);font-size:11px}
+@keyframes pulse{50%{opacity:.35}}#ld h1 span{color:var(--acc)}
 #ld .bar{height:3px;background:rgba(255,255,255,.1);margin:18px 0 10px;border-radius:2px;overflow:hidden}#ldb{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
 #ldt{color:var(--dim);font-size:14px}
 /* menu */
@@ -136,7 +141,9 @@ body.hard #xh,body.hard #hm,body.hard #cmarks,body.hard #ally{display:none!impor
 #scope .h2{width:26vmin;height:4px;transform:translate(-50%,-50%);background:linear-gradient(90deg,#050505 0 30%,transparent 30% 70%,#050505 70%)}#scope .v2{height:26vmin;width:4px;transform:translate(-50%,-50%);background:linear-gradient(180deg,transparent 0 50%,#050505 50%);top:calc(50% + 0px)}
 </style></head><body>
 <div id="game"></div>
-<div id="ld"><div class="in"><h1>No Man's <span>Land</span></h1><div class="bar"><i id="ldb"></i></div><div id="ldt">Loading the engine</div></div></div>
+<div id="splash"><img src="icons/logo.svg" alt=""><h1>No Man's <span>Land</span></h1><p>Every war, as it was fought</p></div>
+<div id="ld"><div class="in"><img class="lg" src="icons/logo.svg" alt=""><h1>No Man's <span>Land</span></h1><div class="bar"><i id="ldb"></i></div><div id="ldt">Loading the engine</div><p id="ldtip"></p></div></div>
+<div id="title"><div class="in"><img src="icons/logo.svg" alt=""><h1>No Man's <span>Land</span></h1><p class="tag">From the phalanx to the drone: fight any war in history the way it was really fought.</p><button id="tgo" type="button">Start</button><p class="press">or press any key</p><p id="tdev"></p></div><p class="ver">v1.0</p></div>
 <div id="menu"><div id="panel">
   <header class="brand"><h1>No Man's <span>Land</span></h1><p>Search any year from 2500 BC to the present day. Pick one of <b id="count">80</b> wars from that time, and fight it the way it was fought: phalanx and shield wall, musket volleys, trench assaults, fire and movement.</p></header>
   <form id="sf"><input id="q" autocomplete="off" placeholder="A year (1944, 216 BC) or a war" aria-label="Year or war name"><button>Search</button></form>
@@ -215,10 +222,16 @@ body.hard #xh,body.hard #hm,body.hard #cmarks,body.hard #ally{display:none!impor
 <script src="js/gunlook.js"></script>
 <script src="js/realism3.js"></script>
 <script src="js/realism4.js"></script>
+<script src="js/ready.js"></script>
+<script src="js/laser.js"></script>
+<script src="js/armorer.js"></script>
 <script src="js/look.js"></script>
 <script src="js/sides.js"></script>
+<script src="js/style.js"></script>
 <script src="js/main.js"></script>
 <script src="js/uiselect.js"></script>
 <script src="js/medals.js"></script>
 <script src="js/mornings.js"></script>
+<script src="js/vr.js"></script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost')try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}</script>
 </body></html>

@@ -8,19 +8,19 @@ const { WebSocketServer } = require('ws');
 
 const ROOT = __dirname;
 const PORT = process.env.PORT || 3000;
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
-const PUBLIC = new Set(['/index.html']);
+const TYPES = { '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
+const PUBLIC = new Set(['/index.html', '/manifest.webmanifest', '/sw.js']);
 
 const server = http.createServer((req, res) => {
   let url = decodeURIComponent((req.url || '/').split('?')[0]);
   if (url === '/') url = '/index.html';
   if (url === '/healthz') { res.writeHead(200); return res.end('ok'); }
   // only the page and its js/ folder are served
-  if (!PUBLIC.has(url) && !/^\/js\/[a-z0-9_-]+\.js$/i.test(url)) { res.writeHead(404); return res.end('Not found'); }
+  if (!PUBLIC.has(url) && !/^\/js\/[a-z0-9_-]+\.js$/i.test(url) && !/^\/icons\/[a-z0-9_.-]+\.(png|svg)$/i.test(url)) { res.writeHead(404); return res.end('Not found'); }
   const file = path.join(ROOT, url);
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': url.endsWith('.html') ? 'no-cache' : 'public, max-age=300' });
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': url.endsWith('.html') || url === '/sw.js' ? 'no-cache' : 'public, max-age=300' });
     res.end(data);
   });
 });

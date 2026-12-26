@@ -360,6 +360,7 @@ A.soldier=function(o){
     if((kit==='coat'||kit==='frock'||kit==='ww1')&&fh<4){for(const s of[-1,1]){const m=sph(.016,hair,head,s*.016,.054,.096,1.4,.45,.6,8,4);m.rotation.z=s*.25}}
     if((kit==='ancient'||kit==='medieval')&&fh<6){sph(.068,hair,head,0,.035,.04,1,.82,1.04,12,8);sph(.026,hair,head,0,.012,.082,1.1,1,.9,8,6);box(.03,.008,.012,lip,head,0,.043,.1)}}
   { const hg=new THREE.SphereGeometry(.11,16,10,0,Math.PI*2,0,Math.PI*.55);const hm=mesh(hg,hair,head,0,.112,-.012);hm.scale.set(.93,1.04,1.04);hm.rotation.x=-.25}
+  head.children.forEach(c=>c.userData.face=1);   // the face and hair (a blocky look swaps these for its own)
   A.helmet(o.helm,head,o);
   // arms
   for(const s of['l','r']){const sx=s==='l'?.21:-.21,sd=s==='l'?1:-1;
@@ -375,7 +376,7 @@ A.soldier=function(o){
     if(kit==='modern')sph(.045,A.mat(0x1c1c1a,{r:.7}),el,0,-.01,-.02,1,.9,.7);
     const hand=J_(s+'hd',el,0,-.29,0),hm=glove||skin;
     sph(.042,hm,hand,0,-.045,.004,.85,1.15,.55,10,8);sph(.034,hm,hand,0,-.085,.022,.95,.75,.85,10,6);
-    const th=sph(.014,hm,hand,sd*.032,-.045,.02,1,1.9,1,6,6);th.rotation.z=sd*.5}
+    const th=sph(.014,hm,hand,sd*.032,-.045,.02,1,1.9,1,6,6);th.rotation.z=sd*.5;hand.children.forEach(c=>c.userData.hand=1)}
   // position-specific dress over the base uniform
   {const X=o.dress||{},xs=X.x||[],has=k=>xs.includes(k),Lm=(c,r=.92)=>A.mat(c,{map:T.fabric,r}),neckJ=J.neck,headJ=J.head;
     if(has('harness')){const hm=A.mat(0x3a3a30,{r:.8});for(const s of[-1,1]){const b=box(.035,.5,.012,hm,spine,s*.07,.24,front+.03);b.rotation.z=s*.1;box(.035,.5,.012,hm,spine,s*.07,.24,-front-.03)}box(.3,.035,.012,hm,spine,0,.32,front+.034);for(const s of[-1,1]){const l=box(.03,.22,.012,hm,hips,s*.07,-.08,.105);l.rotation.z=s*.5}box(.05,.05,.015,A.mat(0x9a9a92,{m:.8,r:.3}),spine,0,.1,front+.04)}

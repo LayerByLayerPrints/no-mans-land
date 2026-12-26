@@ -1605,7 +1605,7 @@ function spawnEnemyJet(i){return spawnAir(1,{wave:true,role:'fighter',x:rand(-25
 function startAir(){if(G._airOn||!AIRERA())return;G._airOn=true;const e=G.war.era;G._airQ={p:e>=5?5:3,h:HELIOK()?2:0};
   for(const team of[0,1]){if(team===1&&G.war.tac==='guerrilla')continue;for(let i=0;i<G._airQ.p;i++)spawnAir(team);for(let i=0;i<G._airQ.h;i++)spawnAir(team,{heli:true})}
   G._airNext=[G.time+15,G.time+15];G._heliNext=[G.time+25,G.time+25];
-  if(!flying())setTimeout(()=>{if(G._airOn&&!flying()&&G.banner)G.banner('Air support available','Aim at the ground and press B to call in an air strike.')},9000)}
+  if(!flying())setTimeout(()=>{if(G._airOn&&!flying()&&G.banner)G.banner('Air support available','Aim at the ground and press '+(G.keyName?G.keyName('strike'):'M')+' to call in an air strike.')},9000)}
 function ambientAir(){if(!G._airOn)return;for(const team of[0,1]){if(team===1&&G.war&&G.war.tac==='guerrilla')continue;   // guerrillas had no aircraft
     const cur=G.jets.filter(v=>v.alive&&!v.wave&&v.team===team),q=G._airQ;
   if(cur.filter(v=>!v.heli).length<q.p&&G.time>G._airNext[team]){spawnAir(team);G._airNext[team]=G.time+rand(10,20)}
@@ -1699,7 +1699,7 @@ function casTick(dt){
   const vs=G.vehicles.filter(v=>v.alive&&v.team===1);let tg=vs.length?vs[ri(0,vs.length-1)]:null;
   if(!tg){let bs=0;for(const u of G.units){if(!u.alive||u.team!==1)continue;let n=0;for(const w of G.units)if(w.alive&&w.team===1&&Math.hypot(w.x-u.x,w.z-u.z)<16)n++;if(n>bs){bs=n;tg=u}}}
   if(!tg)return;const y=tg.y!=null?tg.y:G.H(tg.x,tg.z);G.casReq={tg,x:tg.x,y,z:tg.z,t:G.time,spr:markSpr({x:tg.x,y,z:tg.z})};
-  G.banner&&G.banner('Air support requested','Ground troops marked an enemy '+(vs.includes(tg)?tg.name.toLowerCase():'position')+' with smoke. Press T for ground targets.')}
+  G.banner&&G.banner('Air support requested','Ground troops marked an enemy '+(vs.includes(tg)?tg.name.toLowerCase():'position')+' with smoke. Press '+(G.keyName?G.keyName('lockm'):'V')+' for ground targets.')}
 /* ---------- ejecting and the parachute ---------- */
 /* ---------- ejection: canopy blows off, the seat fires on its rockets, a short fall, then the chute ---------- */
 const FLY=[];  // loose pieces: jettisoned canopies, empty seats

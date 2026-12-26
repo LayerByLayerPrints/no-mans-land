@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2d22"/><stop offset=".62" stop-color="#4a4232"/><stop offset="1" stop-color="#1a1a14"/></linearGradient>
+    <radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#f0794f"/><stop offset=".7" stop-color="#d8452f"/><stop offset="1" stop-color="#a8301f"/></radialGradient>
+    <radialGradient id="glow" cx=".5" cy=".62" r=".55"><stop offset="0" stop-color="#d8452f" stop-opacity=".45"/><stop offset="1" stop-color="#d8452f" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <rect width="512" height="512" fill="url(#glow)"/>
+  <circle cx="256" cy="318" r="118" fill="url(#sun)"/>
+  <!-- smoke bands across the sun -->
+  <path d="M120 286 Q256 270 392 288 L392 298 Q256 282 120 297Z" fill="#2a2d22" opacity=".35"/>
+  <path d="M110 338 Q256 324 402 342 L402 349 Q256 334 110 347Z" fill="#2a2d22" opacity=".3"/>
+  <!-- the ground: a low ridge -->
+  <path d="M0 382 Q90 360 170 372 Q256 386 340 366 Q430 350 512 370 L512 512 L0 512Z" fill="#14140f"/>
+  <!-- barbed wire on stakes -->
+  <g stroke="#14140f" stroke-width="5" stroke-linecap="round" fill="none">
+    <line x1="58" y1="378" x2="52" y2="328"/><line x1="150" y1="374" x2="156" y2="330"/><line x1="380" y1="364" x2="374" y2="320"/><line x1="470" y1="366" x2="476" y2="322"/>
+    <path d="M52 334 Q104 352 156 336" stroke-width="3"/><path d="M54 354 Q104 368 154 352" stroke-width="3"/>
+    <path d="M374 326 Q425 344 476 328" stroke-width="3"/><path d="M376 346 Q425 360 474 346" stroke-width="3"/>
+  </g>
+  <g fill="#14140f">
+    <path d="M78 340 l6 -6 l2 8z M104 346 l6 -7 l2 8z M130 342 l6 -6 l2 8z M398 332 l6 -6 l2 8z M424 338 l6 -7 l2 8z M450 334 l6 -6 l2 8z"/>
+  </g>
+  <!-- the rifle, bayonet down in the earth, and the helmet on its butt -->
+  <g fill="#0e0e0b">
+    <rect x="249" y="196" width="14" height="196" rx="3"/>
+    <path d="M244 300 h24 v18 h-24z"/>
+    <path d="M251 388 l5 34 l5 -34z"/>
+    <path d="M241 206 q15 -14 30 0 l-2 10 h-26z"/>
+    <!-- the helmet: a plain steel dome with a narrow rim -->
+    <path d="M196 196 Q198 132 256 128 Q314 132 316 196 Z"/>
+    <path d="M182 194 Q256 206 330 194 Q332 204 324 208 Q256 218 188 208 Q180 204 182 194Z"/>
+  </g>
+  <path d="M214 170 Q226 142 256 138" stroke="#3a3a30" stroke-width="5" fill="none" stroke-linecap="round" opacity=".8"/>
+</svg>

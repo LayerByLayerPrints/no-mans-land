@@ -26,43 +26,43 @@ G.morningStart=function(){const e=era();if(e===0)return 5*60;if(e===1)return 4*6
 /* ---------------- the jobs of the morning, by age ---------------- */
 // at: 'early' goes before breakfast, 'late' before the march
 G.morningSteps=function(e){const y=yr(),n=nat(),L=[];const S=o=>L.push(Object.assign({req:0,min:10,hold:5,at:'early'},o));
-  if(e===0){S({id:'tessera',req:1,min:5,hold:3,title:'Get the watchword',how:'from the tesserarius by the standard',label:'You read the tablet and pass it on…',
+  if(e===0){S({id:'tessera',anim:'read',req:1,min:5,hold:3,title:'Get the watchword',how:'from the tesserarius by the standard',label:'You read the tablet and pass it on…',
       fact:['The watchword','Each day a wooden tablet, the tessera, carried the watchword from the tribune down through every unit, and had to come back to him marked by each, so he knew it had reached them all (Polybius).']});
-    S({id:'quern',min:20,hold:7,title:'Grind your grain at the hand mill',how:'at the quern by the cook fire',label:'Turning the top stone, feeding in wheat…',
+    S({id:'quern',anim:'grind',min:20,hold:7,title:'Grind your grain at the hand mill',how:'at the quern by the cook fire',label:'Turning the top stone, feeding in wheat…',
       fact:['The grain ration','A legionary was issued about a kilo of wheat a day, not bread. Each tent-group of eight ground it on their own hand mill and baked it as flat bread or boiled it as porridge (puls).']})}
-  if(e===1){S({id:'mass',req:1,min:25,hold:8,title:'Hear Mass at the field altar',how:'where the priest stands by the altar',label:'Kneeling, the priest says the Mass…',
+  if(e===1){S({id:'mass',anim:'kneel',req:1,min:25,hold:8,title:'Hear Mass at the field altar',how:'where the priest stands by the altar',label:'Kneeling, the priest says the Mass…',
       fact:['Before battle','Medieval armies confessed and heard Mass before a battle. At Agincourt in 1415 Henry V heard three Masses, and English archers knelt, kissed the ground and put a little earth in their mouths.']});
-    S({id:'arm',min:15,hold:6,title:'Help a man-at-arms into his harness',how:'at the armour stand by the pavilion',label:'Lacing the points, buckling the straps…',
+    S({id:'arm',anim:'rub',min:15,hold:6,title:'Help a man-at-arms into his harness',how:'at the armour stand by the pavilion',label:'Lacing the points, buckling the straps…',
       fact:['Arming','Plate armour was laced to an arming doublet by waxed cords called points. With a helper it took only a few minutes; a man alone could not do the back.']})}
-  if(e===2||e===3){if(y<1808)S({id:'hair',min:15,hold:6,title:'Queue and powder your hair',how:'at your tent, with your comrade',label:'Tallow, flour, the leather queue tied tight…',
+  if(e===2||e===3){if(y<1808)S({id:'hair',anim:'groom',min:15,hold:6,title:'Queue and powder your hair',how:'at your tent, with your comrade',label:'Tallow, flour, the leather queue tied tight…',
       fact:['The queue','Soldiers wore their hair long, greased with tallow, powdered with flour and tied in a queue. Men did each other\'s. The British army abolished the queue in 1808, to great relief.']});
-    if(y<1850)S({id:'pipeclay',min:10,hold:5,title:'Pipeclay your cross-belts',how:'at your tent',label:'Rubbing the white clay into the buff leather…',
+    if(y<1850)S({id:'pipeclay',anim:'rub',min:10,hold:5,title:'Pipeclay your cross-belts',how:'at your tent',label:'Rubbing the white clay into the buff leather…',
       fact:['Pipeclay','White buff-leather belts were kept white with pipeclay paste, and shoes black with blackball. Inspection expected both, even on campaign.']});
-    if(y<1850)S({id:'flint',min:5,hold:4,title:'Check your flint',how:'at the piled arms',label:'Knapping the edge, screwing it tight in the jaws…',
+    if(y<1850)S({id:'flint',anim:'rub',min:5,hold:4,title:'Check your flint',how:'at the piled arms',label:'Knapping the edge, screwing it tight in the jaws…',
       fact:['The flint','A good gunflint gave twenty or thirty shots before it needed knapping or replacing. Every man carried spares, wrapped in leather or lead.']});
-    else S({id:'coffee',min:10,hold:5,title:'Grind your coffee ration',how:'at the cook fire',label:'Crushing the roasted beans…',
+    else S({id:'coffee',anim:'grind',min:10,hold:5,title:'Grind your coffee ration',how:'at the cook fire',label:'Crushing the roasted beans…',
       fact:['Coffee','In the American Civil War the Union soldier was issued green coffee beans, which he roasted in his mess tin and crushed with a rifle butt. Diaries mention coffee more often than rifles, battles or Lincoln.']})}
-  if(e===4){S({id:'standto',req:1,min:30,hold:8,title:'Stand to on the fire-step',how:'at the sandbagged fire-step',label:'Bayonet fixed, watching the wire in the grey light…',
+  if(e===4){S({id:'standto',anim:'sentry',req:1,min:30,hold:8,title:'Stand to on the fire-step',how:'at the sandbagged fire-step',label:'Bayonet fixed, watching the wire in the grey light…',
       fact:['Stand-to','An hour before dawn every man in the line stood on the fire-step, rifle loaded and bayonet fixed, until full light: dawn was the favourite hour for an attack. "Stand down" came with the morning rum.']});
-    S({id:'rum',min:5,hold:3,title:n==='fr'?'Draw your wine ration':n==='de'?'Draw your coffee and schnapps':'Draw your rum ration',how:n==='fr'?'from the barrel by the sergeant':'from the jar by the sergeant',label:'A splash in your mug…',
+    S({id:'rum',anim:'drink',min:5,hold:3,title:n==='fr'?'Draw your wine ration':n==='de'?'Draw your coffee and schnapps':'Draw your rum ration',how:n==='fr'?'from the barrel by the sergeant':'from the jar by the sergeant',label:'A splash in your mug…',
       fact:n==='fr'?['Le pinard','The French poilu was issued wine, "pinard": a quarter litre a day in 1914, half a litre by 1916, more before an attack. Soldiers sang songs about it.']:n==='de'?['Coffee','German soldiers began the day with ersatz coffee from the field kitchen; schnapps was issued in the cold and before attacks.']:['SRD','The rum came up in stoneware jars marked SRD (Service Rum Diluted, or "Seldom Reaches Destination"). A sixteenth of a pint per man after stand-to.']});
-    S({id:'feet',req:n==='uk'?1:0,min:15,hold:6,title:'Foot inspection: dry socks and whale oil',how:'at your bunk',label:'Boots off, rubbing whale oil into your feet…',
+    S({id:'feet',anim:'feet',req:n==='uk'?1:0,min:15,hold:6,title:'Foot inspection: dry socks and whale oil',how:'at your bunk',label:'Boots off, rubbing whale oil into your feet…',
       fact:['Trench foot','Standing for days in cold water rotted feet. From 1915 British officers inspected their men\'s feet daily; men rubbed each other\'s feet with whale oil and changed into dry socks, and a battalion with many cases was blamed for poor discipline.']});
-    S({id:'lice',min:10,hold:5,at:'late',title:'"Chatting": hunt the lice in your seams',how:'at your bunk',label:'Running a candle flame along the seams…',
+    S({id:'lice',anim:'rub',min:10,hold:5,at:'late',title:'"Chatting": hunt the lice in your seams',how:'at your bunk',label:'Running a candle flame along the seams…',
       fact:['Lice','Almost every man at the front had lice ("chats"). Men ran a candle along shirt seams to crack the eggs. Lice spread trench fever, which put tens of thousands out of action.']})}
-  if(e===5){S({id:'socks',min:5,hold:4,title:'Change into dry socks',how:'at your bunk',label:'Wringing out the wet pair, tucking it inside your shirt to dry…',
+  if(e===5){S({id:'socks',anim:'feet',min:5,hold:4,title:'Change into dry socks',how:'at your bunk',label:'Wringing out the wet pair, tucking it inside your shirt to dry…',
       fact:['Dry socks','In the winter of 1944 the US Army lost about 45,000 men to trench foot. Sergeants checked that men changed socks daily, drying the spare pair against their bodies.']});
-    if(n==='uk')S({id:'brew',min:10,hold:5,title:'Brew up',how:'at the cook fire',label:'Water on the Tommy cooker, tea, sugar and tinned milk in…',
+    if(n==='uk')S({id:'brew',anim:'cook',min:10,hold:5,title:'Brew up',how:'at the cook fire',label:'Water on the Tommy cooker, tea, sugar and tinned milk in…',
       fact:['The brew-up','British soldiers brewed tea at every halt. Tanks were fitted with boiling vessels after crews were caught outside brewing up.']})}
-  if(e>=6&&viet()){S({id:'pill',req:1,min:5,hold:3,title:'Take your malaria pill',how:'from the medic by the bunker',label:'Swallowing the big orange Monday pill…',
+  if(e>=6&&viet()){S({id:'pill',anim:'drink',req:1,min:5,hold:3,title:'Take your malaria pill',how:'from the medic by the bunker',label:'Swallowing the big orange Monday pill…',
       fact:['Malaria','Malaria put more US soldiers out of action in Vietnam than enemy fire in some years. Men took a weekly chloroquine-primaquine pill (the "Monday pill") and, in many areas, a daily dapsone tablet.']});
-    S({id:'burn',min:20,hold:7,at:'late',title:'Latrine detail: burn the barrels',how:'at the burn barrels behind the latrine',label:'Diesel in, a match, stirring with a pole…',
+    S({id:'burn',anim:'stir',min:20,hold:7,at:'late',title:'Latrine detail: burn the barrels',how:'at the burn barrels behind the latrine',label:'Diesel in, a match, stirring with a pole…',
       fact:['Burning detail','Latrines on bases sat over half oil drums. Each morning someone pulled them out, poured in diesel and burned the contents, stirring until it was gone. The smoke hung over every firebase.']});
-    S({id:'boots',min:5,hold:4,title:'Check your boots and feet',how:'at your bunk',label:'Shaking out the boots, checking for leeches…',
+    S({id:'boots',anim:'feet',min:5,hold:4,title:'Check your boots and feet',how:'at your bunk',label:'Shaking out the boots, checking for leeches…',
       fact:['Jungle boots','Wet paddies and jungle caused "immersion foot". The jungle boot had canvas sides and drain vents, and men were told to dry their feet whenever they could.']})}
-  if(e>=6&&gwot()){S({id:'pcc',req:1,min:15,hold:6,at:'late',title:'Pre-combat checks',how:'at the vehicles, with your team leader',label:'Radio check, batteries, night-vision, water, ammunition…',
+  if(e>=6&&gwot()){S({id:'pcc',anim:'radio',req:1,min:15,hold:6,at:'late',title:'Pre-combat checks',how:'at the vehicles, with your team leader',label:'Radio check, batteries, night-vision, water, ammunition…',
       fact:['PCCs','Before any patrol the team leader checks every man: radio working, spare batteries, night-vision goggles, water, ammunition, first-aid kit. Missing kit is found here, not outside the wire.']});
-    S({id:'tq',min:3,hold:3,title:'Put your tourniquet where you can reach it',how:'at your bunk',label:'Strapping it to the same spot on your vest as everyone else…',
+    S({id:'tq',anim:'rub',min:3,hold:3,title:'Put your tourniquet where you can reach it',how:'at your bunk',label:'Strapping it to the same spot on your vest as everyone else…',
       fact:['The tourniquet','Combat tourniquets carried on every soldier, worn where either hand can reach them, are credited with saving hundreds of lives in Iraq and Afghanistan. Bleeding from limbs had been a leading cause of preventable death.']})}
   return L};
 

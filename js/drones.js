@@ -37,7 +37,7 @@ function shellModel(p,x,y,z){const g=new THREE.Group(),ol=A.mat(0x4a5238,{r:.6,m
 
 /* ---------------- state ---------------- */
 let D=null,ME=null,used={},ready={},picker=0,DK={},M={l:false,r:false,hit:false,rp:false,dx:0,dy:0,wheel:0},MIS=[],DROPS=[];
-const bind=(id,d)=>G.set.binds[id]||d,held=(id,d)=>!!DK[bind(id,d)];
+const bind=(id,d)=>G.physKey?G.physKey(id,d):G.set.binds[id]||d,held=(id,d)=>!!DK[bind(id,d)];
 const left=k=>Math.max(0,KIND[k].stock+Math.max(0,((G.battle&&G.battle.wave)||1)-1)*(k==='arm'?3:2)-(used[k]||0));
 const fwd=(y,p)=>new V3(-Math.sin(y)*Math.cos(p),Math.sin(p),-Math.cos(y)*Math.cos(p));
 const ground=(x,z)=>Math.max(G.SEA,G.H(x,z));
@@ -58,11 +58,13 @@ function openPicker(){const L=kinds();if(!L.length){say('No drones here',G.war&&
   if(!onFoot()){say('Not from here','Get on foot and on solid ground to fly a drone.');return}picker=9;drawPicker(L)}
 function drawPicker(L){const e=$('dpick');e.innerHTML='<b>Launch a drone</b>'+L.map((k,i)=>{const n=left(k),w=Math.ceil((ready[k]||0)-G.time);return `<div class="${n&&w<=0?'':'off'}"><kbd>${i+1}</kbd><span>${KIND[k].n}<small>${KIND[k].d}</small></span><em>${!n?'None left':w>0?'Ready in '+w+' s':k==='arm'?n+' missiles':n+' left'}</em></div>`}).join('')+`<small>${G.keyName?G.keyName('drone'):'N'} closes this</small>`;e.style.display='block'}
 const closePicker=()=>{picker=0;const e=$('dpick');if(e)e.style.display='none'};
-function launch(kind){const K=KIND[kind];if(D||!onFoot())return false;if(!left(kind)){say('None left','You get more when the next wave comes.');return false}
+let raising=0;
+function launch(kind,opt={}){const K=KIND[kind];if(D||!onFoot()||(raising&&!opt.now))return false;if(!left(kind)){say('None left','You get more when the next wave comes.');return false}
   if(G.time<(ready[kind]||0)){say('Not ready',K.n+' ready in '+Math.ceil(ready[kind]-G.time)+' s.');return false}
   const f=fwd(P.yaw,0),o=new V3(P.x+f.x*.9,P.y+1.3,P.z+f.z*.9);
   if(kind!=='arm'&&(G.ray(new V3(P.x,P.y+1.5,P.z),new V3(0,1,0),9,{})||G.ray(new V3(P.x,P.y+1.5,P.z),f,1.1,{}))){say('No room to take off','Step out from under cover to launch it.');return false}
-  closePicker();D={kind,K,x:o.x,y:o.y,z:o.z,vx:0,vy:0,vz:0,yaw:P.yaw,pitch:0,bank:0,t:0,bat:K.bat,hp:K.hp,sig:1,n:kind==='drop'?4:kind==='arm'?Math.min(3,left(kind)):1,cd:0,th:kind==='arm',zoom:1,shotT:.5,stance:P.stance,hp0:P.hp,fov:72,seen:new Map(),lost:0,g:{rot:[]}};
+  closePicker();if(!opt.now&&G.fpAnim&&G.fpAnim.play){raising=1;const ok=G.fpAnim.play('tabletUp',{done:()=>{raising=0;if(onFoot()&&P.alive)launch(kind,{now:1})}});if(ok)return true;raising=0}
+  D={kind,K,x:o.x,y:o.y,z:o.z,vx:0,vy:0,vz:0,yaw:P.yaw,pitch:0,bank:0,t:0,bat:K.bat,hp:K.hp,sig:1,n:kind==='drop'?4:kind==='arm'?Math.min(3,left(kind)):1,cd:0,th:kind==='arm',zoom:1,shotT:.5,stance:P.stance,hp0:P.hp,fov:72,seen:new Map(),lost:0,g:{rot:[]}};
   D.load0=D.n;if(kind!=='arm')used[kind]=(used[kind]||0)+1;
   if(kind==='arm'){D.cx=P.x;D.cz=P.z-70;D.a=rand(0,6.28);D.y=ground(D.cx,D.cz)+300;orbit(D,0);D.aim=new V3(P.x+f.x*80,0,P.z+f.z*80);D.aim.y=ground(D.aim.x,D.aim.z);look()}
   if(kind==='drop')D.pitch=-.75;
@@ -83,7 +85,9 @@ function end(how){if(!D)return;const d=D,k=d.kind;D=null;d.snd&&d.snd.stop();d.g
   ready[k]=G.time+(k==='arm'&&d.n===d.load0?8:d.K.cd);
   if(ME){ME.root.parent&&ME.root.parent.remove(ME.root);ME=null}if(HEAT)HEAT.visible=false;
   document.body.classList.remove('droning');$('dfeed').style.display='none';DK={};
-  if(P.alive&&P.stance===1&&d.stance===0)P.stance=0;G.cam.fov=72*(G.set.fov/75);G.cam.updateProjectionMatrix();G.mouse.l=G.mouse.r=G.mouse.pressed=false;P.fireT=Math.max(P.fireT||0,.25)}
+  if(P.alive&&P.stance===1&&d.stance===0)P.stance=0;G.cam.fov=72*(G.set.fov/75);G.cam.updateProjectionMatrix();G.mouse.l=G.mouse.r=G.mouse.pressed=false;P.fireT=Math.max(P.fireT||0,.25);
+  // the tablet comes down from in front of your face and goes back in its pouch
+  if(P.alive&&how!=='dead'&&G.fpAnim&&G.fpAnim.play)try{G.fpAnim.play('tabletDown',{block:false})}catch(e){}}
 function lose(why){if(!D||D.lost)return;D.lost=1.1;D.why=why;D.g.visible=false;AU.mech('click')}
 
 /* ---------------- you, seen from outside, kneeling over the controls ---------------- */
@@ -224,12 +228,12 @@ addEventListener('wheel',e=>{if(!D||!playing())return;e.stopImmediatePropagation
 {const st=document.createElement('style');st.textContent=`#dpick{display:none;position:absolute;left:50%;bottom:150px;transform:translateX(-50%);width:min(480px,90vw);background:rgba(14,16,11,.84);border-radius:8px;padding:14px 16px}
 #dpick>b{display:block;font:400 26px/1 'Bebas Neue',sans-serif;margin-bottom:8px}#dpick div{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:8px 0;font-weight:600;font-size:15px}#dpick div.off{opacity:.45}#dpick em{font-style:normal;font-size:13px}#dpick small{display:block;font-weight:400;font-size:13px;opacity:.8}
 body.droning #xh,body.droning #ammo,body.droning #compass,body.droning #scope,body.droning #breath,body.droning #gm,body.droning #prompt,body.droning #ally,body.droning #rl,body.droning #posm,body.droning #fnote,body.droning #nade,body.droning #bstamp,body.droning #card{display:none!important}
-#dfeed{display:none;position:absolute;inset:0;font-weight:600}#dsnow{position:absolute;inset:0;width:100%;height:100%;opacity:0;image-rendering:pixelated}
+#dfeed{display:none;position:absolute;inset:7vh 9vw;font-weight:600}#dsnow{position:absolute;inset:0;width:100%;height:100%;opacity:0;image-rendering:pixelated;border-radius:1.2vw}#dbez{position:fixed;inset:7vh 9vw;border-radius:1.2vw;pointer-events:none;box-shadow:0 0 0 2.6vw #1d1f23,0 0 0 3.4vw #2f2d27,0 0 0 200vmax rgba(8,9,10,.93),inset 0 0 0 2px #000,inset 0 0 5vw rgba(0,0,0,.35);background:linear-gradient(125deg,rgba(255,255,255,.06),rgba(255,255,255,0) 38%)}#dbez b{position:fixed;width:11vw;height:30vh;top:42vh;border-radius:42% 42% 38% 38%/30% 30% 50% 50%;background:linear-gradient(90deg,#5a4b38,#76644b 55%,#5e4f3b);box-shadow:inset 0 -1vh 2vh rgba(0,0,0,.35)}#dbez b.l{left:2.2vw;transform:rotate(8deg)}#dbez b.r{right:2.2vw;transform:rotate(-8deg)}#dbez i{position:fixed;left:50%;top:calc(7vh - 1.6vw);width:.6vw;height:.6vw;margin-left:-.3vw;border-radius:50%;background:#0b0c0e;box-shadow:inset 0 0 2px #456}
 #dcross{position:absolute;left:50%;top:50%}#dcross i{position:absolute;background:#fff;box-shadow:0 0 2px #000}#dcross i:nth-child(1){width:22px;height:2px;left:-30px;top:-1px}#dcross i:nth-child(2){width:22px;height:2px;left:8px;top:-1px}#dcross i:nth-child(3){width:2px;height:22px;left:-1px;top:-30px}#dcross i:nth-child(4){width:2px;height:22px;left:-1px;top:8px}
 #dinfo{position:absolute;right:24px;bottom:24px;text-align:right;font-size:14px;line-height:1.5}#dname{font:400 30px/1 'Bebas Neue',sans-serif}#dload{font:400 24px/1.2 'Bebas Neue',sans-serif}#dbat.low{color:#ff9c88}
 #dwarn{position:absolute;left:50%;top:64%;transform:translateX(-50%);text-align:center;font-size:17px;width:min(640px,86vw)}#dwarn.hot{color:#ffb09c}
 #dhelp{position:absolute;left:50%;top:18px;transform:translateX(-50%);width:min(760px,56vw);text-align:center;font-size:13px;font-weight:500;line-height:1.9}
-#dmk i{position:absolute;left:0;top:0;width:16px;height:16px;margin:-8px;border:2px solid #fff;font-style:normal}#dmk .foe{border-color:#ff6a4d}#dmk .own{border-color:#7db4ff;border-radius:50%}#dmk .big{width:34px;height:34px;margin:-17px}#dmk .me{border-color:#fff;border-radius:50%}#dmk .pip{border-radius:50%;width:26px;height:26px;margin:-13px;box-shadow:0 0 3px #000}#dmk span{position:absolute;left:50%;top:100%;transform:translateX(-50%);font-size:12px;white-space:nowrap}`;document.head.appendChild(st);
- const h=$('hud'),p=document.createElement('div');p.id='dpick';h.appendChild(p);const f=document.createElement('div');f.id='dfeed';f.innerHTML='<canvas id="dsnow"></canvas><div id="dmk"></div><div id="dcross"><i></i><i></i><i></i><i></i></div><div id="dhelp"></div><div id="dwarn" role="status"></div><div id="dinfo"><div id="dname"></div><div id="dload"></div><div id="dtel"></div><div id="dbat"></div></div>';h.appendChild(f)}
+#dmk{position:fixed;inset:0;clip-path:inset(7vh 9vw round 1.2vw)}#dmk i{position:absolute;left:0;top:0;width:16px;height:16px;margin:-8px;border:2px solid #fff;font-style:normal}#dmk .foe{border-color:#ff6a4d}#dmk .own{border-color:#7db4ff;border-radius:50%}#dmk .big{width:34px;height:34px;margin:-17px}#dmk .me{border-color:#fff;border-radius:50%}#dmk .pip{border-radius:50%;width:26px;height:26px;margin:-13px;box-shadow:0 0 3px #000}#dmk span{position:absolute;left:50%;top:100%;transform:translateX(-50%);font-size:12px;white-space:nowrap}`;document.head.appendChild(st);
+ const h=$('hud'),p=document.createElement('div');p.id='dpick';h.appendChild(p);const f=document.createElement('div');f.id='dfeed';f.innerHTML='<div id="dbez"><b class="l"></b><b class="r"></b><i></i></div><canvas id="dsnow"></canvas><div id="dmk"></div><div id="dcross"><i></i><i></i><i></i><i></i></div><div id="dhelp"></div><div id="dwarn" role="status"></div><div id="dinfo"><div id="dname"></div><div id="dload"></div><div id="dtel"></div><div id="dbat"></div></div>';h.appendChild(f)}
 G.drone={kinds,names:w=>kinds(w).map(k=>KIND[k].n),launch,abort:()=>{if(D)end('off');closePicker()},state:()=>D,live:()=>({MIS,DROPS}),KIND,_M:M,_DK:DK,_dk:k=>{DK=k}};
 })();

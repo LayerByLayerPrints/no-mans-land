@@ -24,7 +24,7 @@ const cache=new Map();let MA,MB,MS;
 function mats(){if(MA)return;const T=A.tex;MA=new THREE.MeshStandardMaterial({vertexColors:true,map:T.fabric,normalMap:T.fabricN,normalScale:new THREE.Vector2(.9,.9),roughness:.93,skinning:true});MB=new THREE.MeshStandardMaterial({vertexColors:true,map:T.metal,normalMap:T.metalN,normalScale:new THREE.Vector2(.3,.3),roughness:.38,metalness:.75,skinning:true});
   MS=new THREE.MeshStandardMaterial({vertexColors:true,map:T.skin,normalMap:T.skinN,normalScale:new THREE.Vector2(.35,.35),roughness:.5,metalness:0,emissive:new THREE.Color(0x2a0e06),emissiveIntensity:.35,skinning:true});G.soldierMats=[MA,MB,MS]}
 function build(o){
-  mats();const key=[o.team,o.era,o.weapon,o.gun||'',o.shield,o.helm,o.skin,o.len,o.bay,o.drum,o.kit,o.uni,o.leg,o.hc,o.dress?o.dress.key:'',o.kv||0].join('|');let e=cache.get(key);
+  mats();const key=[o.team,o.era,o.weapon,o.gun||'',o.shield,o.helm,o.skin,o.len,o.bay,o.drum,o.kit,o.uni,o.leg,o.hc,o.dress?o.dress.key:'',o.kv||0,G.charLook?G.charLook():''].join('|');let e=cache.get(key);
   if(!e){const b=A.soldier(o),J=Object.assign({root:b.root},b.J);b.root.updateMatrixWorld(true);
     const name=new Map();for(const k of BONES)if(J[k])name.set(J[k],k);
     const parts=[[],[],[]];

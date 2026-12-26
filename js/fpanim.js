@@ -275,6 +275,16 @@ const PROP={
   return{o:g,clod,grips:{r:{p:[0,0,.44],fd:[-1,0,0],pn:[0,0,1],c:1},l:{p:[0,0,-.08],fd:[1,0,0],pn:[0,1,0],c:1}}}},
  roll(){const g=grp();const r=rot(cy(.03,.03,.07,mat(0xf0eee6,{map:A.tex.fabric}),g,0,0,0,12),0,0,PI/2);return{o:g,core:r,grips:{r:{p:[0,0,0],fd:[0,-.2,-1],pn:[-1,0,0],c:.8}}}},
  packet(){const g=grp(),m=mat(0x8a7a52,{map:A.tex.fabric});const a=bx(.09,.012,.06,m,g,-.045,0,0),b=bx(.09,.012,.06,m,g,.045,0,0);return{o:g,a,b,grips:{}}},
+ // a rugged tablet running the drone's ground-control app: rubber bumpers, a strap on the back, the app's map on the screen
+ tablet(){const g=grp(),body=mat(0x222428,{r:.7}),rub=mat(0x34322c,{r:.95}),W=.25,H=.165;bx(W,H,.016,body,g);
+  for(const sx of[-1,1])for(const sy of[-1,1])bx(.035,.035,.024,rub,g,sx*(W/2-.012),sy*(H/2-.012),0);bx(.08,.12,.006,rub,g,0,0,-.011);
+  const tex=canvasTex(512,338,(x,w,h)=>{x.fillStyle='#14251c';x.fillRect(0,0,w,h);x.strokeStyle='rgba(120,200,150,.25)';x.lineWidth=1;
+    for(let i=0;i<=12;i++){x.beginPath();x.moveTo(i*w/12,0);x.lineTo(i*w/12,h);x.stroke()}for(let i=0;i<=8;i++){x.beginPath();x.moveTo(0,i*h/8);x.lineTo(w,i*h/8);x.stroke()}
+    x.strokeStyle='rgba(170,220,120,.5)';x.lineWidth=2;for(let i=0;i<6;i++){x.beginPath();x.ellipse(w*(.2+.6*Math.random()),h*(.2+.6*Math.random()),30+i*9,20+i*7,Math.random(),0,PI*2);x.stroke()}
+    x.fillStyle='rgba(0,0,0,.55)';x.fillRect(0,0,w,28);x.fillStyle='#9fe8b0';x.font='bold 16px sans-serif';x.fillText('LINK  ●●●●○',12,19);x.fillText('BAT 98%',w-92,19);
+    x.fillStyle='#ffd060';x.beginPath();x.moveTo(w/2,h/2-12);x.lineTo(w/2+8,h/2+8);x.lineTo(w/2-8,h/2+8);x.fill();x.fillStyle='#ffffff';x.font='bold 22px sans-serif';x.fillText('CONNECTING…',w/2-78,h-24)});
+  const sc=new THREE.Mesh(new THREE.PlaneGeometry(W-.022,H-.022),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));sc.position.z=.0085;g.add(sc);
+  return{o:g,scr:sc,grips:{r:{p:[W/2+.004,-.01,-.004],fd:[0,0,-1],pn:[-1,0,0],c:.55},l:{p:[-W/2-.004,-.01,-.004],fd:[0,0,-1],pn:[1,0,0],c:.55}}}},
  handset(){const g=grp(),m=mat(0x1e1f1c,{r:.6});bx(.045,.035,.2,m,g);bx(.05,.045,.05,m,g,0,-.01,-.09);bx(.05,.045,.05,m,g,0,-.01,.09);bx(.015,.01,.03,mat(0x3a3a3a),g,.024,0,0);
   return{o:g,grips:{r:{p:[0,-.02,0],fd:[-.3,0,-1],pn:[-1,0,0],c:.9}}}},
 };
@@ -520,6 +530,26 @@ const KIND={
  radio:{dur:3,props:['handset'],pose(F,k){F.set('handset',K(k,[[0,.25,-.6,-.4,0,0,0],[.3,.16,-.03,-.04,0,-.2,.2],[.8,.16,-.03,-.04,0,-.2,.2],[1,.25,-.6,-.4,0,0,0]]),true);soundAt(F,[[.3,S.click],[.8,S.click]]);
    return{R:Hd(RD,'handset.r'),L:Hd(LD),cam:[-.05,-.05,0,K(k,[[0,0],[.3,.08],[.8,.08],[1,0]])[0]]}}},
  pat:{dur:2,props:[],pose(F,k){const s=Math.sin(k*PI*3),R=[.1,-.2-s*.02,-.52-s*.08, -.2,0,-1, 0,-1,.2, .05],on=k>.15&&k<.85;return{R:Hd(on?R:K(k,[[0,...RD],[.15,...R],[.85,...R],[1,...RD]])),L:Hd(LD),cam:[-.1,0,0,0]}}},
+ // the drone's tablet: out of the pouch on your front, up in front of your face; and back down again
+ tabletUp:{dur:1.05,props:['tablet'],pose(F,k){soundAt(F,[[.05,S.rustle],[.7,S.click]]);F.set('tablet',K(k,[[0,.05,-.6,-.3,-1.35,0,0],[.45,.03,-.3,-.36,-.6,0,0],[1,0,-.07,-.3,.12,0,0]]),true);
+   return{R:Hd(RD,'tablet.r'),L:Hd(LD,'tablet.l'),cam:[K(k,[[0,0],[.5,-.25],[1,-.08]])[0],0,0,0],hold:0}}},
+ tabletDown:{dur:.8,props:['tablet'],pose(F,k){soundAt(F,[[.6,S.rustle]]);F.set('tablet',K(k,[[0,0,-.07,-.3,.12,0,0],[.5,.03,-.3,-.36,-.6,0,0],[1,.05,-.65,-.3,-1.35,0,0]]),k<.97);
+   return{R:Hd(RD,'tablet.r'),L:Hd(LD,'tablet.l'),cam:[K(k,[[0,-.08],[.5,-.25],[1,0]])[0],0,0,0]}}},
+ // the hands at work: each brought in from rest, worked, and put back
+ grind:{dur:4,props:[],pose(F,k,t){const on=k>.12&&k<.88,a=t*5.2,R0=[.06+Math.cos(a)*.09,-.44,-.5+Math.sin(a)*.09, 0,-.3,-1, 0,-1,0, .95],L0=[-.13,-.47,-.46, .2,-.2,-1, 0,-1,0, .5];
+   soundAt(F,[[.2,S.rustle],[.45,S.rustle],[.7,S.rustle]]);return{R:Hd(on?R0:K(k,[[0,...RD],[.12,...R0],[.88,...R0],[1,...RD]])),L:Hd(on?L0:K(k,[[0,...LD],[.12,...L0],[.88,...L0],[1,...LD]])),cam:[-.62,0,-.05,0]}}},
+ kneel:{dur:5,props:[],pose(F,k,t){const dn=K(k,[[0,0],[.15,1],[.85,1],[1,0]])[0],R0=[.025,-.2,-.3, 0,1,-.2, -1,0,0, .08],L0=[-.025,-.2,-.3, 0,1,-.2, 1,0,0, .08],on=k>.18&&k<.82;
+   soundAt(F,[[.08,S.cloth],[.9,S.cloth]]);return{R:Hd(on?R0:K(k,[[0,...RD],[.18,...R0],[.82,...R0],[1,...RD]])),L:Hd(on?L0:K(k,[[0,...LD],[.18,...L0],[.82,...L0],[1,...LD]])),cam:[-.3*dn,0,-.62*dn,0],hold:1}}},
+ groom:{dur:4,props:[],pose(F,k,t){const on=k>.15&&k<.85,s=Math.sin(t*9)*.025,R0=[.15,.0+s,-.16, 0,1,.3, -1,0,0, .55],L0=[-.15,.0-s,-.16, 0,1,.3, 1,0,0, .55];
+   soundAt(F,[[.2,S.cloth],[.6,S.cloth]]);return{R:Hd(on?R0:K(k,[[0,...RD],[.15,...R0],[.85,...R0],[1,...RD]])),L:Hd(on?L0:K(k,[[0,...LD],[.15,...L0],[.85,...L0],[1,...LD]])),cam:[.08,0,0,Math.sin(t*1.5)*.02]}}},
+ feet:{dur:5,props:[],pose(F,k,t){const dn=K(k,[[0,0],[.15,1],[.85,1],[1,0]])[0],on=k>.15&&k<.85,s=Math.sin(t*6)*.05,R0=[.1,-.78+s*.4,-.42+s, 0,-1,-.4, -1,0,0, .6],L0=[-.1,-.8,-.4, 0,-1,-.4, 1,0,0, .7];
+   soundAt(F,[[.15,S.cloth],[.5,S.rustle],[.8,S.cloth]]);return{R:Hd(on?R0:K(k,[[0,...RD],[.15,...R0],[.85,...R0],[1,...RD]])),L:Hd(on?L0:K(k,[[0,...LD],[.15,...L0],[.85,...L0],[1,...LD]])),cam:[-1.05*dn,0,-.5*dn,0],hold:1}}},
+ rub:{dur:3.5,props:[],pose(F,k,t){const on=k>.14&&k<.86,s=Math.sin(t*14)*.05,R0=[.05+s,-.31,-.42, 0,0,-1, 0,-1,0, .65],L0=[-.07,-.35,-.43, .3,0,-1, 0,1,0, .7];
+   soundAt(F,[[.25,S.cloth],[.5,S.cloth],[.75,S.cloth]]);return{R:Hd(on?R0:K(k,[[0,...RD],[.14,...R0],[.86,...R0],[1,...RD]])),L:Hd(on?L0:K(k,[[0,...LD],[.14,...L0],[.86,...L0],[1,...LD]])),cam:[-.55,0,0,0]}}},
+ stir:{dur:5,props:[],pose(F,k,t){const on=k>.12&&k<.88,a=t*2.4,R0=[.12+Math.cos(a)*.05,-.28,-.45+Math.sin(a)*.05, -.2,-.5,-1, -1,0,0, .95],L0=[-.02+Math.cos(a)*.07,-.42,-.6+Math.sin(a)*.07, -.2,-.5,-1, 1,0,0, .95];
+   soundAt(F,[[.3,S.thud],[.65,S.thud]]);return{R:Hd(on?R0:K(k,[[0,...RD],[.12,...R0],[.88,...R0],[1,...RD]])),L:Hd(on?L0:K(k,[[0,...LD],[.12,...L0],[.88,...L0],[1,...LD]])),cam:[-.45,0,0,0]}}},
+ take:{dur:2.4,props:[],pose(F,k){soundAt(F,[[.4,S.paper]]);
+   return{R:Hd(K(k,[[0,...RD],[.3,.1,-.2,-.62, 0,0,-1, 0,1,0, .1],[.42,.1,-.2,-.62, 0,0,-1, 0,1,0, .9],[.7,.04,-.2,-.34, 0,.4,-1, 0,1,0, .9],[.85,.04,-.2,-.34, 0,.4,-1, 0,1,0, .9],[1,...RD]])),L:Hd(LD),cam:K(k,[[0,0,0,0,0],[.3,-.12,0,0,0],[.75,-.4,0,0,0],[1,0,0,0,0]])}}},
 };
 /* ---------------- play ---------------- */
 let F=null;
@@ -579,6 +609,6 @@ const _pa=G.playerAction;G.playerAction=function(a){if(F&&F.block)return;if(a===
 const _sp=G.spawnPlayer;G.spawnPlayer=function(...a){stop();return _sp.apply(this,a)};
 const _cv=G.clearVehicles;G.clearVehicles=function(){stop();return _cv.apply(this,arguments)};
 const _iaF=G.interact;G.interact=function(){if(F&&F.D.onE){try{F.D.onE(F)}catch(e){console.error(e)}return true}return _iaF.apply(this,arguments)};
-G.fpAnim={army,play,stop,mouse:(dx,dy)=>!!(F&&F.D.mouse&&F.D.mouse(F,dx,dy)),busy:()=>!!F,kinds:Object.keys(KIND),kind:()=>F&&F.kind,durOf:k=>{const d=KIND[k]&&KIND[k].dur;return typeof d==='function'?d():d},rationKind,meal,mealFact:()=>MFACT[meal().k==='mre'?'MRE':meal().n]||'',rationInfo:k=>Object.assign({},RATION[k||rationKind()],{tin:tinWhat()}),
+G.fpAnim={reg:(n,d)=>{KIND[n]=d},Hd,RD,LD,K,army,play,stop,mouse:(dx,dy)=>!!(F&&F.D.mouse&&F.D.mouse(F,dx,dy)),busy:()=>!!F,kinds:Object.keys(KIND),kind:()=>F&&F.kind,durOf:k=>{const d=KIND[k]&&KIND[k].dur;return typeof d==='function'?d():d},rationKind,meal,mealFact:()=>MFACT[meal().k==='mre'?'MRE':meal().n]||'',rationInfo:k=>Object.assign({},RATION[k||rationKind()],{tin:tinWhat()}),
   prop:n=>{try{return mkProp(n)}catch(e){return null}},_F:()=>F};
 })();

@@ -140,9 +140,9 @@ function under(g,k,P,id){const fz=P.fore?P.fore.position.z:-.15,fy=BY-.036,mz=P.
   if(k==='m7gl'){const o=grp(g);cylZ(.014,.014,.2,M(0x3a3c36,{m:.5,r:.5}),o,0,BY,mz-.06,14);box(.01,.03,.02,steel(),o,0,BY-.02,mz+.02);return{name:'M7 grenade launcher',kick:1.1,weight:.3}}
   return null}
 function side(g,k,P){const fz=P.fore?P.fore.position.z:-.15,out={name:[]};
-  if(k==='peq15'||k==='peq15light'){const o=grp(g);box(.045,.032,.075,fde(),o,0,BY+.064,fz-.04);lens(o,.006,-.01,BY+.066,fz-.078);lens(o,.006,.01,BY+.066,fz-.078);box(.01,.008,.01,M(0x2a2a2a),o,.012,BY+.083,fz-.02);out.name.push('PEQ-15 laser');out.spr=.9}
-  if(k==='peq2'){const o=grp(g);box(.05,.04,.09,M(0x3a3a34,{r:.6}),o,0,BY+.07,fz-.03);lens(o,.008,-.01,BY+.07,fz-.076);out.name.push('PEQ-2 laser');out.spr=.92}
-  if(k==='light'||k==='peq15light'){const o=grp(g),x=.034;box(.012,.02,.03,blk(),o,x-.008,BY,fz-.06);cylZ(.011,.014,.1,blk(),o,x,BY,fz-.1,16);const l=new THREE.Mesh(new THREE.CircleGeometry(.012,16),M(0xe8f0ff,{em:0x9aaabb,ei:.6,r:.1}));l.rotation.y=PI;l.position.set(x,BY,fz-.151);o.add(l);out.name.push('SureFire weapon light')}
+  if(k==='peq15'||k==='peq15light'){const o=grp(g);box(.045,.032,.075,fde(),o,0,BY+.064,fz-.04);P.laser=lens(o,.006,-.01,BY+.066,fz-.078);P.laserIR=lens(o,.006,.01,BY+.066,fz-.078);P.laserK='vis';box(.01,.008,.01,M(0x2a2a2a),o,.012,BY+.083,fz-.02);out.name.push('PEQ-15 laser');out.spr=.9}
+  if(k==='peq2'){const o=grp(g);box(.05,.04,.09,M(0x3a3a34,{r:.6}),o,0,BY+.07,fz-.03);P.laserIR=lens(o,.008,-.01,BY+.07,fz-.076);P.laserK=P.laserK||'ir';out.name.push('PEQ-2 laser');out.spr=.92}
+  if(k==='light'||k==='peq15light'){const o=grp(g),x=.034;box(.012,.02,.03,blk(),o,x-.008,BY,fz-.06);cylZ(.011,.014,.1,blk(),o,x,BY,fz-.1,16);const l=new THREE.Mesh(new THREE.CircleGeometry(.012,16),M(0xe8f0ff,{em:0x9aaabb,ei:.6,r:.1}));l.rotation.y=PI;l.position.set(x,BY,fz-.151);o.add(l);P.wlight=l;out.name.push('SureFire weapon light')}
   out.name=out.name.join(' and ');return out.name?out:null}
 function muzzle(g,k,P,id){const mz=P.muzzle?P.muzzle.position.z+.04:-.5,ak=/^ak|^type56/.test(id);
   if(k==='supp'||k==='pbs'){const L=k==='pbs'?.2:.165,r=k==='pbs'?.019:.0195,o=grp(g);cylZ(r,r,L,k==='pbs'?M(0x24262a,{m:.4,r:.55}):M(0x3a3832,{m:.3,r:.65}),o,0,BY,mz-L/2+.03,20);
@@ -158,6 +158,9 @@ function finish(g,k,P){if(k==='tan'){g.traverse(m=>{if(!m.isMesh||!m.material||A
 /* ---------------- fitting a kit to a gun ---------------- */
 function fit(g,kit){const P=g.userData.P||{},id=kit.id,ar=/^m16|^m4/.test(id),ak=/^ak|^type56/.test(id),fx={spr:1,kick:1,weight:0,fov:null,sup:0,bip:0,melee:1,names:[]};
   const add=r=>{if(!r)return;if(r.name)fx.names.push(r.name);if(r.spr)fx.spr*=r.spr;if(r.kick)fx.kick*=r.kick;if(r.weight)fx.weight+=r.weight;if(r.fov)fx.fov=r.fov;if(r.ret)fx.ret=r.ret;if(r.sup)fx.sup=1;if(r.bip)fx.bip=1;if(r.melee)fx.melee=r.melee;if(r.sl)P.sl=r.sl;if(r.sl)fx.optic=1};
+  const tag=(slot,fn)=>{const n0=g.children.length;fn();for(let i=n0;i<g.children.length;i++)g.children[i].userData.slot=slot};
+  {const b=g.children.find(c=>c.name==='optic');if(b)b.userData.slot='optic'}
+  tag('optic',()=>{
   if(kit.optic){// clear the built-in optic first
     const old=g.children.find(c=>c.name==='optic');if(old)g.remove(old);
     const handle=id==='m16a2'||id==='m4iron';const T=ar?(id==='m16a1'?BY+.07:handle?BY+.097:BY+.041):ak?BY+.04:BY+.034;
@@ -166,12 +169,12 @@ function fit(g,kit){const P=g.userData.P||{},id=kit.id,ar=/^m16|^m4/.test(id),ak
     if(OPT[kit.optic])add(OPT[kit.optic](g,T));
     if(ar&&id==='m4'){// back-up iron sights folded flat behind the optic
       box(.02,.008,.02,blk(),g,0,BY+.045,.19);box(.016,.004,.018,blk(),g,0,BY+.051,.19)}}
-  else if(id==='m4'&&g.children.find(c=>c.name==='optic')){fx.names.push('Aimpoint M68 red-dot sight');fx.spr*=.88;fx.optic=1}
-  if(kit.ris&&ar){const z0=-.07,z1=id==='m4'||id==='m4iron'?-.25:-.37,L=z0-z1,zc=(z0+z1)/2;picRail(g,L,BY+.04,zc);picRail(g,L,BY-.04,zc,0,PI);picRail(g,L,BY,zc,.03,-PI/2);picRail(g,L,BY,zc,-.03,PI/2);
-    box(.056,.07,L-.004,M(0x1b1c1e,{r:.7}),g,0,BY,zc);fx.names.push('rail handguard')}
-  add(muzzle(g,kit.muzzle,P,id));add(under(g,kit.under,P,id));add(side(g,kit.side,P));
-  if(kit.bay&&BAY[kit.bay]){const mz=P.muzzle?P.muzzle.position.z+.04:-.6;add(bayonet(g,kit.bay,mz))}
-  if(kit.sling)add(sling(g,kit.sling,P));add(finish(g,kit.finish,P));
+  else if(id==='m4'&&g.children.find(c=>c.name==='optic')){fx.names.push('Aimpoint M68 red-dot sight');fx.spr*=.88;fx.optic=1}});
+  tag('ris',()=>{if(kit.ris&&ar){const z0=-.07,z1=id==='m4'||id==='m4iron'?-.25:-.37,L=z0-z1,zc=(z0+z1)/2;picRail(g,L,BY+.04,zc);picRail(g,L,BY-.04,zc,0,PI);picRail(g,L,BY,zc,.03,-PI/2);picRail(g,L,BY,zc,-.03,PI/2);
+    box(.056,.07,L-.004,M(0x1b1c1e,{r:.7}),g,0,BY,zc);fx.names.push('rail handguard')}});
+  tag('muzzle',()=>add(muzzle(g,kit.muzzle,P,id)));tag('under',()=>add(under(g,kit.under,P,id)));tag('side',()=>add(side(g,kit.side,P)));
+  tag('bay',()=>{if(kit.bay&&BAY[kit.bay]){const mz=P.muzzle?P.muzzle.position.z+.04:-.6;add(bayonet(g,kit.bay,mz))}});
+  tag('sling',()=>{if(kit.sling)add(sling(g,kit.sling,P))});tag('finish',()=>add(finish(g,kit.finish,P)));
   g.traverse(m=>{if(m.isMesh&&!m.material.transparent)m.castShadow=true});
   P.kit=fx;P.kitSpec=kit;g.userData.P=P;return fx}
 
@@ -184,6 +187,9 @@ let mine=null;
 // the rifle you took from the rack in camp is the one you carry into the battle that follows
 G.pkitFor=function(gid){if(!gid)return null;const b=G.war&&(G.war.bn||G.war.n),camp=!!(G.battle&&G.battle.camp);if(mine&&mine.gid===gid&&(mine.b===b||(mine.camp&&!camp))){if(mine.b!==b){mine.b=b;mine.camp=false}return mine.k}const k=roll(gid,{team:0});mine={gid,b,k,told:false,camp};return k};
 G.pkitShuffle=function(){mine=null};
+// what this rifle could carry in this war and year (each slot's choices), and setting what yours carries
+A.gunPool=id=>{const p=pool(id,0);if(!p)return null;const o={};for(const s of['optic','muzzle','under','side','bay','sling','finish'])if(p[s]){const L=[];for(const[c,w]of p[s])if(w>0&&!L.includes(c))L.push(c);if(L.length>1||(L.length===1&&L[0]))o[s]=L.includes(null)?L:[null,...L]}o.ris=p.ris;return o};
+G.setPkit=function(gid,kit){const b=G.war&&(G.war.bn||G.war.n),camp=!!(G.battle&&G.battle.camp);mine={gid,b,k:kit,told:false,camp}};
 // tell the player once what is on the rifle, and teach what it does
 const _up=G.updatePlayer;G.updatePlayer=function(dt){_up(dt);try{const gp=G.pgunP&&G.pgunP();if(mine&&!mine.told&&gp&&gp.kit&&G.battle&&!G.battle.camp){mine.told=true;const fx=gp.kit;
     if(fx.names.length&&G.banner)G.banner((G.pgunName||'Your rifle'),'Fitted with '+fx.names.join(', ')+'.');
