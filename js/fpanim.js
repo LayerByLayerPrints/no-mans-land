@@ -570,7 +570,7 @@ function gripOf(p,gn){const gd=p.grips[gn];if(!gd)return null;p.o.updateMatrix()
 function follow(p,gn,r){const gd=p.grips[gn];if(!gd)return;const[bx_,by_,bz_]=basis(new V3(...gd.fd),new V3(...gd.pn)),[hx,hy,hz]=basis(r.fd,r.pn);
   _m.makeBasis(hx,hy,hz);_m2.makeBasis(bx_,by_,bz_).transpose();_m.multiply(_m2);p.o.quaternion.setFromRotationMatrix(_m);
   const at=r.W.clone().addScaledVector(r.fd,.085).addScaledVector(r.pn,.03),gp=new V3(...gd.p).applyQuaternion(p.o.quaternion);p.o.position.copy(at.sub(gp))}
-function step(f,dt){const h=Math.min(dt,1/30);f.t+=dt;f.k=cl(f.t/f.dur,0,1);let m={};try{m=f.D.pose(f,f.k,f.t)||{}}catch(e){console.error(e)}
+function step(f,dt){const h=Math.min(dt,1/30);f.t+=dt*(G.vrWork?G.vrWork():1);f.k=cl(f.t/f.dur,0,1);let m={};try{m=f.D.pose(f,f.k,f.t)||{}}catch(e){console.error(e)}
   // a thing taken from where it lies (the rifle in the rack, the vest and helmet on the peg) starts where it really is and is carried from
   // there to the hands: the one on the rack is put out of sight at that moment, so there is only ever one of it
   if(f.from)for(const n in f.from){const p=f.P[n],src=f.from[n];if(!p||!src||p.xf!=null||!p.o.visible)continue;try{if(G.cam){f.g.position.copy(G.cam.position);f.g.rotation.set(0,G.cam.rotation.y,0)}src.updateWorldMatrix(true,true);f.g.updateMatrixWorld(true);

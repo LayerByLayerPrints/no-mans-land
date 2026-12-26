@@ -70,7 +70,7 @@ function act(o){if(!R||R.act||R.wk)return;if(o.anim&&G.fpAnim&&G.fpAnim.durOf){c
     G.drill.run(Object.assign({id:o.drill},spec),d=>{if(R&&R.act===a){G.fpAnim&&G.fpAnim.stop();R.act=null;a.done&&a.done(d)}});o.start&&o.start();return}
   if(o.anim&&G.fpAnim){const ok=G.fpAnim.play(o.anim,o.wait?{done:res=>{if(R&&R.act===a){R.act=null;a.done&&a.done(res)}}}:{dur:o.dur});if(!ok)a.wait=false}else AU.mech&&AU.mech(o.snd||'rustle');o.start&&o.start()}
 const _up=G.updatePlayer;G.updatePlayer=function(dt){if(R&&R.wk&&P.alive){const K=G.keys,save={};for(const k in K)if(K[k]){save[k]=1;K[k]=false}try{_up.apply(this,arguments)}finally{for(const k in save)K[k]=true}wakeCam(dt);return}
-  if(!R||!R.act||!P.alive)return _up.apply(this,arguments);const a=R.act;a.t+=dt;
+  if(!R||!R.act||!P.alive)return _up.apply(this,arguments);const a=R.act;a.t+=dt*(G.vrWork?G.vrWork():1);
   const K=G.keys,save={};for(const k in K)if(K[k]){save[k]=1;K[k]=false}try{_up.apply(this,arguments)}finally{for(const k in save)K[k]=true}
   UI.b.lastChild.firstChild.style.width=Math.min(100,a.t/a.dur*100)+'%';if(a.snd==='splash'&&Math.random()<dt*1.5)AU.splash&&AU.splash(null,null,null,.25);else if(a.snd&&Math.random()<dt*.9)AU.mech&&AU.mech(a.snd==='out'?'in':'rustle');
   if(!a.wait&&a.t>=a.dur){R.act=null;UI.b.style.display='none';a.done&&a.done()}};

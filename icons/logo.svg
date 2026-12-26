@@ -1,35 +1,166 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2d22"/><stop offset=".62" stop-color="#4a4232"/><stop offset="1" stop-color="#1a1a14"/></linearGradient>
-    <radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#f0794f"/><stop offset=".7" stop-color="#d8452f"/><stop offset="1" stop-color="#a8301f"/></radialGradient>
-    <radialGradient id="glow" cx=".5" cy=".62" r=".55"><stop offset="0" stop-color="#d8452f" stop-opacity=".45"/><stop offset="1" stop-color="#d8452f" stop-opacity="0"/></radialGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b2c23"/><stop offset=".45" stop-color="#4a4535"/><stop offset=".66" stop-color="#8a6a45"/><stop offset=".74" stop-color="#5e4c36"/><stop offset="1" stop-color="#1c1b15"/>
+    </linearGradient>
+    <linearGradient id="mud" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3326"/><stop offset="1" stop-color="#1a1712"/></linearGradient>
+    <linearGradient id="dome" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a2e22"/><stop offset=".32" stop-color="#5a6148"/><stop offset=".5" stop-color="#4c533d"/><stop offset="1" stop-color="#22261b"/></linearGradient>
+    <linearGradient id="domeV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".7" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a2717"/><stop offset=".4" stop-color="#6b4a2b"/><stop offset=".6" stop-color="#5a3d23"/><stop offset="1" stop-color="#2e1f12"/></linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1c1d1b"/><stop offset=".45" stop-color="#4a4c48"/><stop offset="1" stop-color="#181917"/></linearGradient>
+    <radialGradient id="vig" cx=".5" cy=".46" r=".72"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".62"/></radialGradient>
+    <radialGradient id="glow" cx=".42" cy=".64" r=".4"><stop offset="0" stop-color="#d98a4c" stop-opacity=".55"/><stop offset="1" stop-color="#d98a4c" stop-opacity="0"/></radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="soft2" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 .5  0 0 0 0 .45  0 0 0 0 .35  0 0 0 .55 0"/>
+    </filter>
+    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="3" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <clipPath id="domeClip"><path d="M184 186 C186 128 216 104 258 102 C302 104 332 130 334 188 Z"/></clipPath>
   </defs>
+
+  <!-- sky: overcast, smoke over a low, dirty light -->
   <rect width="512" height="512" fill="url(#sky)"/>
   <rect width="512" height="512" fill="url(#glow)"/>
-  <circle cx="256" cy="318" r="118" fill="url(#sun)"/>
-  <!-- smoke bands across the sun -->
-  <path d="M120 286 Q256 270 392 288 L392 298 Q256 282 120 297Z" fill="#2a2d22" opacity=".35"/>
-  <path d="M110 338 Q256 324 402 342 L402 349 Q256 334 110 347Z" fill="#2a2d22" opacity=".3"/>
-  <!-- the ground: a low ridge -->
-  <path d="M0 382 Q90 360 170 372 Q256 386 340 366 Q430 350 512 370 L512 512 L0 512Z" fill="#14140f"/>
-  <!-- barbed wire on stakes -->
-  <g stroke="#14140f" stroke-width="5" stroke-linecap="round" fill="none">
-    <line x1="58" y1="378" x2="52" y2="328"/><line x1="150" y1="374" x2="156" y2="330"/><line x1="380" y1="364" x2="374" y2="320"/><line x1="470" y1="366" x2="476" y2="322"/>
-    <path d="M52 334 Q104 352 156 336" stroke-width="3"/><path d="M54 354 Q104 368 154 352" stroke-width="3"/>
-    <path d="M374 326 Q425 344 476 328" stroke-width="3"/><path d="M376 346 Q425 360 474 346" stroke-width="3"/>
+  <g filter="url(#soft)" opacity=".75">
+    <ellipse cx="90" cy="250" rx="120" ry="34" fill="#3a382d"/>
+    <ellipse cx="410" cy="226" rx="140" ry="40" fill="#35342a"/>
+    <ellipse cx="300" cy="300" rx="110" ry="20" fill="#4a4233"/>
+    <ellipse cx="150" cy="140" rx="160" ry="30" fill="#25261e"/>
+    <ellipse cx="420" cy="120" rx="120" ry="38" fill="#2a2a21"/>
+    <ellipse cx="360" cy="318" rx="60" ry="46" fill="#3d3a2e"/>
   </g>
-  <g fill="#14140f">
-    <path d="M78 340 l6 -6 l2 8z M104 346 l6 -7 l2 8z M130 342 l6 -6 l2 8z M398 332 l6 -6 l2 8z M424 338 l6 -7 l2 8z M450 334 l6 -6 l2 8z"/>
+  <!-- a shell burst far off, and its smoke -->
+  <g filter="url(#soft2)">
+    <ellipse cx="414" cy="330" rx="16" ry="10" fill="#2e2b23"/><ellipse cx="410" cy="312" rx="13" ry="16" fill="#3a362c"/><ellipse cx="418" cy="292" rx="17" ry="15" fill="#443f33"/>
+    <ellipse cx="408" cy="272" rx="20" ry="14" fill="#4a4538"/><ellipse cx="420" cy="256" rx="24" ry="13" fill="#4d4839" opacity=".85"/><ellipse cx="432" cy="242" rx="26" ry="10" fill="#4d4839" opacity=".6"/>
+    <ellipse cx="414" cy="336" rx="9" ry="4" fill="#e39a55" opacity=".7"/>
   </g>
-  <!-- the rifle, bayonet down in the earth, and the helmet on its butt -->
-  <g fill="#0e0e0b">
-    <rect x="249" y="196" width="14" height="196" rx="3"/>
-    <path d="M244 300 h24 v18 h-24z"/>
-    <path d="M251 388 l5 34 l5 -34z"/>
-    <path d="M241 206 q15 -14 30 0 l-2 10 h-26z"/>
-    <!-- the helmet: a plain steel dome with a narrow rim -->
-    <path d="M196 196 Q198 132 256 128 Q314 132 316 196 Z"/>
-    <path d="M182 194 Q256 206 330 194 Q332 204 324 208 Q256 218 188 208 Q180 204 182 194Z"/>
+
+  <!-- the far edge: shattered trees and a broken wall -->
+  <g fill="#211f18" filter="url(#rough)">
+    <path d="M0 344 Q60 336 120 340 Q190 346 250 338 Q330 330 400 338 Q460 344 512 336 L512 420 L0 420Z"/>
+    <path d="M58 342 l2 -52 l-6 -10 l9 6 l3 -18 l2 22 l7 -6 l-6 16 l1 42Z"/>
+    <path d="M104 342 l1 -30 l-8 -8 l9 3 l2 -10 l2 14 l-1 31Z"/>
+    <path d="M150 342 l3 -64 l-4 -12 l7 8 l2 -6 l1 12 l5 -4 l-5 14 l0 52Z"/>
+    <path d="M356 336 l2 -40 l-7 -9 l9 4 l3 -14 l1 20 l-2 39Z"/>
+    <path d="M452 340 l1 -58 l-5 -6 l7 2 l2 -12 l2 16 l6 -2 l-7 10 l0 50Z"/>
+    <path d="M196 340 h26 v-12 l4 -6 l3 8 v10 h8 v-18 l5 -4 v24Z"/>
   </g>
-  <path d="M214 170 Q226 142 256 138" stroke="#3a3a30" stroke-width="5" fill="none" stroke-linecap="round" opacity=".8"/>
+
+  <!-- the mud: a churned ridge and crater lips -->
+  <path d="M0 384 Q52 364 118 374 Q170 382 214 372 Q262 362 312 374 Q372 388 430 372 Q478 362 512 370 L512 512 L0 512Z" fill="url(#mud)" filter="url(#rough)"/>
+  <ellipse cx="150" cy="452" rx="58" ry="6" fill="#9a7448" opacity=".45"/><ellipse cx="150" cy="452" rx="40" ry="3" fill="#c49060" opacity=".35"/>
+  <ellipse cx="380" cy="430" rx="34" ry="4" fill="#9a7448" opacity=".3"/>
+  <path d="M30 430 Q90 412 150 428" stroke="#4a4030" stroke-width="3" fill="none" opacity=".7"/>
+  <path d="M330 440 Q400 418 470 436" stroke="#4a4030" stroke-width="3" fill="none" opacity=".7"/>
+  <path d="M160 396 Q220 386 262 392" stroke="#57492f" stroke-width="2" fill="none" opacity=".6"/>
+  <ellipse cx="96" cy="470" rx="70" ry="14" fill="#14120e" opacity=".7"/>
+  <ellipse cx="420" cy="482" rx="80" ry="12" fill="#14120e" opacity=".7"/>
+
+  <!-- screw pickets and concertina wire -->
+  <g stroke="#15140f" stroke-linecap="round" fill="none">
+    <path d="M44 412 L40 340" stroke-width="5"/><path d="M40 344 q-6 -2 -8 2" stroke-width="3"/>
+    <path d="M140 396 L144 330" stroke-width="5"/><path d="M144 334 q6 -3 8 1" stroke-width="3"/>
+    <path d="M378 396 L374 326" stroke-width="5"/>
+    <path d="M474 394 L480 332" stroke-width="5"/><path d="M480 336 q5 -3 8 1" stroke-width="3"/>
+    <g stroke-width="1.8" opacity=".95">
+      <path d="M30 360 c8 -20 24 -20 26 4 c2 22 18 20 24 -2 c6 -22 22 -20 24 2 c2 22 18 22 24 0 c4 -18 14 -16 18 -6"/>
+      <path d="M34 384 c8 -16 22 -16 24 4 c2 18 16 16 22 -2 c6 -18 20 -16 22 2 c2 18 16 18 22 0"/>
+      <path d="M366 354 c8 -20 24 -20 26 4 c2 22 18 20 24 -2 c6 -22 22 -20 24 2 c2 22 18 22 24 0 c4 -16 14 -14 20 -4"/>
+      <path d="M370 378 c8 -16 22 -16 24 4 c2 18 16 16 22 -2 c6 -18 20 -16 22 2 c2 18 16 18 22 0"/>
+      <path d="M44 346 L144 336" stroke-width="1.4"/><path d="M378 334 L480 340" stroke-width="1.4"/>
+    </g>
+    <g stroke-width="1.6">
+      <path d="M62 342 l4 6 M66 342 l-4 6 M96 338 l4 6 M100 338 l-4 6 M124 337 l4 6 M128 337 l-4 6"/>
+      <path d="M400 335 l4 6 M404 335 l-4 6 M432 337 l4 6 M436 337 l-4 6 M460 339 l4 6 M464 339 l-4 6"/>
+    </g>
+  </g>
+
+  <!-- the rifle, upside down, bayonet in the mud; slightly off true -->
+  <g transform="rotate(3 256 300) translate(256 300) scale(1.22) translate(-256 -300)">
+    <!-- sling hanging loose -->
+    <path d="M247 214 C214 250 214 318 248 350" stroke="#3b3322" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M247 214 C216 250 216 318 248 350" stroke="#5b4d33" stroke-width="1.5" fill="none" opacity=".7"/>
+    <!-- bayonet: half in the ground -->
+    <path d="M252 384 L256 414 L260 384Z" fill="#6c6f6a"/><path d="M256 384 L256 412" stroke="#9a9c96" stroke-width="1"/>
+    <rect x="249" y="378" width="14" height="7" rx="1" fill="#262624"/>
+    <!-- barrel and handguard -->
+    <rect x="252" y="292" width="8" height="90" fill="url(#steel)"/>
+    <path d="M246 290 h20 l-2 72 h-16Z" fill="url(#wood)"/>
+    <path d="M250 300 l1 54 M262 302 l-1 50" stroke="#2a1b0e" stroke-width="1" opacity=".7"/>
+    <rect x="245" y="318" width="22" height="5" fill="#2b2b28"/><rect x="246" y="348" width="20" height="4" fill="#2b2b28"/>
+    <!-- receiver, bolt, magazine, trigger guard -->
+    <rect x="246" y="262" width="20" height="30" fill="#2e2f2c"/>
+    <path d="M266 270 h10 q5 0 5 5 q0 5 -5 5 h-10Z" fill="#3a3b38"/><circle cx="279" cy="275" r="4.5" fill="#4d4f4b"/>
+    <path d="M246 268 h-14 v20 h14Z" fill="#262725"/>
+    <path d="M246 254 q-12 4 -12 12 q0 6 12 6" stroke="#2a2b28" stroke-width="3" fill="none"/>
+    <!-- stock: wrist, comb, butt; grain -->
+    <path d="M247 262 L244 212 Q242 186 238 176 L274 176 Q270 188 268 212 L265 262Z" fill="url(#wood)"/>
+    <path d="M250 254 Q248 224 246 196 M258 256 Q258 226 258 192 M263 250 Q265 222 266 196" stroke="#2a1a0c" stroke-width="1" fill="none" opacity=".6"/>
+    <path d="M252 232 q4 -6 8 0" stroke="#2a1a0c" stroke-width="1" fill="none" opacity=".6"/>
+    <rect x="237" y="172" width="38" height="6" rx="1" fill="#2c2c29"/>
+    <circle cx="247" cy="214" r="2.6" fill="#4a4a46"/><circle cx="248" cy="350" r="2.6" fill="#4a4a46"/>
+  </g>
+
+  <path d="M206 446 Q228 420 256 418 Q286 418 310 446 Q258 456 206 446Z" fill="#1f1b15" filter="url(#rough)"/>
+  <path d="M218 438 Q256 422 298 438" stroke="#4d4231" stroke-width="2" fill="none" opacity=".7"/>
+  <path d="M236 430 l6 -4 M270 428 l7 3 M252 425 l3 -3" stroke="#3b3226" stroke-width="2" opacity=".8"/>
+  <!-- the helmet on the butt, tipped a little; dented, scratched, strap hanging -->
+  <g transform="rotate(-7 258 170)">
+    <!-- chin strap -->
+    <path d="M196 184 C198 214 214 238 236 244 C246 246 250 240 248 232" stroke="#3d3424" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M320 184 C318 206 312 222 304 232" stroke="#3d3424" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <rect x="298" y="228" width="12" height="9" rx="2" fill="none" stroke="#7a7058" stroke-width="2"/>
+    <!-- dome -->
+    <path d="M184 186 C186 128 216 104 258 102 C302 104 332 130 334 188 Z" fill="url(#dome)"/>
+    <path d="M184 186 C186 128 216 104 258 102 C302 104 332 130 334 188 Z" fill="url(#domeV)"/>
+    <g clip-path="url(#domeClip)">
+      <!-- light on the shoulder of the dome -->
+      <path d="M206 158 C210 128 232 114 256 112" stroke="#a7ad92" stroke-width="7" fill="none" stroke-linecap="round" opacity=".35"/>
+      <path d="M214 150 C220 130 236 120 252 118" stroke="#d6dac4" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".45"/>
+      <!-- dents: a dark lip and a light lip -->
+      <path d="M282 132 q12 -2 18 10" stroke="#1d2017" stroke-width="3" fill="none"/><path d="M283 136 q10 0 15 9" stroke="#7d846a" stroke-width="1.5" fill="none"/>
+      <path d="M226 168 q8 -6 16 0" stroke="#1d2017" stroke-width="2.5" fill="none"/><path d="M227 171 q7 -4 14 0" stroke="#7d846a" stroke-width="1.2" fill="none"/>
+      <!-- scratches -->
+      <g stroke="#9aa088" stroke-width=".9" opacity=".55">
+        <path d="M240 140 l14 -6 M300 160 l10 4 M262 154 l7 9 M218 176 l12 -3 M276 118 l9 2 M310 146 l6 -8"/>
+      </g>
+      <!-- a bullet's graze, the paint gone -->
+      <path d="M292 168 l20 -12" stroke="#8d8f86" stroke-width="3.5" stroke-linecap="round"/><path d="M292 168 l20 -12" stroke="#c9cbc2" stroke-width="1" stroke-linecap="round"/>
+      <!-- chipped paint, rust -->
+      <circle cx="248" cy="132" r="2" fill="#6b4a2a" opacity=".8"/><circle cx="318" cy="176" r="2.5" fill="#6b4a2a" opacity=".7"/><circle cx="204" cy="176" r="1.8" fill="#6b4a2a" opacity=".7"/>
+    </g>
+    <!-- the rim, with its edge catching the light -->
+    <path d="M172 186 Q258 200 346 186 Q350 194 342 200 Q258 214 176 200 Q168 194 172 186Z" fill="#2c3124"/>
+    <path d="M174 187 Q258 200 344 187" stroke="#8c937a" stroke-width="1.6" fill="none" opacity=".8"/>
+    <path d="M178 199 Q258 212 340 199" stroke="#14160f" stroke-width="2" fill="none"/>
+    <circle cx="200" cy="192" r="2.2" fill="#6f7560"/><circle cx="316" cy="192" r="2.2" fill="#6f7560"/>
+    <!-- ink outline -->
+    <path d="M184 186 C186 128 216 104 258 102 C302 104 332 130 334 188" stroke="#11130d" stroke-width="2.5" fill="none"/>
+  </g>
+
+  <!-- a poppy at the foot of the rifle -->
+  <g transform="translate(296 406) rotate(-10)">
+    <path d="M0 0 C-2 -16 2 -30 -2 -44" stroke="#3c4a26" stroke-width="2.2" fill="none"/>
+    <path d="M-1 -18 q-14 -6 -18 -16 q12 2 18 12Z" fill="#46562c"/>
+    <path d="M1 -10 q12 -2 16 -12 q-12 0 -16 10Z" fill="#3c4a26"/>
+    <g transform="translate(-2 -50)">
+      <path d="M0 0 C-16 -2 -20 -16 -10 -22 C-4 -26 0 -20 0 -14Z" fill="#a8281c"/>
+      <path d="M0 0 C16 -2 20 -16 10 -22 C4 -26 0 -20 0 -14Z" fill="#b8301f"/>
+      <path d="M0 2 C-20 4 -22 -10 -14 -12 C-8 -14 -2 -8 0 -4Z" fill="#c9392a"/>
+      <path d="M0 2 C20 4 22 -10 14 -12 C8 -14 2 -8 0 -4Z" fill="#d8452f"/>
+      <path d="M-6 -12 q6 -6 12 0" stroke="#f07a5e" stroke-width="1.2" fill="none" opacity=".7"/>
+      <circle cx="0" cy="-6" r="4.2" fill="#1a1512"/>
+      <g stroke="#1a1512" stroke-width="1"><path d="M0 -6 l-6 -3 M0 -6 l6 -3 M0 -6 l-5 3 M0 -6 l5 3"/></g>
+    </g>
+  </g>
+
+  <!-- paper grain over everything, and the dark edge -->
+  <rect width="512" height="512" filter="url(#grain)" opacity=".55" style="mix-blend-mode:overlay"/>
+  <rect width="512" height="512" fill="url(#vig)"/>
 </svg>

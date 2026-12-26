@@ -5,7 +5,7 @@
 const G=NMLG,P=G.P;const cl=(v,a,b)=>v<a?a:v>b?b:v;
 let low=0,still=0,pend=false;
 function busy(){const s=P.state;return(P.ads||0)>.04||G.mouse.r||(G.time-(P.lastShot||-9))<2.2||s==='reload'||s==='cycle'||s==='switch'||s==='throw'||s==='swing'||s==='lock'||s==='draw'||s==='aim'||
-  P.slot||P.unarmed||P.swim||P.ride||P.seatV||P.stance===2||(P.prone||0)>.3||!P.alive||(G.fpAnim&&G.fpAnim.busy&&G.fpAnim.busy())}
+  (G.vr&&G.vr.on&&G.vr.on())||P.slot||P.unarmed||P.swim||P.ride||P.seatV||P.stance===2||(P.prone||0)>.3||!P.alive||(G.fpAnim&&G.fpAnim.busy&&G.fpAnim.busy())}
 const moving=()=>Math.hypot(P.vx||0,P.vz||0)>.55||P.sprint||P.y>(P.ground||P.y)+.1;
 const _up=G.updatePlayer;G.updatePlayer=function(dt){const M=G.mouse;let held=null;
   if(dt>.0005&&low>.15&&(M.l||M.pressed)&&!P.slot&&P.alive&&!P.ride){pend=true;held=M.l;M.l=false;M.pressed=false}

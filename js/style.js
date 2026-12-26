@@ -12,7 +12,7 @@ const DEV=G.device={quest:/OculusBrowser|Quest|Meta Quest/i.test(ua),mobile:/And
 try{if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{DEV.xr=!!ok;DEV.checked=true;G.onDevice&&G.onDevice(DEV)}).catch(()=>{DEV.checked=true});else DEV.checked=true}catch(e){DEV.checked=true}
 // the first time on a headset: graphics to suit it
 function questInit(){try{if(DEV.quest&&G.set&&!G.set.questInit){G.set.questInit=1;G.set.q='low';localStorage.setItem('nml-settings',JSON.stringify(G.set))}}catch(e){}}
-G.charLook=()=>{const s=(G.set&&G.set.look)||'auto';return s==='auto'?(DEV.quest?'blocky':'real'):s};
+G.charLook=()=>{const s=(G.set&&G.set.look)||'auto';return s==='auto'?'blocky':s};
 
 /* ---------------- the blocky look ---------------- */
 const FLAT=new Map();
