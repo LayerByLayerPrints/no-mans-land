@@ -84,10 +84,10 @@ function tick(rig,xc,ctl){if(!M)return;const now=performance.now(),dt=Math.min(.
   if(tr&&!M.trig&&hov&&!M.busy)act(hov);M.trig=tr;
   fxTick(dt)}
 // after a battle in VR: back to the trench and the menu, not out of the headset
-G.vrBattleOver=async function(){if(G.vrMenu||(M&&M.busy))return;if(M){M.busy=true;M.page='loading';M.msg='Back to the line';M.sub='';M.prog=.5;draw()}try{G.vrMenu=true;await NML.toMenu();open()}catch(e){console.error(e);G.vr.end()}finally{if(M)M.busy=false}};
+G._vrBattleOverOld=async function(){if(G.vrMenu||(M&&M.busy))return;if(M){M.busy=true;M.page='loading';M.msg='Back to the line';M.sub='';M.prog=.5;draw()}try{G.vrMenu=true;await NML.toMenu();open()}catch(e){console.error(e);G.vr.end()}finally{if(M)M.busy=false}};
 // in VR the ride up to the front is skipped: you arrive in the line
 const _rd=G.render;G.render=function(){try{if(G.vr&&G.vr.on()&&NML.state()==='intro'&&G.skipIntro)G.skipIntro()}catch(e){}return _rd.apply(this,arguments)};
 // on the title screen of a headset: a button straight into VR
-setInterval(()=>{try{const D=G.device||{},ti=document.getElementById('title');if(!D.xr||!ti||document.getElementById('tvr'))return;const b=document.createElement('button');b.id='tvr';b.type='button';b.textContent='Play in VR';b.style.cssText="font:400 26px/1 'Bebas Neue',sans-serif;letter-spacing:.08em;padding:14px 40px;margin-left:12px;background:#e8e2d0;color:#1a1a18;border:0;border-radius:4px;cursor:pointer";b.onclick=()=>{ti.classList.remove('on');try{AU.init()}catch(e){}G.vr.start()};const go=document.getElementById('tgo');go&&go.after(b)}catch(e){}},600);
+setInterval(()=>{try{const D=G.device||{},ti=document.getElementById('title');if(!D.xr||!ti||document.getElementById('tvr'))return;const b=document.createElement('button');b.id='tvr';b.type='button';b.textContent='Play in VR';b.style.cssText="font:400 26px/1 'Bebas Neue',sans-serif;letter-spacing:.08em;padding:14px 40px;margin-left:12px;background:#e8e2d0;color:#1a1a18;border:0;border-radius:4px;cursor:pointer";b.onclick=()=>{G.vrWant=1;const go=document.getElementById('tgo');if(go)go.click();else ti.classList.remove('on');G.banner&&G.banner('Playing in VR','Choose your war here, the same as on a computer. The headset turns on when you deploy.')};const go=document.getElementById('tgo');go&&go.after(b)}catch(e){}},600);
 G.vrMenuOpen=open;G.vrMenuClose=()=>close(false);G.vrMenuTick=tick;G.vrM=()=>M;
 })();

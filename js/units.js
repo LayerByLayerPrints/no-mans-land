@@ -872,6 +872,18 @@ G.flankTick=function(dt,fill){const B=G.battle;if(!B.wave||!fill)return;   // no
 
 /* ---------------- per-frame unit update ---------------- */
 G.animUnit=(u,dt)=>animate(u,dt);
+/* ---------------- common sense under fire ----------------
+   What a man does whatever his orders: shot at in the open, he gets low and makes for the nearest thing that stops a bullet;
+   he doesn't stand up to fire at an enemy he can't see, and he doesn't stare at a target far beyond his rifle's reach. */
+const NOSENSE={charge:1,rout:1,form:1,archer:1,trench:1,act:1,seat:1,rush:1};
+function prudence(u,dt){const ai=u.ai;if(G.war.era<4||NOSENSE[ai.style]||u.seat||u.thT>=0||(u.medic&&ai.treat)||u.lo.melee)return;
+  ai.prT=(ai.prT||rand(0,1))-dt;const p=tpos(u);
+  // being shot at with nothing in front of him: down, then to cover nearby
+  if(!ai.cover&&ai.supp>.3&&p&&ai.prT<=0){ai.prT=rand(.7,1.4);const moving=ai.phase==='move'||ai.goal&&ai.style!=='hold';
+    const c=findCover(u,p,3,Math.max(8,ai.td+2),false,moving?9:13);if(c){takeCover(u,c);if(ai.style==='skirm'){ai.phase='move';ai.goal={x:c.x,z:c.z}}else if(ai.style==='team'){ai.arrived=false}else if(ai.style==='hold'||ai.style==='free'){ai.post={x:c.x,z:c.z};ai.atPost=false}}
+    else if(!moving&&u.tmv<.3&&ai.supp>.75&&!ai.vis)u.st=Math.max(u.st|0,1)}
+  // no point aiming at a man you can't see a long way off
+  if(ai.tgt&&!ai.vis&&ai.td>(u.w==='smg'||u.w==='pistol'?160:420)&&G.time-Math.max(ai.seenT||-99,ai.heard||-99)>6){ai.tgt=null;ai.td=1e9}}
 G.updateUnits=function(dt){if(G.rag)G.rag.update(dt);G.medicCheck(dt);
   {const P=G.P,horse=P.ride&&P.ride.type==='horse';G._ftT=(G._ftT||0)-dt;if(P.alive&&!P.off&&G._ftT<=0&&P.moving&&(P.sprint||(horse&&P.ride.obj.spd>3))){G._ftT=.6;noise(P.x,P.z,0,G.PT,horse?42:15)}}
   G.dt=dt;updDrops(dt);
@@ -879,7 +891,7 @@ G.updateUnits=function(dt){if(G.rag)G.rag.update(dt);G.medicCheck(dt);
     if(u.alive){const ai=u.ai;ai.pt-=dt;ai.cd-=dt;ai.supp=Math.max(0,ai.supp-dt*.25);
       if(ai.delay>0){ai.delay-=dt;u.tmv=0}
       else{if(ai.pt<=0){ai.pt=rand(.35,.7);perceive(u)}
-        u.tmv=0;if(!react(u,dt)&&!mindTick(u,dt)&&!(u.medic&&medicTick(u,dt)))(BR[ai.style]||BR.hold)(u);
+        u.tmv=0;if(!react(u,dt)&&!mindTick(u,dt)&&!(u.medic&&medicTick(u,dt)))(BR[ai.style]||BR.hold)(u);if(!G.noPrudence)try{prudence(u,dt)}catch(e){}
         if(!u.medic&&u.hp0&&u.hp<u.hp0*.5&&Math.random()<dt*.12&&AU.shout&&G.war.era>=3)AU.shout(u.x,u.y+1.4,u.z);
         if(ai.aerr)ai.aerr*=Math.exp(-dt*(u.mv>.5?.6:1.5));if(ai.rec)ai.rec=Math.max(0,ai.rec-dt*.06);
         if(u.relT>=0&&u.st===0&&u.tmv<.5&&ai.tgt&&G.war.era>=4&&!ai.cover)u.st=1;

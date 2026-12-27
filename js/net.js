@@ -66,7 +66,7 @@ function tickRemotes(dt){if(!wr)return;const seen=new Set();
 let last=performance.now();
 function loop(){requestAnimationFrame(loop);const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;if(!room)return;
   try{lobbyPresence();
-    if(inBattle()&&G.war){if(!wr||war!==G.war)enter();else{sendT-=dt;if(sendT<=0){sendT=.08;wr.presence(myState()).catch(()=>{})}tickRemotes(dt)}}
+    if(inBattle()&&G.war){if(!wr||war!==G.war)enter();else{sendT-=dt;if(sendT<=0){sendT=.08;const ms=myState();ms.vt=G.voice&&G.voice.talking()?1:0;wr.presence(ms).catch(()=>{})}tickRemotes(dt)}}
     else if(wr&&!joining)leave();
     show()}catch(e){console.error(e)}}
 
@@ -78,12 +78,15 @@ function wsRoom(){if(!('WebSocket' in window)||location.protocol==='file:')retur
     peers:()=>peers,onPeers(f){hs.push(f);setTimeout(()=>f({peers,joined:peers,left:[],updated:[]}),0);return()=>{hs=hs.filter(h=>h!==f)}},
     _emit(ch){for(const h of hs)try{h(Object.assign({peers},ch))}catch(e){}},
     presence:async d=>{r._mine=Object.assign(r._mine||{},d);if(open)ws.send(JSON.stringify({t:'presence',room:name,data:d}))},
-    leave:async()=>{R.delete(name);if(open)ws.send(JSON.stringify({t:'leave',room:name}))},connected:()=>open};R.set(name,r);return r}
+    leave:async()=>{R.delete(name);if(open)ws.send(JSON.stringify({t:'leave',room:name}))},connected:()=>open,
+    // voice chat: a short message to one player in the room (the setup of a direct voice link between the two browsers)
+    me:()=>me,signal(to,data){if(open)ws.send(JSON.stringify({t:'sig',room:name,to,data}))},_sh:[],onSignal(f){r._sh.push(f)}};R.set(name,r);return r}
   const lobby=mk('lobby');
   function connect(){try{ws=new WebSocket(url)}catch(e){return}
     ws.onopen=()=>{open=true;retry=1000;for(const [n,r] of R){if(n!=='lobby')ws.send(JSON.stringify({t:'join',room:n}));if(r._mine)ws.send(JSON.stringify({t:'presence',room:n,data:r._mine}))}};
     ws.onclose=()=>{open=false;setTimeout(connect,retry);retry=Math.min(15000,retry*2)};ws.onerror=()=>{};
     ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}const r=R.get(m.room);if(!r)return;const cur=r.peers().slice();
+      if(m.t==='sig'){for(const f of r._sh)try{f(m.from,m.data)}catch(x){}return}
       if(m.t==='peers'){me=m.me;const list=r._set(m.peers);r._emit({joined:list,left:[],updated:[]})}
       else if(m.t==='joined'){const list=r._set([...cur,{peer:m.peer,presence:m.presence}]);r._emit({joined:list.filter(p=>p.peer===m.peer),left:[],updated:[]})}
       else if(m.t==='left'){const gone=cur.filter(p=>p.peer===m.peer);r._set(cur.filter(p=>p.peer!==m.peer));r._emit({joined:[],left:gone,updated:[]})}
@@ -91,6 +94,7 @@ function wsRoom(){if(!('WebSocket' in window)||location.protocol==='file:')retur
   connect();
   lobby.join=async name=>{if(R.has(name))return R.get(name);const r=mk(name);if(open)ws.send(JSON.stringify({t:'join',room:name}));return r};
   return lobby}
+G.net={room:()=>wr,remotes:()=>remotes};
 G.netUse=r=>{room=r;room.onPeers(onLobby,()=>{});requestAnimationFrame(loop)};
 (async()=>{try{if(!window.claude||!claude.use){const r=wsRoom();if(r)G.netUse(r);return}room=await claude.use('room');if(!room)return;room.onPeers(onLobby,()=>{room=null;show()});requestAnimationFrame(loop)}catch(e){room=null}})();
 })();

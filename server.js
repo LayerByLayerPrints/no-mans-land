@@ -1,6 +1,7 @@
 // No Man's Land — serves the game and relays multiplayer between players in the same war.
 // Every player joins the "lobby" room; picking a war joins that war's room too. The server only
-// passes each player's latest state (position, stance, shots) to the others in the same room.
+// passes each player's latest state (position, stance, shots) to the others in the same room, and relays the
+// short setup messages two players' browsers swap to open a direct voice-chat link (the voices themselves go browser to browser).
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -59,6 +60,11 @@ wss.on('connection', ws => {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'join' && typeof m.room === 'string') join(c, m.room);
     else if (m.t === 'leave' && typeof m.room === 'string' && m.room !== 'lobby') leave(c, m.room);
+    else if (m.t === 'sig' && typeof m.room === 'string' && m.room !== 'lobby' && c.rooms.has(m.room) && typeof m.to === 'string' && m.data && typeof m.data === 'object') {
+      // voice chat setup between two players in the same war: passed on to that one player, nothing kept
+      const to = members(m.room).get(m.to);
+      if (to && to !== c) send(to.ws, { t: 'sig', room: m.room, from: c.id, data: m.data });
+    }
     else if (m.t === 'presence' && typeof m.room === 'string' && c.rooms.has(m.room) && m.data && typeof m.data === 'object' && !Array.isArray(m.data)) {
       const merged = Object.assign({}, c.pres[m.room], m.data);
       for (const k of Object.keys(merged)) if (merged[k] === null) delete merged[k];

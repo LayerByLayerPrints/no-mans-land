@@ -113,7 +113,7 @@ function strikes(dt){hitCD-=dt;if(hitCD>0||!G.units)return;const gp=G.pgunP();if
   const bay=P.melee&&P.melee.type==='bayonet'&&gp.kitSpec&&gp.kitSpec.bay;if(tryHit(tip,R_.v.length(),bay?P.melee.dmg:40,'r'))return;if(!L.held)tryHit(L.p,L.v.length(),22,'l')}
 // two hands on the rifle: it points along both
 const _aim=new V3();
-function aimDir(V){if(!on()||R||CY&&CY.s!=='go')return;const L=HS.l,gp=G.pgunP&&G.pgunP();if(!L.grip||L.held||!gp||!gp.muzzle||!gp.grip)return;
+function aimDir(V){if(!on()||R||CY&&CY.s!=='go'||G.fpAnim&&G.fpAnim.busy&&G.fpAnim.busy()||P.state==='reload')return;const L=HS.l,gp=G.pgunP&&G.pgunP();if(!L.grip||L.held||!gp||!gp.muzzle||!gp.grip)return;
   const a=wp(gp.grip),m=wp(gp.muzzle),ax=m.clone().sub(a),len=ax.length();if(len<.2)return;ax.divideScalar(len);const rel=L.p.clone().sub(a),t=rel.dot(ax);if(t<.18||t>len+.05)return;if(rel.addScaledVector(ax,-t).length()>.11)return;
   const want=L.p.clone().sub(HS.r.p);if(want.lengthSq()<.01)return;want.normalize();V.add(want.sub(ax)).normalize();return true}
 
@@ -176,14 +176,115 @@ function hands(dt){for(const h of['l','r']){const H=HS[h],g=grip(h);if(!g)contin
     H.mesh.visible=!(h==='r'&&!G.fpHide&&!P.unarmed)}}
 function physics(dt){for(let i=drops.length-1;i>=0;i--){const d=drops[i];d.t+=dt;if(d.t>8){d.o.parent&&d.o.parent.remove(d.o);drops.splice(i,1);continue}const gy=G.H(d.o.position.x,d.o.position.z)+.02;
   if(d.o.position.y>gy){d.v.y-=9.8*dt;d.o.position.addScaledVector(d.v,dt);d.o.rotation.x+=dt*3;if(d.o.position.y<=gy){d.o.position.y=gy;d.v.set(0,0,0);AU.mech&&AU.mech('rustle')}}}}
+// VR plays like the game on the screen: the game's own arms and animations do the reloads, the bolt, grenades, dressings,
+// blows and camp jobs. What stays from here is the drill panel (the timing bar you can't see otherwise) and two-handed aim.
+const GAME=true;
+/* working the bolt by hand, shown step by step: the bolt glows yellow, a yellow arrow shows which way it goes, and a card
+   says what to do. Grab it with the left grip, pull it back, push it forward. Or press A and your soldier does it for you. */
+let GD=null,boltBase=null,aWas=false,toldBolt=false;
+function guideMake(){if(GD)return GD;const Y=new THREE.MeshBasicMaterial({color:0xffd23a,transparent:true,opacity:.6,depthTest:false,toneMapped:false});
+  const glow=new THREE.Mesh(new THREE.SphereGeometry(.03,14,10),Y);glow.renderOrder=30;
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.05,.004,6,28),Y.clone());ring.renderOrder=30;
+  const arrow=new THREE.Group();const sh=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,.12,8),Y.clone()),hd=new THREE.Mesh(new THREE.ConeGeometry(.018,.04,10),Y.clone());sh.position.y=.06;hd.position.y=.14;arrow.add(sh,hd);arrow.children.forEach(m=>m.renderOrder=30);
+  const c=document.createElement('canvas');c.width=720;c.height=300;const t=new THREE.CanvasTexture(c);const card=new THREE.Mesh(new THREE.PlaneGeometry(.3,.125),new THREE.MeshBasicMaterial({map:t,transparent:true,depthTest:false,toneMapped:false}));card.renderOrder=31;card.userData={c,t,k:''};
+  GD={glow,ring,arrow,card};return GD}
+function guideCard(step,title,line,hdr,foot){hdr=hdr||'WORK THE BOLT';foot=foot||'or press A: your soldier works it for you';const C=GD.card.userData,k=hdr+step+title+line;if(C.k===k)return;C.k=k;const x=C.c.getContext('2d');if(!x)return;x.clearRect(0,0,720,300);
+  x.fillStyle='rgba(16,16,12,.86)';x.fillRect(0,0,720,300);x.strokeStyle='#ffd23a';x.lineWidth=6;x.strokeRect(3,3,714,294);
+  x.fillStyle='#ffd23a';x.font='bold 30px system-ui,sans-serif';x.fillText(hdr+'  '+step,24,48);x.fillStyle='#fff';x.font='bold 40px system-ui,sans-serif';x.fillText(title,24,108);
+  x.font='28px system-ui,sans-serif';x.fillStyle='#e8e2d0';wrap(x,line,24,156,672,34);x.fillStyle='#bfb8a4';x.font='italic 24px system-ui,sans-serif';x.fillText(foot,24,280);C.t.needsUpdate=true}
+function guideHide(){if(!GD)return;for(const k of['glow','ring','arrow','card'])GD[k].parent&&GD[k].parent.remove(GD[k])}
+function boltMove(d){const gp=G.pgunP&&G.pgunP();if(!gp||!gp.bolt||!gp.bolt.parent)return;if(!boltBase)boltBase=gp.bolt.position.clone();
+  const par=gp.bolt.parent;par.updateMatrixWorld(true);const w=wp(gp.bolt),b=gunBack();const lp=par.worldToLocal(w.clone().addScaledVector(b,1)),l0=par.worldToLocal(w.clone()),ax=lp.sub(l0).normalize();
+  gp.bolt.position.copy(boltBase).addScaledVector(ax,Math.max(0,Math.min(.075,d))/(par.getWorldScale(new V3()).x||1))}
+function guided(dt){const w=G.weap&&G.weap(),pa=pad('r'),a=!!(pa&&pa.buttons[4]&&pa.buttons[4].pressed),aE=a&&!aWas;aWas=a;const L=HS.l;
+  if(!w||w.type!=='bolt'||P.state!=='cycle'||!P.alive){if(CY){CY=null;const gp=G.pgunP&&G.pgunP();if(gp&&gp.bolt&&boltBase)gp.bolt.position.copy(boltBase);boltBase=null}if(!R)guideHide();return}
+  if(!CY){CY={s:'back',d:0};if(!toldBolt){toldBolt=true;say('Bolt-action: after each shot, work the bolt yourself (follow the yellow), or press A.')}}
+  if(CY.s==='auto'||CY.s==='go'){guideHide();return}
+  if(aE){CY.s='auto';L.wk=null;const gp=G.pgunP();if(gp&&gp.bolt&&boltBase)gp.bolt.position.copy(boltBase);boltBase=null;return}   // the game's own animation carries on
+  P.st=Math.min(P.st,.02);
+  const gd=guideMake(),pt=boltPt();if(!pt)return;const back=gunBack(),fwd=back.clone().negate(),t=G.time||0;
+  for(const k of['glow','ring','arrow','card'])if(gd[k].parent!==G.scene)G.scene.add(gd[k]);
+  const held=!!L.wk,near=L.p.distanceTo(pt)<.13,pulse=.45+.35*Math.sin(t*8);
+  gd.glow.position.copy(pt);gd.glow.material.opacity=held?.25:pulse;gd.glow.scale.setScalar(near&&!held?1.4:1);
+  gd.ring.position.copy(pt);gd.ring.lookAt(head);gd.ring.material.opacity=held?0:pulse*.8;
+  const dir=CY.s==='back'?back:fwd,slide=((t*1.6)%1)*.05;gd.arrow.position.copy(pt).addScaledVector(dir,.03+slide).add(_v.set(0,.05,0));gd.arrow.quaternion.setFromUnitVectors(new V3(0,1,0),dir);
+  gd.card.position.copy(pt).add(new V3(0,.2,0)).addScaledVector(fw,-.05);gd.card.lookAt(head);
+  if(CY.s==='back'){guideCard('1 / 2',held?'Pull it BACK':'Grab the yellow bolt',held?'Keep the left grip squeezed and draw the bolt straight back toward you, along the arrow.':'Reach your LEFT hand to the glowing bolt handle and squeeze the grip button.');
+    if(held)boltMove(_v.copy(L.p).sub(L.wk.o).dot(back));
+    if(work(L,back,.045)){CY.s='fwd';AU.mech&&AU.mech('cock');buzz('l',.6,30);boltMove(.075)}}
+  else if(CY.s==='fwd'){guideCard('2 / 2','Push it FORWARD',held?'Push the bolt forward and home: that chambers the next round.':'Squeeze the left grip on the bolt again and push it forward, along the arrow.');
+    if(held)boltMove(.075-Math.max(0,_v.copy(L.p).sub(L.wk.o).dot(fwd)));
+    if(work(L,fwd,.035)){CY.s='go';P.st=.9;buzz('l',.8,40);AU.mech&&AU.mech('bolt');const gp=G.pgunP();if(gp&&gp.bolt&&boltBase)gp.bolt.position.copy(boltBase);boltBase=null;guideHide()}}}
+/* ---------------- hands-on, the way VR games do it ----------------
+   Your hands are your hands: the left one is always there and grabs things, the right one holds the weapon. Pouches and
+   slots on your body glow yellow when a hand is close enough to take from them: magazines or clips at the front of the belt,
+   grenades on the chest, dressings at the left hip, your rifle over your right shoulder, the sidearm at your right hip.
+   Reloading is done by hand, one step at a time: the part to use glows yellow, an arrow shows the way, a card says what to
+   do. Tap A to start a reload; hold A and your soldier does it for you, animated, as on the screen. */
+let autoReq=false,aT=-1,aDown=false,SL=null,climb=null,toldSlots=false;
+G.vrAnimMode=()=>{if(!on())return true;const F=G.fpAnim&&G.fpAnim.busy&&G.fpAnim.busy();return!!(F||P.state==='reload'&&!R||P.state==='switch'||P.state==='throw'||P.bandT>0||P.state==='cycle'&&CY&&CY.s==='auto'||P.ride)};
+function slotPt(k){const p=head.clone();if(k==='belt')p.addScaledVector(fw,.17).addScaledVector(rt,-.06).y-=.6;else if(k==='chest')p.addScaledVector(fw,.16).addScaledVector(rt,-.1).y-=.3;
+  else if(k==='hip')p.addScaledVector(fw,.02).addScaledVector(rt,-.3).y-=.72;else if(k==='back')p.addScaledVector(fw,-.12).addScaledVector(rt,.2).y+=.02;else if(k==='side')p.addScaledVector(fw,.02).addScaledVector(rt,.3).y-=.72;return p}
+function slotMake(){if(SL)return SL;SL={};const mk=c=>{const m=new THREE.Mesh(new THREE.BoxGeometry(.09,.07,.05),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.45,depthTest:false,toneMapped:false}));m.renderOrder=29;return m};
+  for(const k of['belt','chest','hip','back','side'])SL[k]=mk(0xffd23a);return SL}
+function slots(){const S=slotMake(),L=HS.l,Rh=HS.r,t=G.time||0,w=G.weap&&G.weap();const use={
+   belt:L.p.distanceTo(slotPt('belt'))<.3&&(R&&R.stage==='fetch'),
+   chest:L.p.distanceTo(slotPt('chest'))<.3&&era()>=4&&P.gren>0&&!L.held,
+   hip:L.p.distanceTo(slotPt('hip'))<.3&&(P.band||0)>0&&(P.bleed>0||P.hp<100)&&!L.held,
+   back:Rh.p.distanceTo(slotPt('back'))<.3&&P.slot===1,
+   side:Rh.p.distanceTo(slotPt('side'))<.3&&P.slot===0&&G.hasSide!==false};
+  for(const k in S){const m=S[k];if(use[k]){if(m.parent!==G.scene)G.scene.add(m);m.position.copy(slotPt(k));m.lookAt(head);m.material.opacity=.3+.25*Math.sin(t*9);if(!toldSlots){toldSlots=true;say('Yellow glow: grab it with that hand\'s grip button')}}else if(m.parent)m.parent.remove(m)}
+  // the right hand reaching over the shoulder for the rifle, or down to the holster for the sidearm
+  if(Rh.gripE&&use.back){G.playerAction('slot0');buzz('r',.6,40)}else if(Rh.gripE&&use.side){G.playerAction('slot1');buzz('r',.6,40)}}
+function guideAt(pt,dir,step,title,line,hdr,held){const gd=guideMake(),t=G.time||0;for(const k of['glow','ring','card'])if(gd[k].parent!==G.scene)G.scene.add(gd[k]);
+  const pulse=.45+.35*Math.sin(t*8);gd.glow.position.copy(pt);gd.glow.material.opacity=held?.22:pulse;gd.ring.position.copy(pt);gd.ring.lookAt(head);gd.ring.material.opacity=held?0:pulse*.8;
+  if(dir){if(gd.arrow.parent!==G.scene)G.scene.add(gd.arrow);const sl=((t*1.6)%1)*.05;gd.arrow.position.copy(pt).addScaledVector(dir,.03+sl).add(_v.set(0,.05,0));gd.arrow.quaternion.setFromUnitVectors(new V3(0,1,0),dir)}else if(gd.arrow.parent)gd.arrow.parent.remove(gd.arrow);
+  gd.card.position.copy(pt).add(new V3(0,.2,0)).addScaledVector(fw,-.05);if(gd.card.position.distanceTo(head)<.35)gd.card.position.addScaledVector(fw,.2);gd.card.lookAt(head);guideCard(step,title,line,hdr,'hold A: your soldier does it for you')}
+// the reload, step by step
+const STEPS={mag:['fetch','seat','rack'],bolt:['open','fetch','seat','close'],musket:['fetch','seat','ram'],single:['fetch','seat'],clip:['fetch','seat']};
+function guideReload(){if(!R){return false}const gp=G.pgunP&&G.pgunP();if(!gp)return false;const L=HS.l,st=R.stage,list=STEPS[R.k]||[st],i=Math.max(0,list.indexOf(st)),n=R.rack===false&&R.k==='mag'?2:list.length,step=(i+1)+' / '+n;
+  const back=gunBack(),fwd=back.clone().negate(),down=new V3(0,-1,0),held=!!L.wk,nm={mag:'a fresh magazine',bolt:'a clip of rounds',musket:'a paper cartridge',single:'a round',clip:'a round'}[R.k];
+  if(st==='fetch')guideAt(slotPt('belt'),null,step,'Take '+nm,'Reach your LEFT hand down to the glowing pouch on your belt and squeeze the grip button.','RELOAD');
+  else if(st==='seat'){const lp=loadPt();if(!lp)return false;const dir=R.k==='mag'?(wp(gp.bolt||gp.eject)||lp.clone().add(new V3(0,1,0))).sub(lp).normalize():down;
+    guideAt(lp,dir,step,R.k==='mag'?'Push it into the gun':R.k==='musket'?'Into the muzzle':'Press it in',R.k==='mag'?'Bring the magazine to the glowing well under the gun and push it up into place.':R.k==='musket'?'Tear the cartridge, pour it in: bring it to the glowing muzzle.':'Bring it to the glowing opening on top of the gun and press it down.','RELOAD')}
+  else if(st==='rack'){const bp=boltPt();if(bp)guideAt(bp,back,step,held?'Pull it BACK':'Grab the charging handle',held?'Keep the grip squeezed and draw it straight back, then let go.':'Squeeze your LEFT grip on the glowing handle.','RELOAD',held)}
+  else if(st==='open'){const bp=boltPt();if(bp)guideAt(bp,back,step,held?'Pull it BACK':'Open the bolt',held?'Draw the bolt back as far as it goes.':'Squeeze your LEFT grip on the glowing bolt handle.','RELOAD',held)}
+  else if(st==='close'){const bp=boltPt();if(bp)guideAt(bp,fwd,step,'Push the bolt home','Grab the glowing bolt and push it forward to close it.','RELOAD',held)}
+  else if(st==='ram'){const mz=wp(gp.muzzle);if(mz)guideAt(mz,down,step,'Ram it down ('+(R.n||0)+' / 2)','Squeeze your LEFT grip at the glowing muzzle and push down hard, twice.','RELOAD')}
+  return true}
+// A: tap to start a reload by hand, hold for your soldier to do it
+function buttonA(dt){const pa=pad('r'),a=!!(pa&&pa.buttons[4]&&pa.buttons[4].pressed);if(G.drill&&G.drill.on()){aDown=a;return}if(P.state==='cycle'){aDown=a;aT=-1;return}
+  if(a&&!aDown)aT=0;else if(a&&aT>=0){aT+=dt;if(aT>.5){aT=-1;autoRel()}}else if(!a&&aDown&&aT>=0){aT=-1;if(!R&&P.state==='ready'&&kind())begin();else if(!R&&P.state==='ready')autoRel()}aDown=a}
+function autoRel(){if(R){const gp=G.pgunP();if(gp&&gp.mag)gp.mag.visible=true;if(HS.l.held)drop('l',true);R=null}guideHide();autoReq=true;G.playerAction('reload')}
+// climbing: grab the top of a wall, sandbags, a trench parapet or a vehicle with your free hand and pull yourself up and over
+function climbs(dt){const L=HS.l;if(L.held||R||CY&&CY.s!=='go'){climb=null;return}
+  if(!climb&&L.gripE){for(const c of(G.near?G.near(L.p.x,L.p.z,.3):[])){if(c.soft&&!c.hedge||c.hi||c.floor)continue;const top=c.y1,h=top-(P.y||0);if(h<.45||h>2.3)continue;
+      if(L.p.x>c.x0-.12&&L.p.x<c.x1+.12&&L.p.z>c.z0-.12&&L.p.z<c.z1+.12&&Math.abs(L.p.y-top)<.16){climb={c,o:L.p.clone(),top};buzz('l',.7,40);break}}}
+  if(climb){if(!L.grip){climb=null;return}const pull=climb.o.y-L.p.y;if(pull>Math.min(.35,(climb.top-(P.y||0))*.45)){const c=climb.c;climb=null;buzz('l',1,60);
+      // over it: onto the far side of the thing you climbed, where there is room
+      const cx=(c.x0+c.x1)/2,cz=(c.z0+c.z1)/2,dx=cx-P.x,dz=cz-P.z,d=Math.hypot(dx,dz)||1,w=Math.max(c.x1-c.x0,c.z1-c.z0)/2+.6;
+      for(const k of[w,w*.5,0]){const nx=cx+dx/d*k*(k?1:0),nz=cz+dz/d*k*(k?1:0);const onTop=!k;const ty=onTop?c.y1:G.H(nx,nz);if(!G.blocked(nx,nz,.3,true)||onTop){P.x=nx;P.z=nz;P.y=ty;if(P.vy!=null)P.vy=0;AU.mech&&AU.mech('rustle');break}}}}}
+// your free hand doesn't go through walls: it stops at the surface and buzzes
+function solid(){const L=HS.l;if(!L.mesh||!L.mesh.visible)return;const g=grip('l');if(!g)return;let hit=null;for(const c of(G.near?G.near(L.p.x,L.p.z,.15):[])){if(c.soft&&!c.hedge||c.hi)continue;if(L.p.x>c.x0&&L.p.x<c.x1&&L.p.z>c.z0&&L.p.z<c.z1&&L.p.y>c.y0&&L.p.y<c.y1){hit=c;break}}
+  if(!hit){L.mesh.position.set(0,0,0);L.touch=0;return}const c=hit,p=L.p,opts=[[c.x0-p.x,0,0],[c.x1-p.x,0,0],[0,0,c.z0-p.z],[0,0,c.z1-p.z],[0,c.y1-p.y,0]];let best=opts[0],bl=1e9;for(const o of opts){const l=Math.abs(o[0])+Math.abs(o[1])+Math.abs(o[2]);if(l<bl){bl=l;best=o}}
+  const wv=new V3(best[0],best[1],best[2]);const inv=new THREE.Quaternion();g.getWorldQuaternion(inv).invert();L.mesh.position.copy(wv.applyQuaternion(inv));if(!L.touch){L.touch=1;buzz('l',.35,20)}}
+function handsMode(dt){const L=HS.l,Rh=HS.r,anim=G.vrAnimMode();
+  // your hands: the left always (unless the game's own arms are playing an animation), the right when it holds nothing
+  if(L.mesh)L.mesh.visible=!anim;if(Rh.mesh)Rh.mesh.visible=!anim&&(!!P.unarmed||!!G.fpHide);
+  if(P.state!=='reload')autoReq=false;
+  if(P.state==='reload'&&!autoReq&&!R&&kind()){P.state='ready';P.rlp=null;P.st=0;begin()}   // the gun ran dry: you reload it by hand
+  buttonA(dt);if(R){rl(dt);if(R)guideReload();else guideHide()}else if(!(P.state==='cycle'))guideHide();
+  guided(dt);grenades();dressing(dt);strikes(dt);slots();climbs(dt);solid();
+  if(R&&R.stage==='fetch'&&!L.held)mark=null}
 function tick(dt){if(!on()||!body())return;hands(dt);physics(dt);
+  if(GAME){rate=1;if(drill(dt)){for(const h of['l','r'])if(HS[h].mesh)HS[h].mesh.visible=false;return}if(G.fpAnim&&G.fpAnim.busy&&G.fpAnim.busy()){guideHide();for(const h of['l','r'])if(HS[h].mesh)HS[h].mesh.visible=false;return}handsMode(dt);return}
   if(drill(dt)){rate=1;return}
   const busy=G.fpAnim&&G.fpAnim.busy&&G.fpAnim.busy();if(busy){jobs(dt);return}if(lastF)clearJob();rate=1;
   if(!P.alive){if(R)R=null;for(const h of['l','r'])drop(h,true);return}
   if(P.state==='reload'&&kind()){P.state='ready';P.rlp=null;P.st=0;if(!R)begin()}
   rl(dt);cycle();grenades();dressing(dt);strikes(dt);
   if(R&&(R.stage==='fetch')&&!HS.l.held)mark=null;}
-G.vrHands={tick,aimDir,reload:()=>R,cycle:()=>CY,hands:HS,_begin:begin};
+G.vrHands={guided:()=>!!GD&&!!GD.card.parent,tick,aimDir,reload:()=>R,cycle:()=>CY,hands:HS,_begin:begin};
 // the old animations stay for the screen; in VR these come from your hands instead
-const _pa=G.playerAction;G.playerAction=function(a){if(on()&&(a==='grenade'||a==='bandage'||a==='melee'))return;return _pa.apply(this,arguments)};
+
 })();

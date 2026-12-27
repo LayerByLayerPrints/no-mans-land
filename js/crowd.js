@@ -20,8 +20,8 @@ function figGeo(){const parts=[],add=(w,h,d,x,y,z,col,leg)=>{const g=new THREE.B
 function merge(gs){let n=0;for(const g of gs)n+=g.attributes.position.count;const out=new THREE.BufferGeometry(),P=new Float32Array(n*3),N=new Float32Array(n*3),Co=new Float32Array(n*3),L=new Float32Array(n),idx=[];let o=0;
   for(const g of gs){const pos=g.attributes.position,nor=g.attributes.normal,col=g.attributes.color,leg=g.attributes.aLeg;P.set(pos.array,o*3);N.set(nor.array,o*3);Co.set(col.array,o*3);L.set(leg.array,o);for(const i of g.index.array)idx.push(i+o);o+=pos.count}
   out.setAttribute('position',new THREE.BufferAttribute(P,3));out.setAttribute('normal',new THREE.BufferAttribute(N,3));out.setAttribute('color',new THREE.BufferAttribute(Co,3));out.setAttribute('aLeg',new THREE.BufferAttribute(L,1));out.setIndex(idx);return out}
-function headGeo(){const g=new THREE.SphereGeometry(.12,8,6);g.scale(1,1.12,1.05);g.translate(0,1.66,0);return g}
-function hatGeo(era){let g;if(era<=1){g=new THREE.SphereGeometry(.15,8,5,0,PI*2,0,PI/2);g.translate(0,1.7,0)}else if(era<=3){g=new THREE.CylinderGeometry(.11,.12,.2,8);g.translate(0,1.83,0)}else{g=new THREE.SphereGeometry(.155,9,5,0,PI*2,0,PI/2);g.scale(1,.85,1.08);g.translate(0,1.72,0)}return g}
+function headGeo(){if(G.charLook&&G.charLook()==='blocky'){const g=new THREE.BoxGeometry(.25,.25,.235);g.translate(0,1.69,0);return g}const g=new THREE.SphereGeometry(.12,8,6);g.scale(1,1.12,1.05);g.translate(0,1.66,0);return g}
+function hatGeo(era){let g;if(era<=1){g=new THREE.SphereGeometry(.15,8,5,0,PI*2,0,PI/2);g.translate(0,1.7,0)}else if(era<=3){g=new THREE.CylinderGeometry(.11,.12,.2,8);g.translate(0,1.83,0)}else{g=new THREE.SphereGeometry(.155,9,5,0,PI*2,0,PI/2);g.scale(1,.85,1.08);g.translate(0,1.72,0)}if(G.charLook&&G.charLook()==='blocky'){g.translate(0,-1.7,0);g.scale(1.3,1.3,1.3);g.translate(0,1.75,0)}return g}
 
 function animMat(base){base.onBeforeCompile=sh=>{sh.uniforms.uT=G.windU;
   sh.vertexShader='uniform float uT;\nattribute float aLeg;\nattribute vec3 aAnim;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
