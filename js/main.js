@@ -13,7 +13,7 @@ const TODN={noon:'Midday',dawn:'Dawn',dusk:'Dusk',overcast:'Overcast',haze:'Hazy
 const DEF={cam:'real',q:'medium',diff:'regular',sens:1,adsSens:.8,fov:75,vol:.8,inv:false,adsHold:true,bob:1,notes:true,look:'auto',dronesAll:false,binds:{}};
 // rebindable controls: each action has a default key; a rebind maps the new physical key onto the default so every system keeps working
 const ACTS=[['Movement',[['fwd','Move forward','KeyW'],['back','Move back','KeyS'],['left','Strafe left','KeyA'],['right','Strafe right','KeyD'],['sprint','Sprint / hold breath when aiming','ShiftLeft'],['jump','Jump / climb / vault / horse leap','Space'],['crouch','Crouch (hold to go prone)','KeyC'],['prone','Go prone (extra key, unset)','KeyZ',''],['leanL','Lean left','KeyQ'],['leanR','Lean right / interact / eject','KeyE']]],
-  ['Combat',[['reload','Reload','KeyR'],['fmode','Fire mode (single / burst / auto)','Tab','KeyB'],['nade','Grenade','KeyG'],['melee','Melee / bayonet','KeyT','KeyV'],['scope','Aim / scope (toggle)','KeyF'],['laser','Laser / weapon light on-off','KeyL'],['order','Order your men (with rank)','KeyY'],['w1','Primary weapon','Digit1'],['w2','Sidearm / blade','Digit2'],['bandage','Bandage a wound','KeyX'],['strike','Call air strike','KeyB','KeyM'],['drone','Drones (modern wars)','KeyN']]],
+  ['Combat',[['reload','Reload','KeyR'],['fmode','Fire mode (single / burst / auto)','Tab','KeyB'],['nade','Grenade','KeyG'],['melee','Melee / bayonet','KeyT','KeyV'],['scope','Aim / scope (toggle)','KeyF'],['laser','Laser / weapon light on-off','KeyL'],['order','Order your men (with rank)','KeyY'],['w1','Primary weapon','Digit1'],['w2','Pistol (3: blade)','Digit2'],['bandage','Bandage a wound','KeyX'],['strike','Call air strike','KeyB','KeyM'],['drone','Drones (modern wars)','KeyN']]],
   ['Aircraft',[['gear','Landing gear','KeyG'],['missile','Missile / rockets','KeyF'],['flare','Flares','KeyX'],['lockm','Air / ground targets','KeyT','KeyV']]],
   ['Interface',[['help','Show controls','KeyH']]]];
 const KEYN=c=>({Space:'Space',ShiftLeft:'Left Shift',ShiftRight:'Right Shift',ControlLeft:'Left Ctrl',ControlRight:'Right Ctrl',AltLeft:'Left Alt',AltRight:'Right Alt',Tab:'Tab',CapsLock:'Caps Lock',Backquote:'`',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\'}[c]||c.replace(/^Key/,'').replace(/^Digit/,'').replace(/^Numpad/,'Num ').replace(/^Arrow/,''));
@@ -112,14 +112,15 @@ function settings(from){
   <label>Volume <output id="ovl">${Math.round(s.vol*100)}%</output><input type="range" id="svl" min="0" max="1" step=".05" value="${s.vol}"></label>
   <label>Aiming sensitivity <output id="oas">${s.adsSens.toFixed(2)}</output><input type="range" id="sas" min=".3" max="1.5" step=".05" value="${s.adsSens}"></label>
   <label>Head bob <output id="obb">${Math.round(s.bob*100)}%</output><input type="range" id="sbb" min="0" max="1" step=".05" value="${s.bob}"></label>
-  <label>Character look <select id="slk"><option value="auto">Blocky</option><option value="real">Realistic</option></select></label>
+  <label>VR turning <select id="svt"><option value="body">Turn your body (stick doesn't turn)</option><option value="smooth">Stick: smooth</option><option value="snap">Stick: in steps (30°)</option></select></label>
+  <label>Character look <select id="slk"><option value="auto">Rounded characters</option><option value="cube">Blocky (cubes)</option><option value="real">Realistic</option></select></label>
   <label class="chk"><input type="checkbox" id="siv" ${s.inv?'checked':''}> Invert mouse Y</label>
   <label class="chk"><input type="checkbox" id="sah" ${s.adsHold?'checked':''}> Hold right mouse to aim (off: click to toggle)</label>
   <label class="chk"><input type="checkbox" id="snt" ${s.notes!==false?'checked':''}> Show field notes: short history in the lulls of a battle</label>
   <label class="chk"><input type="checkbox" id="sdr" ${s.dronesAll?'checked':''}> Allow drones in every modern war, even where they were not really used</label></div>
   <p class="note">Graphics quality and character look change on the next battlefield you load.</p>
   <div class="row"><button id="sok">Done</button><button class="ghost" id="skb">Controls and key bindings</button></div>`);
-  $('sdr').onchange=e=>{s.dronesAll=e.target.checked;saveSet()};if($('slk')){$('slk').value=s.look==='real'?'real':'auto';$('slk').onchange=e=>{s.look=e.target.value;saveSet()}}$('snt').onchange=e=>{s.notes=e.target.checked;saveSet()};$('sq').value=s.q;$('scm').value=s.cam||'real';$('scm').onchange=e=>{s.cam=e.target.value;saveSet()};$('sd').value=s.diff;$('sas').oninput=e=>{s.adsSens=+e.target.value;$('oas').textContent=s.adsSens.toFixed(2)};$('sbb').oninput=e=>{s.bob=+e.target.value;$('obb').textContent=Math.round(s.bob*100)+'%'};
+  $('sdr').onchange=e=>{s.dronesAll=e.target.checked;saveSet()};if($('svt')){$('svt').value=s.vrTurn==='snap'||s.vrTurn==='smooth'?s.vrTurn:'body';$('svt').onchange=e=>{s.vrTurn=e.target.value;saveSet()}}if($('slk')){$('slk').value=s.look==='real'||s.look==='cube'?s.look:'auto';$('slk').onchange=e=>{s.look=e.target.value;saveSet()}}$('snt').onchange=e=>{s.notes=e.target.checked;saveSet()};$('sq').value=s.q;$('scm').value=s.cam||'real';$('scm').onchange=e=>{s.cam=e.target.value;saveSet()};$('sd').value=s.diff;$('sas').oninput=e=>{s.adsSens=+e.target.value;$('oas').textContent=s.adsSens.toFixed(2)};$('sbb').oninput=e=>{s.bob=+e.target.value;$('obb').textContent=Math.round(s.bob*100)+'%'};
   $('skb').onclick=()=>{s.q=$('sq').value;s.diff=$('sd').value;s.inv=$('siv').checked;s.adsHold=$('sah').checked;saveSet();controls(from)};
   $('ssn').oninput=e=>{s.sens=+e.target.value;$('osn').textContent=s.sens.toFixed(2)};$('sfv').oninput=e=>{s.fov=+e.target.value;$('ofv').textContent=s.fov+'°'};
   $('svl').oninput=e=>{s.vol=+e.target.value;$('ovl').textContent=Math.round(s.vol*100)+'%';AU.setVol(s.vol)};
@@ -335,7 +336,14 @@ function updatePicks(dt){for(let i=picks.length-1;i>=0;i--){const k=picks[i];k.t
 /* ---------------- HUD ---------------- */
 function feed(s,c){if(!s)return;const d=document.createElement('div');d.className=c||'';d.textContent=s;$('feed').prepend(d);setTimeout(()=>d.classList.add('out'),3500);setTimeout(()=>d.remove(),4200);while($('feed').children.length>6)$('feed').lastChild.remove()}
 function hitmark(kill,head){const h=$('hm');h.className=(kill?'kill ':'')+(head?'head':'');void h.offsetWidth;h.classList.add('go')}
-function banner(t,s,d=3.2){const b=$('banner');b.querySelector('h2').textContent=t;b.querySelector('p').textContent=s||'';b.classList.add('on');$('lb').classList.add('on');clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('on');$('lb').classList.remove('on')},d*1000)}
+// on-screen messages come one after another: a new one waits until the last has been up long enough to read
+const BQ=[];let bShown=0,bKey='';
+function banner(t,s,d=3.2){const k=(t||'')+'|'+(s||''),now=performance.now(),b=$('banner');
+  if(k===bKey&&b.classList.contains('on')){clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('on');$('lb').classList.remove('on');bKey=''},d*1000);return}
+  if(b.classList.contains('on')&&(now-bShown<1300||BQ.length)){if(!BQ.some(q=>q[3]===k)){BQ.push([t,s,d,k]);while(BQ.length>3)BQ.shift()}if(!b._bq)b._bq=setTimeout(pump,Math.max(50,1300-(now-bShown)));return}
+  bannerNow(t,s,d,k)}
+function pump(){const b=$('banner');b._bq=null;const q=BQ.shift();if(!q)return;bannerNow(q[0],q[1],q[2],q[3]);if(BQ.length)b._bq=setTimeout(pump,1400)}
+function bannerNow(t,s,d,k){bShown=performance.now();bKey=k;const b=$('banner');G.uifx&&G.uifx.again(b.querySelector('h2'),'uin');b.querySelector('h2').textContent=t;b.querySelector('p').textContent=s||'';b.classList.add('on');$('lb').classList.add('on');clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('on');$('lb').classList.remove('on');bKey=''},d*1000)}
 G.banner=banner;G._loop=t=>loop(t);
 const comp=$('cstrip');{let h='';for(let d=-360;d<=720;d+=15){const n=((d%360)+360)%360,lab={0:'N',45:'NE',90:'E',135:'SE',180:'S',225:'SW',270:'W',315:'NW'}[n];h+=`<span style="left:${(d+360)*3}px" class="${lab?'l':''}">${lab||(n%45?'':n)}</span>`}comp.innerHTML=h}
 const allyPool=[];const pv=new V3();

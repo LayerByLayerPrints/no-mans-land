@@ -64,13 +64,13 @@ function wp(o){return o?o.getWorldPosition(new V3()):null}
 /* ---------------- reloading by hand ---------------- */
 function kind(){const w=G.weap&&G.weap(),gp=G.pgunP&&G.pgunP();if(!w||!gp)return null;const t=w.type;
   if(t==='musket')return'musket';if(t==='bolt')return'bolt';if(t==='breech')return'single';if(t==='bow'||t==='xbow')return null;if(gp.mag)return'mag';return w.mag===1?'single':'clip'}
-function begin(){const w=G.weap(),gp=G.pgunP(),k=kind();if(!k||P.res<=0||P.mag>=w.mag)return false;
-  R={k,stage:'fetch',t:0};
+function begin(fromBelt){const w=G.weap(),gp=G.pgunP(),k=kind();if(!k||P.res<=0||P.mag>=w.mag)return false;
+  R={k,stage:'fetch',t:0,belt:!!fromBelt};
   if(k==='mag'){const empty=P.mag<=0;if(P.mag>0){P.res+=P.mag-1;P.mag=1}R.rack=empty&&w.type!=='semi';
     if(gp.mag&&gp.mag.visible){const o=gp.mag.clone(true);const p=new V3(),q=new THREE.Quaternion(),s=new V3();gp.mag.updateWorldMatrix(true,true);gp.mag.matrixWorld.decompose(p,q,s);o.position.copy(p);o.quaternion.copy(q);o.scale.copy(s);G.scene.add(o);drops.push({o,v:new V3(P.vx||0,-.5,P.vz||0),t:0});gp.mag.visible=false}
     AU.mech&&AU.mech('out')}
-  else if(k==='bolt'){R.stage='open'}
-  say(k==='mag'?'Magazine out: take a fresh one from your belt with your left hand':k==='bolt'?'Pull the bolt back with your left hand':k==='musket'?'Take a cartridge from your belt pouch':'Take a round from your belt');return true}
+  else if(k==='bolt'){if(fromBelt){AU.mech&&AU.mech('cock')}else R.stage='open'}
+  if(!fromBelt)say(k==='mag'?'Magazine out: take a fresh one from your belt with your left hand':k==='bolt'?'Pull the bolt back with your left hand':k==='musket'?'Take a cartridge from your belt pouch':'Take a round from your belt');return true}
 function loadPt(){const gp=G.pgunP();if(!R||!gp)return null;if(R.k==='musket')return wp(gp.muzzle);if(R.k==='mag')return wp(gp.mag)||wp(gp.eject);return wp(gp.eject)||wp(gp.bolt)||wp(gp.mag)}
 function boltPt(){const gp=G.pgunP();return gp&&(wp(gp.bolt)||wp(gp.eject))}
 function gunBack(){const gp=G.pgunP();const a=wp(gp.muzzle),b=wp(gp.grip);return a&&b?b.sub(a).normalize():new V3(0,0,1)}
@@ -169,7 +169,7 @@ function drill(dt){if(!G.drill||!G.drill.on()){if(DP&&DP.parent)DP.parent.remove
 function say(t){if(!t)return;G.banner&&G.banner('',t)}
 function hands(dt){for(const h of['l','r']){const H=HS[h],g=grip(h);if(!g)continue;g.updateMatrixWorld(true);H.last.copy(H.p);g.getWorldPosition(H.p);if(!H.init){H.last.copy(H.p);H.init=true}
     const iv=_v.copy(H.p).sub(H.last).divideScalar(Math.max(dt,1/120));if(iv.length()<12)H.v.lerp(iv,.45);
-    const gpd=pad(h),gr=!!(gpd&&gpd.buttons[1]&&gpd.buttons[1].pressed);H.gripE=gr&&!H.grip;H.gripR=!gr&&H.grip;H.grip=gr;
+    const gpd=pad(h),gr=!!(gpd&&gpd.buttons[1]&&gpd.buttons[1].pressed)||h==='l'&&!!(gpd&&gpd.buttons[0]&&gpd.buttons[0].pressed);H.gripE=gr&&!H.grip;H.gripR=!gr&&H.grip;H.grip=gr;
     const q=loc(H.p);const z=ZONE.mouth(q)?'mouth':ZONE.brow(q)?'brow':ZONE.chest(q)?'chest':ZONE.belt(q)?'belt':ZONE.hip(q)?'hip':ZONE.hair(q)?'hair':ZONE.torso(q)?'torso':null;
     if(z!==H.zone){H.zone=z;if(z&&(z==='belt'||z==='chest'||z==='hip'))buzz(h,.12,12)}
     if(!H.mesh){H.mesh=handMesh(h);}if(H.mesh.parent!==g)g.add(H.mesh);H.curl+=((H.grip||H.held?1:0)-H.curl)*Math.min(1,dt*18);H.mesh.userData.fing.rotation.x=-H.curl*1.3;
@@ -181,7 +181,9 @@ function physics(dt){for(let i=drops.length-1;i>=0;i--){const d=drops[i];d.t+=dt
 const GAME=true;
 /* working the bolt by hand, shown step by step: the bolt glows yellow, a yellow arrow shows which way it goes, and a card
    says what to do. Grab it with the left grip, pull it back, push it forward. Or press A and your soldier does it for you. */
-let GD=null,boltBase=null,aWas=false,toldBolt=false;
+let GD=null,boltBase=null,aWas=false,toldBolt=false,boltN=0;
+// the cards that say what to do show the first two times for each step; after that only the yellow glow and the arrow
+const SEEN={};let seenK='';function cardOK(k){if(k!==seenK){seenK=k;SEEN[k]=(SEEN[k]||0)+1}return SEEN[k]<=2}
 function guideMake(){if(GD)return GD;const Y=new THREE.MeshBasicMaterial({color:0xffd23a,transparent:true,opacity:.6,depthTest:false,toneMapped:false});
   const glow=new THREE.Mesh(new THREE.SphereGeometry(.03,14,10),Y);glow.renderOrder=30;
   const ring=new THREE.Mesh(new THREE.TorusGeometry(.05,.004,6,28),Y.clone());ring.renderOrder=30;
@@ -198,12 +200,15 @@ function boltMove(d){const gp=G.pgunP&&G.pgunP();if(!gp||!gp.bolt||!gp.bolt.pare
   gp.bolt.position.copy(boltBase).addScaledVector(ax,Math.max(0,Math.min(.075,d))/(par.getWorldScale(new V3()).x||1))}
 function guided(dt){const w=G.weap&&G.weap(),pa=pad('r'),a=!!(pa&&pa.buttons[4]&&pa.buttons[4].pressed),aE=a&&!aWas;aWas=a;const L=HS.l;
   if(!w||w.type!=='bolt'||P.state!=='cycle'||!P.alive){if(CY){CY=null;const gp=G.pgunP&&G.pgunP();if(gp&&gp.bolt&&boltBase)gp.bolt.position.copy(boltBase);boltBase=null}if(!R)guideHide();return}
-  if(!CY){CY={s:'back',d:0};if(!toldBolt){toldBolt=true;say('Bolt-action: after each shot, work the bolt yourself (follow the yellow), or press A.')}}
+  if(!CY){CY={s:'free',d:0};boltN++}
+  // the bolt works itself, as on the screen; but take it with your left hand in time and you work it yourself
+  if(CY.s==='free'){const pt=boltPt();if(pt&&!L.held&&!R&&L.gripE&&L.p.distanceTo(pt)<.14&&P.st<.3){CY.s='back';P.st=Math.min(P.st,.02);L.wk={o:L.p.clone()};buzz('l',.4,25);if(!toldBolt){toldBolt=true;say('Working the bolt yourself: pull it back, then push it forward.')}}
+    else{if(pt&&boltN<=4&&P.st<.3){const gd=guideMake();if(gd.glow.parent!==G.scene)G.scene.add(gd.glow);gd.glow.position.copy(pt);gd.glow.material.opacity=.3+.2*Math.sin((G.time||0)*9);for(const k of['ring','arrow','card'])gd[k].parent&&gd[k].parent.remove(gd[k])}else guideHide();return}}
   if(CY.s==='auto'||CY.s==='go'){guideHide();return}
-  if(aE){CY.s='auto';L.wk=null;const gp=G.pgunP();if(gp&&gp.bolt&&boltBase)gp.bolt.position.copy(boltBase);boltBase=null;return}   // the game's own animation carries on
+  if(aE){CY.s='auto';L.wk=null;P.st=Math.max(P.st,.04);const gp=G.pgunP();if(gp&&gp.bolt&&boltBase)gp.bolt.position.copy(boltBase);boltBase=null;return}   // the game's own animation carries on
   P.st=Math.min(P.st,.02);
   const gd=guideMake(),pt=boltPt();if(!pt)return;const back=gunBack(),fwd=back.clone().negate(),t=G.time||0;
-  for(const k of['glow','ring','arrow','card'])if(gd[k].parent!==G.scene)G.scene.add(gd[k]);
+  for(const k of['glow','ring','arrow'])if(gd[k].parent!==G.scene)G.scene.add(gd[k]);if(cardOK('bolt'+CY.s)){if(gd.card.parent!==G.scene)G.scene.add(gd.card)}else if(gd.card.parent)gd.card.parent.remove(gd.card);
   const held=!!L.wk,near=L.p.distanceTo(pt)<.13,pulse=.45+.35*Math.sin(t*8);
   gd.glow.position.copy(pt);gd.glow.material.opacity=held?.25:pulse;gd.glow.scale.setScalar(near&&!held?1.4:1);
   gd.ring.position.copy(pt);gd.ring.lookAt(head);gd.ring.material.opacity=held?0:pulse*.8;
@@ -223,23 +228,49 @@ function guided(dt){const w=G.weap&&G.weap(),pa=pad('r'),a=!!(pa&&pa.buttons[4]&
    do. Tap A to start a reload; hold A and your soldier does it for you, animated, as on the screen. */
 let autoReq=false,aT=-1,aDown=false,SL=null,climb=null,toldSlots=false;
 G.vrAnimMode=()=>{if(!on())return true;const F=G.fpAnim&&G.fpAnim.busy&&G.fpAnim.busy();return!!(F||P.state==='reload'&&!R||P.state==='switch'||P.state==='throw'||P.bandT>0||P.state==='cycle'&&CY&&CY.s==='auto'||P.ride)};
-function slotPt(k){const p=head.clone();if(k==='belt')p.addScaledVector(fw,.17).addScaledVector(rt,-.06).y-=.6;else if(k==='chest')p.addScaledVector(fw,.16).addScaledVector(rt,-.1).y-=.3;
-  else if(k==='hip')p.addScaledVector(fw,.02).addScaledVector(rt,-.3).y-=.72;else if(k==='back')p.addScaledVector(fw,-.12).addScaledVector(rt,.2).y+=.02;else if(k==='side')p.addScaledVector(fw,.02).addScaledVector(rt,.3).y-=.72;return p}
+function slotPt(k){const p=head.clone();if(k==='belt')p.addScaledVector(fw,.17).addScaledVector(rt,-.06).y-=.6;else if(k==='chest')p.addScaledVector(fw,.17).addScaledVector(rt,.01).y-=.36;
+  else if(k==='hip')p.addScaledVector(fw,.02).addScaledVector(rt,-.3).y-=.72;else if(k==='back')p.addScaledVector(fw,-.14).addScaledVector(rt,.18).y-=.08;else if(k==='side')p.addScaledVector(fw,.03).addScaledVector(rt,.27).y-=.74;
+  else if(k==='strap')p.addScaledVector(fw,.12).addScaledVector(rt,-.15).y-=.24;return p}
 function slotMake(){if(SL)return SL;SL={};const mk=c=>{const m=new THREE.Mesh(new THREE.BoxGeometry(.09,.07,.05),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.45,depthTest:false,toneMapped:false}));m.renderOrder=29;return m};
-  for(const k of['belt','chest','hip','back','side'])SL[k]=mk(0xffd23a);return SL}
-function slots(){const S=slotMake(),L=HS.l,Rh=HS.r,t=G.time||0,w=G.weap&&G.weap();const use={
+  for(const k of['belt','chest','hip'])SL[k]=mk(0xffd23a);return SL}
+/* what you carry, where you carry it: the rifle slung across your back over the right shoulder, the pistol in its holster on
+   your right hip, the knife (or bayonet) strapped to the shoulder strap on your left side. Reach for one with your right hand
+   and it lights up yellow; squeeze the grip to draw it. The one in your hand is not on your body. */
+const STOW={};
+function invIdx(){const I=P.inv||[];return{back:I.findIndex(i=>i&&i.k==='gun'&&!i.pistol),side:I.findIndex(i=>i&&i.pistol),strap:I.findIndex(i=>i&&i.k==='melee')}}
+function stowModel(k,it){const key=(it.gid||it.key)+'|'+k;let S=STOW[k];if(S&&S.key===key)return S;if(S&&S.o.parent)S.o.parent.remove(S.o);
+  let o=null;try{if(it.k==='gun')o=it.gid&&NMLA.gunModel(it.gid);if(!o)o=it.k==='melee'?NMLA.weapon((NMLDATA.MELEE[it.key]||{}).type||'knife',{len:(NMLDATA.MELEE[it.key]||{}).len||.2}):NMLA.weapon(WEAP_T(it),{len:.6})}catch(e){o=null}
+  if(!o)return null;const g=new THREE.Group();g.add(o);
+  // a holster round the pistol, a sheath round the blade
+  if(k==='side'){const h=new THREE.Mesh(new THREE.BoxGeometry(.04,.06,.16),new THREE.MeshStandardMaterial({color:era()>=6?0x2a2a24:0x4a3220,roughness:.85}));h.position.set(0,.03,-.07);g.add(h)}
+  if(k==='strap'){const h=new THREE.Mesh(new THREE.BoxGeometry(.035,.022,.16),new THREE.MeshStandardMaterial({color:era()>=6?0x2a2a24:0x3a2a1a,roughness:.85}));h.position.set(0,0,-.06);g.add(h)}
+  const mats=[];g.traverse(m=>{if(m.isMesh){m.castShadow=false;m.material=m.material.clone();mats.push({m:m.material,e:m.material.emissive?m.material.emissive.clone():null,ei:m.material.emissiveIntensity})}});
+  S=STOW[k]={key,o:g,mats,lit:false};return S}
+const WEAP_T=it=>(NMLDATA.WEAPONS[it.key]||{}).type||'semi';
+function light(S,on){if(S.lit===on)return;S.lit=on;for(const q of S.mats){if(!q.e)continue;if(on){q.m.emissive.setHex(0xffc21a);q.m.emissiveIntensity=.9}else{q.m.emissive.copy(q.e);q.m.emissiveIntensity=q.ei}}}
+const _q=new THREE.Quaternion(),_e=new THREE.Euler();
+function placeStow(k,S){const p=slotPt(k),yaw=Math.atan2(-fw.x,-fw.z);S.o.position.copy(p);
+  // the rifle: muzzle up over the right shoulder, slanting across the back; the pistol: muzzle down, grip forward; the knife: point down, handle up
+  if(k==='back')_e.set(-1.25,yaw+PI*.06,.55,'YXZ');else if(k==='side')_e.set(PI/2,yaw+PI,0,'YXZ');else _e.set(PI/2,yaw+PI*.92,0,'YXZ');
+  S.o.quaternion.setFromEuler(_e);if(k==='back')S.o.position.addScaledVector(fw,-.04)}
+function slots(){const S=slotMake(),L=HS.l,Rh=HS.r,t=G.time||0;const use={
    belt:L.p.distanceTo(slotPt('belt'))<.3&&(R&&R.stage==='fetch'),
-   chest:L.p.distanceTo(slotPt('chest'))<.3&&era()>=4&&P.gren>0&&!L.held,
-   hip:L.p.distanceTo(slotPt('hip'))<.3&&(P.band||0)>0&&(P.bleed>0||P.hp<100)&&!L.held,
-   back:Rh.p.distanceTo(slotPt('back'))<.3&&P.slot===1,
-   side:Rh.p.distanceTo(slotPt('side'))<.3&&P.slot===0&&G.hasSide!==false};
+   chest:L.p.distanceTo(slotPt('chest'))<.26&&era()>=4&&P.gren>0&&!L.held,
+   hip:L.p.distanceTo(slotPt('hip'))<.3&&(P.band||0)>0&&(P.bleed>0||P.hp<100)&&!L.held};
   for(const k in S){const m=S[k];if(use[k]){if(m.parent!==G.scene)G.scene.add(m);m.position.copy(slotPt(k));m.lookAt(head);m.material.opacity=.3+.25*Math.sin(t*9);if(!toldSlots){toldSlots=true;say('Yellow glow: grab it with that hand\'s grip button')}}else if(m.parent)m.parent.remove(m)}
-  // the right hand reaching over the shoulder for the rifle, or down to the holster for the sidearm
-  if(Rh.gripE&&use.back){G.playerAction('slot0');buzz('r',.6,40)}else if(Rh.gripE&&use.side){G.playerAction('slot1');buzz('r',.6,40)}}
-function guideAt(pt,dir,step,title,line,hdr,held){const gd=guideMake(),t=G.time||0;for(const k of['glow','ring','card'])if(gd[k].parent!==G.scene)G.scene.add(gd[k]);
+  // the weapons on your body
+  const ix=invIdx(),busy=!!R||P.state!=='ready'&&P.state!=='draw'||!P.alive||P.ride;
+  for(const k of['back','side','strap']){const i=ix[k],it=i>=0?P.inv[i]:null;const St=STOW[k];
+    if(!it||i===P.cur||!P.alive||P.ride){if(St&&St.o.parent)St.o.parent.remove(St.o);continue}
+    const M_=stowModel(k,it);if(!M_)continue;if(M_.o.parent!==G.scene)G.scene.add(M_.o);placeStow(k,M_);
+    const near=Rh.p.distanceTo(k==='back'?slotPt('back').add(_v.set(0,.06,0)):slotPt(k))<(k==='back'?.26:.2);light(M_,near&&!busy);
+    if(near&&!busy&&!M_.buzzed){buzz('r',.25,20);M_.buzzed=1}else if(!near)M_.buzzed=0;
+    if(near&&!busy&&Rh.gripE){G.invSelect&&G.invSelect(i);buzz('r',.7,45);AU.mech&&AU.mech('rustle')}}}
+function stowHide(){for(const k in STOW){const S=STOW[k];if(S.o.parent)S.o.parent.remove(S.o)}}
+function guideAt(pt,dir,step,title,line,hdr,held){const gd=guideMake(),t=G.time||0,cd=cardOK(hdr+title);for(const k of['glow','ring'])if(gd[k].parent!==G.scene)G.scene.add(gd[k]);if(cd){if(gd.card.parent!==G.scene)G.scene.add(gd.card)}else if(gd.card.parent)gd.card.parent.remove(gd.card);
   const pulse=.45+.35*Math.sin(t*8);gd.glow.position.copy(pt);gd.glow.material.opacity=held?.22:pulse;gd.ring.position.copy(pt);gd.ring.lookAt(head);gd.ring.material.opacity=held?0:pulse*.8;
   if(dir){if(gd.arrow.parent!==G.scene)G.scene.add(gd.arrow);const sl=((t*1.6)%1)*.05;gd.arrow.position.copy(pt).addScaledVector(dir,.03+sl).add(_v.set(0,.05,0));gd.arrow.quaternion.setFromUnitVectors(new V3(0,1,0),dir)}else if(gd.arrow.parent)gd.arrow.parent.remove(gd.arrow);
-  gd.card.position.copy(pt).add(new V3(0,.2,0)).addScaledVector(fw,-.05);if(gd.card.position.distanceTo(head)<.35)gd.card.position.addScaledVector(fw,.2);gd.card.lookAt(head);guideCard(step,title,line,hdr,'hold A: your soldier does it for you')}
+  gd.card.position.copy(pt).add(new V3(0,.2,0)).addScaledVector(fw,-.05);if(gd.card.position.distanceTo(head)<.35)gd.card.position.addScaledVector(fw,.2);gd.card.lookAt(head);if(cd)guideCard(step,title,line,hdr,'or press A: your soldier does it for you')}
 // the reload, step by step
 const STEPS={mag:['fetch','seat','rack'],bolt:['open','fetch','seat','close'],musket:['fetch','seat','ram'],single:['fetch','seat'],clip:['fetch','seat']};
 function guideReload(){if(!R){return false}const gp=G.pgunP&&G.pgunP();if(!gp)return false;const L=HS.l,st=R.stage,list=STEPS[R.k]||[st],i=Math.max(0,list.indexOf(st)),n=R.rack===false&&R.k==='mag'?2:list.length,step=(i+1)+' / '+n;
@@ -262,29 +293,33 @@ function climbs(dt){const L=HS.l;if(L.held||R||CY&&CY.s!=='go'){climb=null;retur
       if(L.p.x>c.x0-.12&&L.p.x<c.x1+.12&&L.p.z>c.z0-.12&&L.p.z<c.z1+.12&&Math.abs(L.p.y-top)<.16){climb={c,o:L.p.clone(),top};buzz('l',.7,40);break}}}
   if(climb){if(!L.grip){climb=null;return}const pull=climb.o.y-L.p.y;if(pull>Math.min(.35,(climb.top-(P.y||0))*.45)){const c=climb.c;climb=null;buzz('l',1,60);
       // over it: onto the far side of the thing you climbed, where there is room
-      const cx=(c.x0+c.x1)/2,cz=(c.z0+c.z1)/2,dx=cx-P.x,dz=cz-P.z,d=Math.hypot(dx,dz)||1,w=Math.max(c.x1-c.x0,c.z1-c.z0)/2+.6;
+      const along=(c.x1-c.x0)>(c.z1-c.z0),cx=along?Math.max(c.x0+.3,Math.min(c.x1-.3,P.x)):(c.x0+c.x1)/2,cz=along?(c.z0+c.z1)/2:Math.max(c.z0+.3,Math.min(c.z1-.3,P.z)),dx=cx-P.x,dz=cz-P.z,d=Math.hypot(dx,dz)||1,w=(Math.abs(dz)>Math.abs(dx)?c.z1-c.z0:c.x1-c.x0)/2+.5;
       for(const k of[w,w*.5,0]){const nx=cx+dx/d*k*(k?1:0),nz=cz+dz/d*k*(k?1:0);const onTop=!k;const ty=onTop?c.y1:G.H(nx,nz);if(!G.blocked(nx,nz,.3,true)||onTop){P.x=nx;P.z=nz;P.y=ty;if(P.vy!=null)P.vy=0;AU.mech&&AU.mech('rustle');break}}}}}
 // your free hand doesn't go through walls: it stops at the surface and buzzes
 function solid(){const L=HS.l;if(!L.mesh||!L.mesh.visible)return;const g=grip('l');if(!g)return;let hit=null;for(const c of(G.near?G.near(L.p.x,L.p.z,.15):[])){if(c.soft&&!c.hedge||c.hi)continue;if(L.p.x>c.x0&&L.p.x<c.x1&&L.p.z>c.z0&&L.p.z<c.z1&&L.p.y>c.y0&&L.p.y<c.y1){hit=c;break}}
   if(!hit){L.mesh.position.set(0,0,0);L.touch=0;return}const c=hit,p=L.p,opts=[[c.x0-p.x,0,0],[c.x1-p.x,0,0],[0,0,c.z0-p.z],[0,0,c.z1-p.z],[0,c.y1-p.y,0]];let best=opts[0],bl=1e9;for(const o of opts){const l=Math.abs(o[0])+Math.abs(o[1])+Math.abs(o[2]);if(l<bl){bl=l;best=o}}
   const wv=new V3(best[0],best[1],best[2]);const inv=new THREE.Quaternion();g.getWorldQuaternion(inv).invert();L.mesh.position.copy(wv.applyQuaternion(inv));if(!L.touch){L.touch=1;buzz('l',.35,20)}}
+// the rifle ran dry: say once what to do (and glow the belt pouch for a moment)
+let emT=0,emWas=false;function emptyHint(dt){const w=G.weap&&G.weap(),em=!!(w&&kind()&&P.mag<=0&&P.res>0&&P.state==='ready'&&!R);if(em&&!emWas&&G.time-emT>20){emT=G.time;say('Empty: press A to reload, or take a magazine from your belt with your left hand')}emWas=em}
 function handsMode(dt){const L=HS.l,Rh=HS.r,anim=G.vrAnimMode();
   // your hands: the left always (unless the game's own arms are playing an animation), the right when it holds nothing
   if(L.mesh)L.mesh.visible=!anim;if(Rh.mesh)Rh.mesh.visible=!anim&&(!!P.unarmed||!!G.fpHide);
   if(P.state!=='reload')autoReq=false;
-  if(P.state==='reload'&&!autoReq&&!R&&kind()){P.state='ready';P.rlp=null;P.st=0;begin()}   // the gun ran dry: you reload it by hand
-  buttonA(dt);if(R){rl(dt);if(R)guideReload();else guideHide()}else if(!(P.state==='cycle'))guideHide();
+  // reaching to your belt and taking a magazine (a clip, a cartridge) starts a reload by hand; A does it for you instead
+  {const w=G.weap&&G.weap();if(!R&&!L.held&&L.gripE&&L.zone==='belt'&&P.state==='ready'&&w&&kind()&&P.mag<w.mag&&P.res>0&&!G.drill?.on?.())begin(true)}
+  if(R){rl(dt);if(R)guideReload();else guideHide()}else if(!(P.state==='cycle'))guideHide();
+  emptyHint(dt);
   guided(dt);grenades();dressing(dt);strikes(dt);slots();climbs(dt);solid();
   if(R&&R.stage==='fetch'&&!L.held)mark=null}
-function tick(dt){if(!on()||!body())return;hands(dt);physics(dt);
-  if(GAME){rate=1;if(drill(dt)){for(const h of['l','r'])if(HS[h].mesh)HS[h].mesh.visible=false;return}if(G.fpAnim&&G.fpAnim.busy&&G.fpAnim.busy()){guideHide();for(const h of['l','r'])if(HS[h].mesh)HS[h].mesh.visible=false;return}handsMode(dt);return}
+function tick(dt){if(!on()||!body()){stowHide();return}hands(dt);physics(dt);
+  if(GAME){rate=1;if(drill(dt)){stowHide();for(const h of['l','r'])if(HS[h].mesh)HS[h].mesh.visible=false;return}if(G.fpAnim&&G.fpAnim.busy&&G.fpAnim.busy()){guideHide();stowHide();for(const h of['l','r'])if(HS[h].mesh)HS[h].mesh.visible=false;return}handsMode(dt);return}
   if(drill(dt)){rate=1;return}
   const busy=G.fpAnim&&G.fpAnim.busy&&G.fpAnim.busy();if(busy){jobs(dt);return}if(lastF)clearJob();rate=1;
   if(!P.alive){if(R)R=null;for(const h of['l','r'])drop(h,true);return}
   if(P.state==='reload'&&kind()){P.state='ready';P.rlp=null;P.st=0;if(!R)begin()}
   rl(dt);cycle();grenades();dressing(dt);strikes(dt);
   if(R&&(R.stage==='fetch')&&!HS.l.held)mark=null;}
-G.vrHands={guided:()=>!!GD&&!!GD.card.parent,tick,aimDir,reload:()=>R,cycle:()=>CY,hands:HS,_begin:begin};
+G.vrHands={guided:()=>!!GD&&!!GD.card.parent,tick,aimDir,reload:()=>R,cycle:()=>CY,hands:HS,_begin:begin,autoReload:()=>{if(P.state==='cycle')return;autoRel()},climbing:()=>climb};
 // the old animations stay for the screen; in VR these come from your hands instead
 
 })();

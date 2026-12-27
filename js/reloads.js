@@ -129,6 +129,18 @@ function match(){const r=T();r.pose(.35,'prime').R(.5,['a','cock',0,.04,-.02]).c
   .pose(2.1,'muz').L(1.8,'F').L(2.15,MZL).R(2.4,BD.chest).R(2.8,['a','muzzle',0,.06,0]).s(2.9,'pour').R(3.3,BD.mouth).prop(3.45,3.9,'round','r').R(3.85,['a','muzzle',0,.04,0]);
   let t=ram(r,4.15,1);r.pose(t+.2,'muz').L(t+.22,MZL).L(t+.6,'F').pose(t+.6,'prime').R(t+.8,['a','cock',0,.04,-.02]).c('cock',t+.8,0).c('cock',t+1.0,1).s(t+1.0,'click').R(t+1.25,BD.mouth).s(t+1.35,'pour').ev(t+1.4,'add',1);return r.end(t+1.7)}
 
+/* ---------- pistols ---------- */
+// a magazine pistol: thumb the catch, the empty one falls; a fresh one from the belt up into the grip, heel it home;
+// run dry, the slide is locked back: pull it and let it fly forward
+function pmag(empty){const r=T();r.pose(.14,'magL').s(.2,'click').ev(.24,'dropMag').mx(.24,.86).s(.4,'drop').L(.36,BD.beltL).mh(.82,1.04).L(.66,['m',0,-.2,.01]).L(.88,['m',0,-.12,0]).L(1.0,['m',0,-.07,0]).s(1.0,'in').s(1.03,'click');
+  if(!empty){r.p.plus1=1;return r.L(1.2,'F').pose(1.25,'hip').end(1.45)}   // a round stays in the chamber: 7 + 1
+  r.c('boltZ',0,.35).c('boltZ',1.1,.35).L(1.2,['a','bolt',-.012,.012,-.01]).c('boltZ',1.26,.35).c('boltZ',1.34,.4).s(1.34,'bolt').c('boltZ',1.4,0).L(1.5,'F');return r.pose(1.55,'hip').end(1.75)}
+// a revolver: open the gate (or swing the cylinder, or break the frame), the empties out, then round by round from the belt
+function pcyl(need,gid){const r=T();const fast=gid==='webley';r.pose(.18,'open').L(.3,['a','eject',.01,0,0]).s(.34,'click');let t=.4;
+  if(fast){r.pose(.5,'port').s(.55,'drop');t=.7}else{for(let i=0;i<Math.min(3,need);i++){r.R(t,['a','eject',.02,-.005,-.02]).s(t+.1,'drop');t+=.22}}
+  for(let i=0;i<need;i++){r.L(t+.05,BD.beltL).prop(t+.12,t+.42,'round','l').L(t+.3,['a','eject',.012,.004,.0]).s(t+.38,'in').ev(t+.38,'add',1);t+=fast?.34:.48}
+  return r.L(t+.1,'F').s(t+.12,'click').pose(t+.2,'hip').end(t+.4)}
+
 /* which drill a gun gets */
 const STY={ak47:'ak',akm:'ak',type56:'ak',ak74:'ak',ak74m:'ak',aks74u:'ak',galil:'ak',svd:'ak',m16a1:'ar15',m16a2:'ar15',m4:'ar15',m4iron:'ar15',fal:'fal',l1a1:'fal',falwood:'fal',m14:'fal',g3:'g3',
   garand:'garand',m1carbine:'boxsemi',g43:'boxsemi',svt40:'boxsemi',mas49:'boxsemi',sks:'stripsemi',
@@ -136,7 +148,7 @@ const STY={ak47:'ak',akm:'ak',type56:'ak',ak74:'ak',ak74m:'ak',aks74u:'ak',galil
   carcano:'enbloc',hanyang:'enbloc',lebel:'singles',krag:'gate',leemetford:'singles',m1903scope:'singles',
   martini:'martini',rolling:'rolling',springfield73:'trapdoor',sharps:'sharps',snider:'snider',dreyse:'needle',chassepot:'paperbolt',gras:'turnbolt',berdan:'turnbolt',murata:'turnbolt',
   springfield61:'perc',enfield53:'perc',minie:'perc',percussion:'perc',baker:'rifle',longrifle:'rifle',arquebus:'match',tanegashima:'match',matchlock:'match'};
-function styleOf(gid,w,scoped){if(scoped&&w.type==='bolt')return'singles';if(gid&&STY[gid])return STY[gid];
+function styleOf(gid,w,scoped){if(scoped&&w.type==='bolt')return'singles';if(gid&&STY[gid])return STY[gid];if(w&&w.pistol)return w.type==='musket'?'flint':NG&&NG.loadOf&&NG.loadOf(gid)==='cyl'?'pcyl':'pmag';
   return{ar:'ar15',semi:'garand',bolt:'strip',breech:'martini',musket:'flint'}[w.type]||null}
 // a reload for this gun, given how many rounds it needs; null keeps the old generic animation
 function plan(gid,w,mag,res,scoped){const st=styleOf(gid,w,scoped);if(!st)return null;const need=Math.min(w.mag-mag,res),empty=mag<=0;let p;
@@ -148,6 +160,7 @@ function plan(gid,w,mag,res,scoped){const st=styleOf(gid,w,scoped);if(!st)return
     case'singles':p=boltSingles(need,{});break;case'gate':p=boltSingles(need,{gate:1});break;
     case'martini':p=martini();break;case'rolling':p=rolling(false);break;case'sharps':p=rolling(true);break;case'trapdoor':p=snider(false);break;case'snider':p=snider(true);break;
     case'needle':p=turnbolt(true,true);break;case'paperbolt':p=turnbolt(true,false);break;case'turnbolt':p=turnbolt(false,false);break;
+    case'pmag':p=pmag(empty);break;case'pcyl':p=pcyl(need,gid);break;
     case'perc':p=perc();break;case'flint':p=flint(false);break;case'rifle':p=flint(true);break;case'match':p=match();break}
   if(p){p.style=st;p.empty=empty;try{p.fing=fingers(p)}catch(e){p.fing=[]}}return p}
 // the fingers, read off what the hands are doing: hooking a bolt or charging handle, the index laid along a fresh magazine,

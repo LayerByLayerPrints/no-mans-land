@@ -164,8 +164,8 @@ function makeTracks(){const T=[],seed=Math.floor(srnd()*1000);
     const dx=s[2]-s[0],dz=s[3]-s[1],t=Math.max(0,Math.min(1,((x-s[0])*dx+(z-s[1])*dz)/(dx*dx+dz*dz)));const d=Math.hypot(x-s[0]-dx*t,z-s[1]-dz*t);if(d<best)best=d}return best}}
 function war_sand(ter){return ter.dry?0xd8c39a:0xcdb98e}
 function buildTerrain(ter){
-  const xs=[],zs=[];for(let x=-1720;x<=1720;){xs.push(x);const a=Math.abs(x);x+=a<96?1:a<350?2.5:a<640?8:22}
-  const dense=L.trenches.map(t=>t.z);for(let z=-1300,zm=L.inland?1300:330;z<=zm;){zs.push(z);const nd=dense.some(d=>Math.abs(z-d)<3.2);z+=nd?.2:(z>-110&&z<80)?1:(z>-350&&z<130)?2.5:(z>-600&&z<260)?8:22;if(z>zm&&zs[zs.length-1]<zm)z=zm}
+  const LK=G.lite&&G.lite()?1.7:1,xs=[],zs=[];for(let x=-1720;x<=1720;){xs.push(x);const a=Math.abs(x);x+=(a<96?1:a<350?2.5:a<640?8:22)*LK}
+  const dense=L.trenches.map(t=>t.z);for(let z=-1300,zm=L.inland?1300:330;z<=zm;){zs.push(z);const nd=dense.some(d=>Math.abs(z-d)<3.2);z+=nd?.2*Math.min(LK,1.4):((z>-110&&z<80)?1:(z>-350&&z<130)?2.5:(z>-600&&z<260)?8:22)*LK;if(z>zm&&zs[zs.length-1]<zm)z=zm}
   const gc=A.lin(ter.g[0]),mul=hx=>{const c=A.lin(hx);return[c.r/Math.max(.02,gc.r),c.g/Math.max(.02,gc.g),c.b/Math.max(.02,gc.b)].map(v=>Math.min(3.2,Math.max(.35,v)))};
   makeTracks();const DT=mul(ter.snow?0x8a8478:ter.dry?0xa08a68:ter.wet?0x5a4a38:0x7a6448),LU=mul(ter.dry?0xb0a060:0x5e8a34),DRY=mul(ter.snow?0xd0d4d8:ter.dry?0xc0a878:0x9a9450),HEA=mul(ter.snow?0xa8aeb0:ter.dry?0x9a7a58:0x6a5a3a),ALP=mul(ter.snow?0xb8bcc0:ter.dry?0x9a9078:0x7a8068);
   const RK=mul(ter.snow?0x8a8a88:ter.dry?0x9a8a70:0x77736b),SD=mul(ter.snow?0x8f8c86:war_sand(ter)),mixc=(r,g,b,M,t)=>[r*(1-t+M[0]*t),g*(1-t+M[1]*t),b*(1-t+M[2]*t)];
@@ -225,7 +225,11 @@ G.merge=function(parts){
   out.computeBoundingSphere();return out};
 // convert a prototype group into instanced meshes (merged per material)
 function instanceProto(proto,mats,parent,shadow=true){
-  if(!mats.length)return;proto.updateMatrixWorld(true);const byMat=new Map();
+  if(!mats.length)return;
+  // light mode (Quest): only the trees near the fight throw shadows; the far ones are drawn without
+  if(shadow&&G.lite&&G.lite()&&mats.length>8){const p=new THREE.Vector3(),near=[],far=[];for(const M of mats){p.setFromMatrixPosition(M);(Math.abs(p.x)<90&&p.z>-130&&p.z<70?near:far).push(M)}
+    if(near.length&&far.length){instanceProto(proto,near,parent,true);instanceProto(proto,far,parent,false);return}}
+  proto.updateMatrixWorld(true);const byMat=new Map();
   proto.traverse(m=>{if(m.isMesh){if(!byMat.has(m.material))byMat.set(m.material,[]);byMat.get(m.material).push({geo:m.geometry,matrix:m.matrixWorld})}});
   for(const[mat,parts]of byMat){const geo=G.merge(parts);const mm=mat.vertexColors?mat:mat;const im=new THREE.InstancedMesh(geo,mm,mats.length);
     if(!mat.vertexColors){geo.deleteAttribute('color')}
@@ -568,7 +572,7 @@ G.build=async function(war,progress,menu){
   layoutProps(war,era,ter,W,tc);
   await tick('Raising the terrain');
   G.ground=buildTerrain(ter);W.add(G.ground);
-  const wet=L.sea||L.geo.some(f=>['river','riverx','lake','marsh','sea'].includes(f.k));if(wet){const wg=new THREE.PlaneGeometry(26000,26000,320,320);wg.rotateX(-Math.PI/2);const wm=new THREE.MeshStandardMaterial({color:A.lin(war.t==='desert'?0x2e5a5e:0x2a4650),roughness:.07,metalness:.3,transparent:true,opacity:.9,polygonOffset:true,polygonOffsetFactor:3,polygonOffsetUnits:6});
+  const wet=L.sea||L.geo.some(f=>['river','riverx','lake','marsh','sea'].includes(f.k));if(wet){const wg=new THREE.PlaneGeometry(26000,26000,G.lite&&G.lite()?110:320,G.lite&&G.lite()?110:320);wg.rotateX(-Math.PI/2);const wm=new THREE.MeshStandardMaterial({color:A.lin(war.t==='desert'?0x2e5a5e:0x2a4650),roughness:.07,metalness:.3,transparent:true,opacity:.9,polygonOffset:true,polygonOffsetFactor:3,polygonOffsetUnits:6});
     wm.onBeforeCompile=sh=>{sh.uniforms.uT=G.windU;sh.vertexShader='uniform float uT;\n'+sh.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nfloat a1=position.x*.08+uT*1.1,a2=position.z*.13+uT*.8+position.x*.03;objectNormal=normalize(vec3(-cos(a1)*.0144-cos(a2)*.0055,1.,-cos(a2)*.0182));').replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.y+=sin(a1)*.18+sin(a2)*.14;')};
     const wmesh=new THREE.Mesh(wg,wm);wmesh.position.set(0,G.SEA,-45);wmesh.receiveShadow=true;W.add(wmesh);G.water=wmesh;if(L.sea)islandDressing(war,era,ter,W,tc,q)}else G.water=null;
   // trench dressing

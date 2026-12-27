@@ -16,6 +16,8 @@ const _vp=G.vmPose;G.vmPose=function(dt){const o=(_vp&&_vp.apply(this,arguments)
   // the same carry as when you run (player.js: the sprint pose), eased in and out so it moves like an arm rather than a slide;
   // the part the sprint pose already supplies is not added twice
   const k=low*low*(3-2*low)*(1-(P.sprintB||0));
+  // a pistol is carried pulled in close to the chest, both hands on it, muzzle a little down
+  {const w=G.weap&&G.weap();if(w&&w.pistol)return[o[0]-.04*k,o[1]-.02*k,o[2]+.13*k,o[3]-.42*k,o[4]+.08*k,o[5]]}
   return[o[0]-.06*k,o[1]-.06*k,o[2],o[3]-.35*k,o[4]+.75*k,o[5]+.25*k]};
 G.lowReady=()=>low;
 })();

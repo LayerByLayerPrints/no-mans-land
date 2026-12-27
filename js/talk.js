@@ -97,8 +97,8 @@ function say(u,kind,text,o={}){try{if(!u||!G.world||!G.cam)return null;if(u.isP)
 const _v=new THREE.Vector3();
 function tick(dt){const now=G.time||0;for(const e of POOL){const b=e.b;if(!b){e.s.visible=false;continue}const a=now-b.t0;
   if(a>b.life||!G.world||(b.u.alive===false&&b.kind!=='hit'&&b.kind!=='mandown')||b.u.root&&b.u.root.parent==null&&!b.u.remote){e.b=null;e.s.visible=false;continue}
-  head(b.u,_v);const d=G.cam?_v.distanceTo(G.cam.position):10,k=Math.max(.6,Math.min(3.2,d*.055)),pop=a<.14?.6+a/.14*.4:1,fade=a>b.life-.35?(b.life-a)/.35:1;
-  const sh=b.mood==='alarm'&&a<.5?Math.sin(a*70)*.02*k:0;e.s.position.set(_v.x+sh,_v.y+(a<.14?(1-a/.14)*-.08:0),_v.z);e.s.scale.set(k*pop*1.1,k*pop*.55,1);e.s.material.opacity=Math.max(0,fade);e.s.visible=true}}
+  head(b.u,_v);const d=G.cam?_v.distanceTo(G.cam.position):10,k=Math.max(.6,Math.min(3.2,d*.055)),pop=a<.26?(x=>.5+.5*(1+2.4*Math.pow(x-1,3)+1.4*Math.pow(x-1,2)))(a/.26):1+Math.sin(a*3.2)*.012,fade=a>b.life-.35?(b.life-a)/.35:1;
+  const sh=b.mood==='alarm'&&a<.5?Math.sin(a*70)*.02*k:0;e.s.position.set(_v.x+sh,_v.y+(a<.26?(1-a/.26)*-.1:Math.sin(a*2.1)*.01*k),_v.z);e.s.scale.set(k*pop*1.1,k*pop*.55,1);e.s.material.opacity=Math.max(0,fade);e.s.visible=true}}
 
 /* ---------------- who is saying what ---------------- */
 function nearest(x,z,r){let best=null,bd=r*r;for(const u of G.units||[]){if(!u.alive||u.remote||u.isP)continue;const d=(u.x-x)**2+(u.z-z)**2;if(d<bd){bd=d;best=u}}return best}

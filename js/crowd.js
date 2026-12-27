@@ -20,14 +20,14 @@ function figGeo(){const parts=[],add=(w,h,d,x,y,z,col,leg)=>{const g=new THREE.B
 function merge(gs){let n=0;for(const g of gs)n+=g.attributes.position.count;const out=new THREE.BufferGeometry(),P=new Float32Array(n*3),N=new Float32Array(n*3),Co=new Float32Array(n*3),L=new Float32Array(n),idx=[];let o=0;
   for(const g of gs){const pos=g.attributes.position,nor=g.attributes.normal,col=g.attributes.color,leg=g.attributes.aLeg;P.set(pos.array,o*3);N.set(nor.array,o*3);Co.set(col.array,o*3);L.set(leg.array,o);for(const i of g.index.array)idx.push(i+o);o+=pos.count}
   out.setAttribute('position',new THREE.BufferAttribute(P,3));out.setAttribute('normal',new THREE.BufferAttribute(N,3));out.setAttribute('color',new THREE.BufferAttribute(Co,3));out.setAttribute('aLeg',new THREE.BufferAttribute(L,1));out.setIndex(idx);return out}
-function headGeo(){if(G.charLook&&G.charLook()==='blocky'){const g=new THREE.BoxGeometry(.25,.25,.235);g.translate(0,1.69,0);return g}const g=new THREE.SphereGeometry(.12,8,6);g.scale(1,1.12,1.05);g.translate(0,1.66,0);return g}
-function hatGeo(era){let g;if(era<=1){g=new THREE.SphereGeometry(.15,8,5,0,PI*2,0,PI/2);g.translate(0,1.7,0)}else if(era<=3){g=new THREE.CylinderGeometry(.11,.12,.2,8);g.translate(0,1.83,0)}else{g=new THREE.SphereGeometry(.155,9,5,0,PI*2,0,PI/2);g.scale(1,.85,1.08);g.translate(0,1.72,0)}if(G.charLook&&G.charLook()==='blocky'){g.translate(0,-1.7,0);g.scale(1.3,1.3,1.3);g.translate(0,1.75,0)}return g}
+function headGeo(){if(G.charLook&&G.charLook()==='blocky'){const g=G.cubeLook&&!G.cubeLook()&&G.style&&G.style.rbox?G.style.rbox(.18,.2,.18,.04).clone():new THREE.BoxGeometry(.25,.25,.235);g.translate(0,G.cubeLook&&!G.cubeLook()?1.66:1.69,0);return g}const g=new THREE.SphereGeometry(.12,8,6);g.scale(1,1.12,1.05);g.translate(0,1.66,0);return g}
+function hatGeo(era){let g;if(era<=1){g=new THREE.SphereGeometry(.15,8,5,0,PI*2,0,PI/2);g.translate(0,1.7,0)}else if(era<=3){g=new THREE.CylinderGeometry(.11,.12,.2,8);g.translate(0,1.83,0)}else{g=new THREE.SphereGeometry(.155,9,5,0,PI*2,0,PI/2);g.scale(1,.85,1.08);g.translate(0,1.72,0)}if(G.charLook&&G.charLook()==='blocky'&&G.cubeLook&&G.cubeLook()){g.translate(0,-1.7,0);g.scale(1.3,1.3,1.3);g.translate(0,1.75,0)}return g}
 
 function animMat(base){base.onBeforeCompile=sh=>{sh.uniforms.uT=G.windU;
   sh.vertexShader='uniform float uT;\nattribute float aLeg;\nattribute vec3 aAnim;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     if(aLeg!=0.){float s=sin(uT*aAnim.z+aAnim.x)*.55*aAnim.y*aLeg;float yy=transformed.y-.92;float zz=transformed.z;transformed.y=.92+yy*cos(s)-zz*sin(s);transformed.z=yy*sin(s)+zz*cos(s);}
     transformed.y+=abs(sin(uT*aAnim.z+aAnim.x))*.05*aAnim.y;`)};return base}
-function inst(geo,mat,n){const m=new THREE.InstancedMesh(geo,mat,n);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.castShadow=true;m.receiveShadow=false;m.frustumCulled=false;return m}
+function inst(geo,mat,n){const m=new THREE.InstancedMesh(geo,mat,n);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.castShadow=!(G.lite&&G.lite());m.receiveShadow=false;m.frustumCulled=false;return m}
 
 function build(){clear();const war=G.war;if(!war||!G.world||!G.battle)return;
   // guerrilla wars were fought by small groups: no massed armies marching along a front
@@ -99,7 +99,8 @@ function update(dt){if(!G.war||!G.world||!G.battle||G.battle.camp)return;if(!C||
     if(m.dead){m.dt+=dt;m.fall=Math.min(1,m.fall+dt*2.2);continue}   // the dead stay dead
     live[m.team]++;m.fire-=dt;
     if(m.blk)formMember(m,dt,melee,musket);else bound(m,dt);
-    m.y=G.H(m.x,m.z)}
+    // the ground height only when he has moved a little (it is costly, and hundreds of men stand still)
+    if(m.hx==null||Math.abs(m.x-m.hx)>.25||Math.abs(m.z-m.hz)>.25){m.y=G.H(m.x,m.z);m.hx=m.x;m.hz=m.z}}
   // walking into a body lying out in the open slides it along the ground
   if(P&&P.alive&&!P.ride){for(const m of C.M){if(!m.dead||m.px||Math.abs(m.x-P.x)>1.4||Math.abs(m.z-P.z)>1.4)continue;const ox=m.x-P.x,oz=m.z-P.z,d=Math.hypot(ox,oz);
       if(d<.85&&d>1e-3&&Math.abs(m.y-P.y)<1.2){const e=.85-d;m.x+=ox/d*e;m.z+=oz/d*e;m.y=G.H(m.x,m.z);m.yaw+=(Math.random()-.5)*e*.8;if(AU.drag&&Math.random()<dt*4)AU.drag(m.x,m.y,m.z,.6)}}}
@@ -146,7 +147,7 @@ function formMember(m,dt,melee,musket){const b=m.blk;m.shot=m.swing=0;
   // archers and slingers in the rear ranks loose over the heads of the front
   if(melee&&m.rank>=2&&b.foe&&b.fd<170&&m.fire<=0){m.fire=rand(3.5,7);shoot(m,b.foe,b.fd,true,false)}}
 function bound(m,dt){m.shot=0;if(!m.st){m.st='fire';m.stT=rand(0,6)}m.stT-=dt;
-  m.ft=(m.ft||0)-dt;if(m.ft<=0||!m.foe||m.foe.dead){m.ft=rand(1.5,3);m.foe=nearXZ(m.x,m.z,m.team,160)}const f=m.foe,fd=f?Math.hypot(f.x-m.x,f.z-m.z):1e9;
+  m.ft=(m.ft||0)-dt;if(m.ft<=0||!m.foe||m.foe.dead){m.ft=rand(1.5,3);m.foe=nearXZ(m.x,m.z,m.team,60)||nearXZ(m.x,m.z,m.team,160)}const f=m.foe,fd=f?Math.hypot(f.x-m.x,f.z-m.z):1e9;
   if(m.stT<=0){if(m.st==='fire'){m.st='rush';m.stT=rand(2.5,5);
       if(f&&fd<28){m.tx=f.x+rand(-2,2);m.tz=f.z+rand(-2,2)}                     // close assault
       else if(f){const k=Math.min(rand(12,26),fd-20)/fd;m.tx=m.x+(f.x-m.x)*k+rand(-5,5);m.tz=m.z+(f.z-m.z)*k}
