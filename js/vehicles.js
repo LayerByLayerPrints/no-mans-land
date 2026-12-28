@@ -679,7 +679,9 @@ function nearest(){let best=null,bd=2.4;const fx=-Math.sin(P.yaw),fz=-Math.cos(P
   for(const v of G.vehicles)if(v.alive&&v.team===0&&v.crew){for(const k of['drive','pass','gun']){const d=jeepDoor(v,k);const b0=best;test(d.x,d.z,.2,v,'jeep',JVERB[k]);if(best!==b0&&best)best.seat=k}}
   for(const v of G.vehicles)if(v.alive&&v.team===0&&!v.crew)test(v.x,v.z,Math.min(v.hw,v.hl)+.6,v,v.type,v.light?'climb into the '+v.name.toLowerCase():v.type==='tank'?'climb into the '+(v.kind==='ww1'?'landship':'tank'):'drive the jeep');
   return best}
-G.interact=function(){if(!P.alive)return false;if(P.seatV){jeepLeave();return true}if(P.ride){if(!P.ride.obj.locked)exitRide();return true}const n=nearest();if(!n)return false;
+G.interact=function(){if(!P.alive)return false;if(P.seatV){jeepLeave();return true}if(P.ride){if(!P.ride.obj.locked)exitRide();return true}const n=nearest();if(!n)return false;return board(n)};
+G.board=n=>board(n);G.jeepDoor=jeepDoor;
+function board(n){if(!P.alive||P.ride||P.seatV)return false;
   if(n.seat){jeepTake(n.o,n.seat);return true}
   P.ride={type:n.type,obj:n.o,hud:n.o.hud||null};P.state='ready';P.ads=0;P.stance=0;P.lean=0;
   if(n.type==='emp'){const e=n.o;e.rel=0;P.yaw=e.yawP;P.pitch=0;AU.mech('in')}
@@ -751,7 +753,7 @@ function gunHands(e,dt){const MG=['hmg','doorgun','waist','lewis'];if(!MG.includ
     const mk=sd=>({h:G.fpHand(gl,cf,sd>0?'r':'l'),f:seg(.05,.038,sl),u:seg(.058,.05,sl),sd});
     e.hands={H,L:mk(1),R:mk(-1)};H.add(e.hands.L.h,e.hands.R.h);e.hands.L.h.scale.setScalar(.85);e.hands.R.h.scale.setScalar(.85);
     H.traverse(o=>{if(o.isMesh){o.castShadow=false;o.frustumCulled=false}})}
-  const Hs=e.hands;Hs.H.visible=true;const dg=el.userData.dg,k=e.rl>0?1-e.rl/e.cfg.rl:0,ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+  const Hs=e.hands;Hs.H.visible=!(G.vr&&G.vr.on&&G.vr.on());const dg=el.userData.dg,k=e.rl>0?1-e.rl/e.cfg.rl:0,ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
   const shake=e.kick*.006,gz=dg?-.44:-.36,gy=dg?-.045:-.02;
   for(const A_ of[Hs.L,Hs.R]){const sd=A_.sd;let W=new V3(sd*.075,gy+(Math.random()-.5)*shake,gz-.055+(Math.random()-.5)*shake);let c=1;
     if(sd>0&&e.rl>0&&dg){const cvT=new V3(.0,.11,-.1),can=new V3(.17,.0,-.16),tray=new V3(.06,.07,-.12),g0=W.clone();
@@ -792,8 +794,8 @@ function moveVeh(v,dt,r){const fx=Math.sin(v.yaw),fz=Math.cos(v.yaw),nx=v.x+fx*v
   const ox=v.x,oz=v.z;v.x=nx;v.z=nz;G.pushOut(v,r,(v.y||0)+.3);const blocked=Math.hypot(v.x-nx,v.z-nz)>.02;
   if(Math.abs(v.x)>185||Math.abs(v.z)>185){v.x=ox;v.z=oz;v.spd=0}
   return blocked}
-function jeepRide(v,dt){const k=G.keys,thr=(k.KeyW?1:0)-(k.KeyS?1:0),st=(k.KeyA?1:0)-(k.KeyD?1:0);v.steer=lerp(v.steer,st*.5,Math.min(1,dt*4));
-  if(thr>0)v.spd=Math.min(17,v.spd+(v.spd<0?14:6.5)*dt);else if(thr<0)v.spd=Math.max(-5,v.spd-(v.spd>0?14:4)*dt);else v.spd*=1-Math.min(1,dt*.7);
+function jeepRide(v,dt){const k=G.keys,VD=G.vrDrive,thr=VD?VD.thr:(k.KeyW?1:0)-(k.KeyS?1:0),st=(k.KeyA?1:0)-(k.KeyD?1:0);if(VD&&VD.steer!=null)v.steer=clamp(VD.steer,-.5,.5);else v.steer=lerp(v.steer,st*.5,Math.min(1,dt*4));
+  if(thr>0)v.spd=Math.min(17,v.spd+(v.spd<0?14:6.5)*dt*thr);else if(thr<0)v.spd=Math.max(-5,v.spd-(v.spd>0?14:4)*dt*-thr);else v.spd*=1-Math.min(1,dt*.7);
   const pyaw=v.yaw;v.yaw+=v.spd/2.4*Math.tan(v.steer)*dt;P.yaw+=v.yaw-pyaw;
   if(moveVeh(v,dt,1.25)&&Math.abs(v.spd)>3){G.shake(Math.min(.6,Math.abs(v.spd)/20));AU.metal(v.x,v.y+1,v.z);G.hitVehicle(v,Math.abs(v.spd)*3,'crash');v.spd*=-.25}
   align(v,dt);v.wheels.forEach(w=>w.rotation.x+=v.spd*dt/.38);crush(v,dt);
@@ -804,7 +806,7 @@ function jeepCab(v,dt){if(!v.sw)return;const ang=-v.steer*2.4;v.sw.rotation.z=an
     const H=grp();v.g.add(H);const seg=(r0,r1,m)=>{const g=new THREE.CylinderGeometry(r1,r0,1,14,3,true);g.translate(0,.5,0);const o=new THREE.Mesh(g,m);H.add(o);return o};
     const mk=sd=>({h:G.fpHand(gl,cf,sd>0?'l':'r'),f:seg(.05,.038,sl),u:seg(.058,.05,sl),sd});v.hands={H,L:mk(-1),R:mk(1)};H.add(v.hands.L.h,v.hands.R.h);v.hands.L.h.scale.setScalar(.8);v.hands.R.h.scale.setScalar(.8);
     H.traverse(o=>{if(o.isMesh){o.castShadow=false;o.frustumCulled=false}})}
-  const Hs=v.hands;if(!Hs)return;Hs.H.visible=true;v.handT=G.time;v.g.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(v.g.matrixWorld).invert();
+  const Hs=v.hands;if(!Hs)return;if(G.vr&&G.vr.on&&G.vr.on()){Hs.H.visible=false;return}Hs.H.visible=true;v.handT=G.time;v.g.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(v.g.matrixWorld).invert();
   const pl=(o,a,b)=>{o.position.copy(a);const d=b.clone().sub(a);o.scale.set(1,d.length(),1);o.quaternion.setFromUnitVectors(new V3(0,1,0),d.normalize())};
   const ctr=v.swG.localToWorld(new V3()).applyMatrix4(inv),axis=new V3(0,0,1).applyQuaternion(v.swG.quaternion).normalize();
   // the hands turn with the wheel up to about 35 degrees, then slide on the rim (push-pull steering), so neither comes up into your face
@@ -818,8 +820,8 @@ function jeepCab(v,dt){if(!v.sw)return;const ang=-v.steer*2.4;v.sw.rotation.z=an
     const fing=away.clone().multiplyScalar(.8).addScaledVector(toC,.35).normalize(),palm=toC.clone().addScaledVector(fing,-toC.dot(fing)).normalize(),wr=W.clone().addScaledVector(fing,-.075).addScaledVector(toC,-.03);
     pl(A_.f,E,wr.clone().addScaledVector(fing,-.02));const yl=fing.clone().negate(),xl=new V3().crossVectors(yl,palm);
     A_.h.position.copy(wr);A_.h.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xl,yl,palm));G.fpCurl(A_.h,.85)}}
-function tankRide(v,dt){const k=G.keys,Mo=G.mouse,thr=(k.KeyW?1:0)-(k.KeyS?1:0),st=(k.KeyA?1:0)-(k.KeyD?1:0),mx=v.light?12:v.kind==='modern'?11:v.kind==='ww1'?2.2:8;
-  if(thr>0)v.spd=Math.min(mx,v.spd+3*dt);else if(thr<0)v.spd=Math.max(-3,v.spd-4*dt);else v.spd*=1-Math.min(1,dt*1.5);
+function tankRide(v,dt){const k=G.keys,Mo=G.mouse,VD=G.vrDrive,thr=VD?VD.thr:(k.KeyW?1:0)-(k.KeyS?1:0),st=VD?VD.st:(k.KeyA?1:0)-(k.KeyD?1:0),mx=v.light?12:v.kind==='modern'?11:v.kind==='ww1'?2.2:8;
+  if(thr>.05)v.spd=Math.min(mx*Math.min(1,thr*1.15),v.spd+3*dt*Math.min(1,thr*1.5));else if(thr<-.05)v.spd=Math.max(-3,v.spd-4*dt*Math.min(1,-thr*1.5));else v.spd*=1-Math.min(1,dt*1.5);
   v.yaw+=st*dt*(.75-Math.abs(v.spd)/mx*.25);if(moveVeh(v,dt,2.3))v.spd*=.6;align(v,dt);v.wheels.forEach(w=>w.rotation.x+=v.spd*dt/.34);crush(v,dt);
   v.kick=Math.max(0,v.kick-dt*2.5);
   if(v.turret){const want=ad(v.yaw,P.yaw+PI),rate=v.light?2.2:v.kind==='modern'?1.4:.9;v.tr+=clamp(ad(v.tr,want),-rate*dt,rate*dt);v.turret.rotation.y=v.tr;

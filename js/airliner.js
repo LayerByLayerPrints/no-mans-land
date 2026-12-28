@@ -528,7 +528,8 @@ function anim(pl,dt){const m=pl.m,f=pl.f||IDLE,t=G.time||0;
   // the lights
   const L=m.lights;if(L){const run=f.eng>.3||f.n1>.25,air=!f.ground,bl=run&&(t*1.1%1)<.12,ph=t%1.2,st=(air||(f.thr>.5&&f.spd>5))&&(ph<.05||(ph>.12&&ph<.17)),ld=(air&&((f.y||0)-G.H(f.x,f.z))<900)||(f.ground&&f.thr>.4);
     for(const s of L.bcn)s.visible=bl;for(const s of L.str)s.visible=st;for(const s of L.land)s.visible=ld;for(const s of L.nav)s.visible=!(pl.f&&pl.f.crashed)}}
-function cam(pl,dt){const f=pl.f;pl.g.updateMatrixWorld(true);let e;
+G.linerEye=pl=>{pl.g.updateMatrixWorld(true);return{p:pl.g.localToWorld(EYE.clone()),q:pl.g.quaternion.clone().multiply(QF)}};
+function cam(pl,dt){const f=pl.f;pl.g.updateMatrixWorld(true);let e;if(G.vr&&G.vr.on&&G.vr.on())f.view=0;
   if(f.view){// outside: behind and above; swing round with the mouse
     const c=pl.g.localToWorld(new V3(-2,3,0)),yaw=f.hdg+PI+f.lkY,pit=.2-f.lkP,d=58;e=new V3(c.x+Math.cos(yaw)*Math.cos(pit)*d,c.y+Math.sin(pit)*d,c.z-Math.sin(yaw)*Math.cos(pit)*d);
     const gh=G.H(e.x,e.z)+2;if(e.y<gh)e.y=gh;G.cam.position.copy(e);G.cam.up.set(0,1,0);G.cam.lookAt(c)}

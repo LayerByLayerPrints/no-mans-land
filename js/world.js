@@ -94,14 +94,20 @@ fragmentShader:`uniform vec3 sunDir,zen,hor,sunCol;uniform float cloud,over,time
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<6;i++){s+=a*noise(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
-void main(){vec3 d=normalize(vDir);float h=d.y;float t=pow(clamp(h,0.,1.),.42);vec3 col=mix(hor,zen,t);
+void main(){vec3 d=normalize(vDir);float h=d.y;float t=pow(clamp(h,0.,1.),.42);
+ // a low sun warms the sky only on its own side; the far side of the horizon is cool grey-blue, and between the glowing
+ // horizon and the deep blue overhead the sky passes through a pale band, not through purple
+ float low=1.-smoothstep(.08,.5,sunDir.y);vec2 hd=normalize(d.xz+vec2(1e-5)),hs=normalize(sunDir.xz+vec2(1e-5));float tw=pow(dot(hd,hs)*.5+.5,1.6);
+ vec3 cool=mix(vec3(dot(hor,vec3(.333))),zen*1.8,.42);vec3 horA=mix(hor,mix(cool,hor,tw),low);
+ vec3 mid=mix(mix(hor,zen,.5),mix(vec3(dot(horA,vec3(.36))),zen*1.6,.5),low*.9);
+ vec3 col=mix(mix(horA,mid,smoothstep(0.,.45,t)),zen,smoothstep(.35,1.,t));
  float sd=max(dot(d,sunDir),0.);col+=sunCol*(pow(sd,5.)*.16+pow(sd,60.)*.5)*(1.-over*.75);
  if(h>-.03){vec2 uv=d.xz/(max(h,0.)+.18)*.32;float n=fbm(uv*1.1+vec2(time*.006,time*.002));float n2=fbm(uv*2.7-vec2(time*.01,0.));
   float cov=mix(.66,.3,cloud);float c=smoothstep(cov,cov+.32,n*.8+n2*.25)*smoothstep(.04,.4,h);
   float lum=dot(hor,vec3(.333));vec3 base=mix(vec3(lum*1.35),hor*1.15,.35);vec3 cc=base*(.72+.55*pow(sd,3.))+sunCol*pow(sd,8.)*.25*(1.-over);
   cc*=1.-smoothstep(.5,1.2,n2)*.35*(.5+over);col=mix(col,cc,c*.95);}
  col+=sunCol*smoothstep(.99955,.9998,sd)*40.*(1.-over*.92)*(1.-env);
- col=mix(col,hor*.75,smoothstep(0.,-.2,h));col=mix(col,min(col,vec3(1.6)),env);gl_FragColor=vec4(col,1.);}`};
+ col=mix(col,horA*.75,smoothstep(0.,-.2,h));col=mix(col,min(col,vec3(1.6)),env);gl_FragColor=vec4(col,1.);}`};
 function makeSky(){const m=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.clone(SKY.uniforms),vertexShader:SKY.vertexShader,fragmentShader:SKY.fragmentShader,side:THREE.BackSide,depthWrite:false,depthTest:false,fog:false});
   const s=new THREE.Mesh(new THREE.SphereGeometry(900,32,16),m);s.renderOrder=-10;s.frustumCulled=false;return s}
 
@@ -224,13 +230,13 @@ G.merge=function(parts){
   if(skin){out.setAttribute('skinIndex',new THREE.BufferAttribute(si,4));out.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4))}
   out.computeBoundingSphere();return out};
 // convert a prototype group into instanced meshes (merged per material)
-function instanceProto(proto,mats,parent,shadow=true){
+function instanceProto(proto,mats,parent,shadow=true,noCards=false){
   if(!mats.length)return;
-  // light mode (Quest): only the trees near the fight throw shadows; the far ones are drawn without
-  if(shadow&&G.lite&&G.lite()&&mats.length>8){const p=new THREE.Vector3(),near=[],far=[];for(const M of mats){p.setFromMatrixPosition(M);(Math.abs(p.x)<90&&p.z>-130&&p.z<70?near:far).push(M)}
-    if(near.length&&far.length){instanceProto(proto,near,parent,true);instanceProto(proto,far,parent,false);return}}
+  // light mode (Quest): only the trees near the fight throw shadows and carry their leaves; the far ones are drawn without
+  if(shadow&&!noCards&&G.lite&&G.lite()&&mats.length>8){const p=new THREE.Vector3(),near=[],far=[];for(const M of mats){p.setFromMatrixPosition(M);(Math.abs(p.x)<90&&p.z>-130&&p.z<70?near:far).push(M)}
+    if(near.length&&far.length){instanceProto(proto,near,parent,true);instanceProto(proto,far,parent,false,true);return}}
   proto.updateMatrixWorld(true);const byMat=new Map();
-  proto.traverse(m=>{if(m.isMesh){if(!byMat.has(m.material))byMat.set(m.material,[]);byMat.get(m.material).push({geo:m.geometry,matrix:m.matrixWorld})}});
+  proto.traverse(m=>{if(m.isMesh&&!(noCards&&m.material.userData.card)){if(!byMat.has(m.material))byMat.set(m.material,[]);byMat.get(m.material).push({geo:m.geometry,matrix:m.matrixWorld})}});
   for(const[mat,parts]of byMat){const geo=G.merge(parts);const mm=mat.vertexColors?mat:mat;const im=new THREE.InstancedMesh(geo,mm,mats.length);
     if(!mat.vertexColors){geo.deleteAttribute('color')}
     mats.forEach((M,i)=>im.setMatrixAt(i,M));im.castShadow=shadow;im.receiveShadow=true;parent.add(im)}

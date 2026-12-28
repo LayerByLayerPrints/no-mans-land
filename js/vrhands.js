@@ -37,12 +37,47 @@ const ZONE={
   torso:q=>q.y>-.8&&q.y<-.12&&q.z>-.12&&q.z<.38&&Math.abs(q.x)<.32};
 
 /* ---------------- the hands you see ---------------- */
-function handMesh(h){const g=new THREE.Group(),modern=era()>=5,col=modern?0x3e3b30:0xc49a78,m=new THREE.MeshStandardMaterial({color:col,roughness:.85,flatShading:true});
-  const palm=new THREE.Mesh(new THREE.BoxGeometry(.075,.028,.09),m);palm.position.set(0,0,.01);g.add(palm);
-  const fing=new THREE.Group();fing.position.set(0,0,-.035);g.add(fing);const f=new THREE.Mesh(new THREE.BoxGeometry(.072,.024,.07),m);f.position.set(0,0,-.035);fing.add(f);
-  const th=new THREE.Mesh(new THREE.BoxGeometry(.022,.022,.055),m);th.position.set(h==='l'?.045:-.045,.004,-.005);th.rotation.y=h==='l'?-.5:.5;g.add(th);
-  const cuff=new THREE.Mesh(new THREE.BoxGeometry(.085,.05,.05),new THREE.MeshStandardMaterial({color:modern?0x56553f:0x5d5a40,roughness:.9,flatShading:true}));cuff.position.set(0,0,.075);g.add(cuff);
-  g.rotation.x=-.5;g.userData.fing=fing;return g}
+/* your hands: life-size, with a palm, four fingers of three joints each and a two-jointed thumb, nails, skin that takes
+   the light like skin, and your sleeve's cuff. The fingers do what yours do on the controller: the index finger lies along
+   the trigger when it touches it and closes as you squeeze; the other three close with the grip; the thumb comes down
+   when it rests on a button, the stick or the thumb rest, and stands up when it doesn't. Holding the rifle or the pistol,
+   your hand is wrapped round its grip with the finger on the trigger. Built for the right hand in the controller's own
+   space (fingers forward, palm toward the handle, thumb up) and mirrored for the left. */
+const FING=[{y:.026,L:[.042,.025,.02],r:.0094,sp:.07},{y:.0085,L:[.046,.029,.021],r:.0098,sp:.02},{y:-.0095,L:[.043,.027,.02],r:.0093,sp:-.03},{y:-.0265,L:[.034,.021,.018],r:.0082,sp:-.09}];
+const TH_REST=new V3(-.25,.8,-.55).normalize(),TH_BTN=new V3(-.12,.32,-.94).normalize(),TH_WRAP=new V3(-.72,.18,-.67).normalize(),Z_=new V3(0,0,-1);
+function handMesh(h){const kit=G.fpArmKit?G.fpArmKit():null,sk=kit?kit.sk:new THREE.MeshStandardMaterial({color:0xd09a7c,roughness:.55}),nail=NMLA.mat(0xe0b2a0,{r:.32}),
+    cuffM=kit&&kit.cuff?kit.cuff:new THREE.MeshStandardMaterial({color:0x5d5a40,roughness:.9});
+  const root=new THREE.Group();if(h==='l')root.scale.x=-1;const H=new THREE.Group();H.position.set(.014,0,.004);root.add(H);
+  const ball=(r,x,y,z,sx,sy,sz,p,m)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),m||sk);o.position.set(x,y,z);o.scale.set(sx,sy,sz);p.add(o);return o};
+  const seg=(r0,r1,L,p)=>{const g=new THREE.CylinderGeometry(r1,r0,L,12,2);g.rotateX(-Math.PI/2);g.translate(0,0,-L/2);const o=new THREE.Mesh(g,sk);o.scale.x=.88;p.add(o);return o};
+  // the palm: thick at the heel, thinner toward the knuckles; the pad under the thumb
+  ball(1,.004,-.001,-.008,.017,.045,.05,H);ball(.02,.005,-.016,.03,.95,1.45,.9,H);ball(.017,-.004,.022,.01,.85,1,1.35,H);
+  const F=[];
+  for(const f of FING){const k=new THREE.Group();k.position.set(.004,f.y,-.05);H.add(k);ball(f.r*1.08,0,0,0,.95,1,1,k);const ch=[];let par=k;
+    for(let j=0;j<3;j++){const g=new THREE.Group();par.add(g);const r0=f.r*(1-j*.1),r1=f.r*(1-(j+1)*.1);seg(r0,r1,f.L[j],g);ball(r1*1.02,0,0,-f.L[j],.88,1,1,g);
+      if(j===2)ball(r1*.85,r1*.62,0,-f.L[j]*.58,.3,1,1.3,g,nail);const nx=new THREE.Group();nx.position.z=-f.L[j];g.add(nx);ch.push(g);par=nx}
+    k.rotation.x=f.sp;F.push(ch)}
+  // the thumb, from the heel of the hand on the index side
+  const tb=new THREE.Group();tb.position.set(-.006,.03,.012);H.add(tb);const t1=new THREE.Group();tb.add(t1);seg(.0118,.011,.034,t1);ball(.011,0,0,-.034,.9,1,1,t1);
+  const t2=new THREE.Group();t2.position.z=-.034;t1.add(t2);seg(.011,.0098,.03,t2);ball(.0098,0,0,-.03,.9,1,1,t2);ball(.0085,.0068,0,-.019,.3,1,1.3,t2,nail);
+  tb.quaternion.setFromUnitVectors(Z_,TH_REST);
+  // the cuff of your sleeve at the wrist
+  {const g=new THREE.CylinderGeometry(.04,.043,.06,18,1,true);g.rotateX(Math.PI/2);const c=new THREE.Mesh(g,cuffM);c.position.set(.006,0,.085);c.material.side=THREE.DoubleSide;H.add(c);const cap=new THREE.Mesh(new THREE.CircleGeometry(.041,18),sk);cap.position.set(.006,0,.07);H.add(cap)}
+  root.traverse(o=>{if(o.isMesh){o.castShadow=false;o.frustumCulled=false}});
+  root.userData={F,tb,t1,t2,H,cur:{i:0,m:0,th:0,w:0}};return root}
+const _tq=new THREE.Quaternion(),_td=new V3();
+// set the fingers from what your real fingers are doing on the controller
+function fingers(H,h,dt){const U=H.mesh&&H.mesh.userData;if(!U||!U.F)return;const g=pad(h),b=i=>g&&g.buttons[i]||{value:0,pressed:false,touched:false};
+  const tr=b(0),gr=b(1),thT=!!(b(3).touched||b(4).touched||b(5).touched||(g&&g.buttons[6]&&g.buttons[6].touched)||b(3).pressed||b(4).pressed||b(5).pressed);
+  let idx=tr.touched||tr.pressed||tr.value>.02?.32+.62*(tr.value||(tr.pressed?1:0)):.04,mid=.12+.86*(gr.value||(gr.pressed?1:0)),th=thT?1:0,w=0;
+  const gun=h==='r'&&!P.unarmed&&!G.fpHide&&!P.ride&&!(G.vrAnimMode&&G.vrAnimMode())&&!!(G.pgunP&&G.pgunP());
+  if(gun){mid=Math.max(mid,.9);idx=Math.max(idx,.3+.42*(tr.value||0));w=Math.max(w,.75)}
+  if(H.held){mid=Math.max(mid,.85);idx=Math.max(idx,.7);w=Math.max(w,.6)}
+  if(H.grip&&!H.held)w=Math.max(w,mid*.8);
+  const C=U.cur,k=Math.min(1,dt*22);C.i+=(idx-C.i)*k;C.m+=(mid-C.m)*k;C.th+=(th-C.th)*k;C.w+=(w-C.w)*k;
+  U.F.forEach((ch,i)=>{const c=i===0?C.i:C.m*(1+i*.04);ch[0].rotation.y=c*1.25;ch[1].rotation.y=c*1.55;ch[2].rotation.y=c*1.05});
+  _td.copy(TH_REST).lerp(TH_BTN,C.th).lerp(TH_WRAP,C.w).normalize();U.tb.quaternion.slerp(_tq.setFromUnitVectors(Z_,_td),k);
+  U.t1.rotation.y=C.w*.35;U.t2.rotation.y=C.th*.25+C.w*.55;U.H.position.x=.014+.024*C.w}
 
 /* ---------------- things you hold ---------------- */
 function item(k){const gp=G.pgunP&&G.pgunP();let o;
@@ -172,10 +207,20 @@ function hands(dt){for(const h of['l','r']){const H=HS[h],g=grip(h);if(!g)contin
     const gpd=pad(h),gr=!!(gpd&&gpd.buttons[1]&&gpd.buttons[1].pressed)||h==='l'&&!!(gpd&&gpd.buttons[0]&&gpd.buttons[0].pressed);H.gripE=gr&&!H.grip;H.gripR=!gr&&H.grip;H.grip=gr;
     const q=loc(H.p);const z=ZONE.mouth(q)?'mouth':ZONE.brow(q)?'brow':ZONE.chest(q)?'chest':ZONE.belt(q)?'belt':ZONE.hip(q)?'hip':ZONE.hair(q)?'hair':ZONE.torso(q)?'torso':null;
     if(z!==H.zone){H.zone=z;if(z&&(z==='belt'||z==='chest'||z==='hip'))buzz(h,.12,12)}
-    if(!H.mesh){H.mesh=handMesh(h);}if(H.mesh.parent!==g)g.add(H.mesh);H.curl+=((H.grip||H.held?1:0)-H.curl)*Math.min(1,dt*18);H.mesh.userData.fing.rotation.x=-H.curl*1.3;
-    H.mesh.visible=!(h==='r'&&!G.fpHide&&!P.unarmed)}}
-function physics(dt){for(let i=drops.length-1;i>=0;i--){const d=drops[i];d.t+=dt;if(d.t>8){d.o.parent&&d.o.parent.remove(d.o);drops.splice(i,1);continue}const gy=G.H(d.o.position.x,d.o.position.z)+.02;
-  if(d.o.position.y>gy){d.v.y-=9.8*dt;d.o.position.addScaledVector(d.v,dt);d.o.rotation.x+=dt*3;if(d.o.position.y<=gy){d.o.position.y=gy;d.v.set(0,0,0);AU.mech&&AU.mech('rustle')}}}}
+    if(!H.mesh||H.meshEra!==era()){if(H.mesh&&H.mesh.parent)H.mesh.parent.remove(H.mesh);H.mesh=handMesh(h);H.meshEra=era()}if(H.mesh.parent!==g)g.add(H.mesh);H.curl+=((H.grip||H.held?1:0)-H.curl)*Math.min(1,dt*18);fingers(H,h,dt);
+    H.mesh.visible=true}}
+function physics(dt){while(drops.length>36){const d=drops.shift();d.o.parent&&d.o.parent.remove(d.o)}
+  for(let i=drops.length-1;i>=0;i--){const d=drops[i];d.t+=dt;if(d.t>60){d.o.parent&&d.o.parent.remove(d.o);drops.splice(i,1);continue}if(d.rest)continue;
+    const o=d.o,p=o.position;if(!d.w)d.w=new V3((Math.random()-.5)*9,(Math.random()-.5)*5,(Math.random()-.5)*9);
+    for(let s=0;s<2;s++){const h=dt/2,ox=p.x,oz=p.z;d.v.y-=9.8*h;d.v.multiplyScalar(1-.08*h);p.addScaledVector(d.v,h);o.rotation.x+=d.w.x*h;o.rotation.y+=d.w.y*h;o.rotation.z+=d.w.z*h;
+      // walls: it bounces off
+      if(G.blocked&&G.blocked(p.x,p.z,.03)&&!G.blocked(ox,oz,.03)){const bx=G.blocked(p.x,oz,.03),bz=G.blocked(ox,p.z,.03);if(bx){p.x=ox;d.v.x*=-.35}if(bz){p.z=oz;d.v.z*=-.35}if(!bx&&!bz){p.x=ox;p.z=oz;d.v.x*=-.35;d.v.z*=-.35}d.w.multiplyScalar(.6)}
+      const gy=(G.floorAt?G.floorAt(p.x,p.z,p.y+.2):G.H(p.x,p.z))+.018;
+      if(p.y<gy){p.y=gy;if(d.v.y<-1.1){d.v.y*=-.3;d.v.x*=.55;d.v.z*=.55;d.w.multiplyScalar(.45);if(G.time-(d.snd||0)>.12){d.snd=G.time;AU.mech&&AU.mech('rustle')}}
+        else{d.v.y=0;const f=1-Math.min(1,h*7);d.v.x*=f;d.v.z*=f;d.w.multiplyScalar(1-Math.min(1,h*9));
+          // it lies down flat on one side
+          const flat=a=>Math.round(a/(PI/2))*(PI/2);o.rotation.x+=(flat(o.rotation.x)-o.rotation.x)*Math.min(1,h*10);o.rotation.z+=(flat(o.rotation.z)-o.rotation.z)*Math.min(1,h*10);
+          if(d.v.lengthSq()<.0025&&d.w.lengthSq()<.04)d.rest=true}}}}}
 // VR plays like the game on the screen: the game's own arms and animations do the reloads, the bolt, grenades, dressings,
 // blows and camp jobs. What stays from here is the drill panel (the timing bar you can't see otherwise) and two-handed aim.
 const GAME=true;
@@ -227,10 +272,10 @@ function guided(dt){const w=G.weap&&G.weap(),pa=pad('r'),a=!!(pa&&pa.buttons[4]&
    Reloading is done by hand, one step at a time: the part to use glows yellow, an arrow shows the way, a card says what to
    do. Tap A to start a reload; hold A and your soldier does it for you, animated, as on the screen. */
 let autoReq=false,aT=-1,aDown=false,SL=null,climb=null,toldSlots=false;
-G.vrAnimMode=()=>{if(!on())return true;const F=G.fpAnim&&G.fpAnim.busy&&G.fpAnim.busy();return!!(F||P.state==='reload'&&!R||P.state==='switch'||P.state==='throw'||P.bandT>0||P.state==='cycle'&&CY&&CY.s==='auto'||P.ride)};
+G.vrAnimMode=()=>{if(!on())return true;const F=G.fpAnim&&G.fpAnim.busy&&G.fpAnim.busy();return!!(F||P.state==='reload'&&!R||P.state==='switch'||P.state==='throw'||P.bandT>0||P.state==='cycle'&&CY&&CY.s==='auto'||P.ride&&!(G.vrRide&&G.vrRide.handsOn()))};
 function slotPt(k){const p=head.clone();if(k==='belt')p.addScaledVector(fw,.17).addScaledVector(rt,-.06).y-=.6;else if(k==='chest')p.addScaledVector(fw,.17).addScaledVector(rt,.01).y-=.36;
   else if(k==='hip')p.addScaledVector(fw,.02).addScaledVector(rt,-.3).y-=.72;else if(k==='back')p.addScaledVector(fw,-.14).addScaledVector(rt,.18).y-=.08;else if(k==='side')p.addScaledVector(fw,.03).addScaledVector(rt,.27).y-=.74;
-  else if(k==='strap')p.addScaledVector(fw,.12).addScaledVector(rt,-.15).y-=.24;return p}
+  else if(k==='strap')p.addScaledVector(fw,.13).addScaledVector(rt,-.14).y-=.36;return p}
 function slotMake(){if(SL)return SL;SL={};const mk=c=>{const m=new THREE.Mesh(new THREE.BoxGeometry(.09,.07,.05),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.45,depthTest:false,toneMapped:false}));m.renderOrder=29;return m};
   for(const k of['belt','chest','hip'])SL[k]=mk(0xffd23a);return SL}
 /* what you carry, where you carry it: the rifle slung across your back over the right shoulder, the pistol in its holster on
@@ -251,7 +296,7 @@ function light(S,on){if(S.lit===on)return;S.lit=on;for(const q of S.mats){if(!q.
 const _q=new THREE.Quaternion(),_e=new THREE.Euler();
 function placeStow(k,S){const p=slotPt(k),yaw=Math.atan2(-fw.x,-fw.z);S.o.position.copy(p);
   // the rifle: muzzle up over the right shoulder, slanting across the back; the pistol: muzzle down, grip forward; the knife: point down, handle up
-  if(k==='back')_e.set(-1.25,yaw+PI*.06,.55,'YXZ');else if(k==='side')_e.set(PI/2,yaw+PI,0,'YXZ');else _e.set(PI/2,yaw+PI*.92,0,'YXZ');
+  if(k==='back')_e.set(-1.25,yaw+PI*.06,.55,'YXZ');else if(k==='side')_e.set(-PI/2,yaw+PI,0,'YXZ');else _e.set(-PI/2,yaw+PI*.92,0,'YXZ');
   S.o.quaternion.setFromEuler(_e);if(k==='back')S.o.position.addScaledVector(fw,-.04)}
 function slots(){const S=slotMake(),L=HS.l,Rh=HS.r,t=G.time||0;const use={
    belt:L.p.distanceTo(slotPt('belt'))<.3&&(R&&R.stage==='fetch'),
@@ -261,11 +306,24 @@ function slots(){const S=slotMake(),L=HS.l,Rh=HS.r,t=G.time||0;const use={
   // the weapons on your body
   const ix=invIdx(),busy=!!R||P.state!=='ready'&&P.state!=='draw'||!P.alive||P.ride;
   for(const k of['back','side','strap']){const i=ix[k],it=i>=0?P.inv[i]:null;const St=STOW[k];
-    if(!it||i===P.cur||!P.alive||P.ride){if(St&&St.o.parent)St.o.parent.remove(St.o);continue}
+    if(!it||i===P.cur&&!P.holst||!P.alive||P.ride){if(St&&St.o.parent)St.o.parent.remove(St.o);continue}
     const M_=stowModel(k,it);if(!M_)continue;if(M_.o.parent!==G.scene)G.scene.add(M_.o);placeStow(k,M_);
     const near=Rh.p.distanceTo(k==='back'?slotPt('back').add(_v.set(0,.06,0)):slotPt(k))<(k==='back'?.26:.2);light(M_,near&&!busy);
     if(near&&!busy&&!M_.buzzed){buzz('r',.25,20);M_.buzzed=1}else if(!near)M_.buzzed=0;
-    if(near&&!busy&&Rh.gripE){G.invSelect&&G.invSelect(i);buzz('r',.7,45);AU.mech&&AU.mech('rustle')}}}
+    if(near&&!busy&&Rh.gripE){if(P.holst&&i===P.cur){P.holst=false;P.unarmed=false;P.state='ready'}else{G.invSelect&&G.invSelect(i);if(P.holst&&P.invTo===i){P.holst=false;P.unarmed=false}}Rh.gripE=false;buzz('r',.7,45);AU.mech&&AU.mech('rustle')}}
+  holster(busy)}
+/* putting it away: bring the weapon in your hand to where it is carried (the rifle over your right shoulder, the pistol down
+   to its holster, the blade to the strap) and the place shows yellow; squeeze the grip and it goes in. Your hand is free:
+   for the wheel, a ladder, a wall. Reach back to it and squeeze to draw it again. */
+let HG=null,toldHol=false;
+function holGhost(k){if(!HG)HG={};if(HG[k])return HG[k];const sz=k==='back'?[.07,.07,.95]:k==='side'?[.055,.09,.22]:[.04,.035,.26];
+  const m=new THREE.Mesh(new THREE.BoxGeometry(...sz),new THREE.MeshBasicMaterial({color:0xffd23a,transparent:true,opacity:.35,depthTest:false,toneMapped:false}));m.renderOrder=29;
+  const g=new THREE.Group();g.add(m);m.position.z=k==='back'?-.2:-.04;HG[k]={o:g,m};return HG[k]}
+function holster(busy){const Rh=HS.r,it=P.inv&&P.inv[P.cur];let show=null;
+  if(it&&!P.holst&&!P.unarmed&&!busy&&P.state==='ready'&&!P.slot===(it.k!=='melee')){const k=it.k==='melee'?'strap':it.pistol?'side':'back',pt=k==='back'?slotPt('back').add(_v.set(0,.06,0)):slotPt(k);
+    if(Rh.p.distanceTo(pt)<(k==='back'?.3:.22)){show=k;if(Rh.gripE){P.holst=true;P.unarmed=true;Rh.gripE=false;buzz('r',.8,50);AU.mech&&AU.mech('in');
+        if(!toldHol){toldHol=true;say('Put away. Reach for it and squeeze the grip to draw it again.')}show=null}}}
+  for(const k of['back','side','strap']){const g=HG&&HG[k];if(k===show){const H=holGhost(k);if(H.o.parent!==G.scene)G.scene.add(H.o);placeStow(k,H.o.userData.S||(H.o.userData.S={o:H.o}));H.m.material.opacity=.22+.18*Math.sin((G.time||0)*9)}else if(g&&g.o.parent)g.o.parent.remove(g.o)}}
 function stowHide(){for(const k in STOW){const S=STOW[k];if(S.o.parent)S.o.parent.remove(S.o)}}
 function guideAt(pt,dir,step,title,line,hdr,held){const gd=guideMake(),t=G.time||0,cd=cardOK(hdr+title);for(const k of['glow','ring'])if(gd[k].parent!==G.scene)G.scene.add(gd[k]);if(cd){if(gd.card.parent!==G.scene)G.scene.add(gd.card)}else if(gd.card.parent)gd.card.parent.remove(gd.card);
   const pulse=.45+.35*Math.sin(t*8);gd.glow.position.copy(pt);gd.glow.material.opacity=held?.22:pulse;gd.ring.position.copy(pt);gd.ring.lookAt(head);gd.ring.material.opacity=held?0:pulse*.8;
@@ -303,13 +361,13 @@ function solid(){const L=HS.l;if(!L.mesh||!L.mesh.visible)return;const g=grip('l
 let emT=0,emWas=false;function emptyHint(dt){const w=G.weap&&G.weap(),em=!!(w&&kind()&&P.mag<=0&&P.res>0&&P.state==='ready'&&!R);if(em&&!emWas&&G.time-emT>20){emT=G.time;say('Empty: press A to reload, or take a magazine from your belt with your left hand')}emWas=em}
 function handsMode(dt){const L=HS.l,Rh=HS.r,anim=G.vrAnimMode();
   // your hands: the left always (unless the game's own arms are playing an animation), the right when it holds nothing
-  if(L.mesh)L.mesh.visible=!anim;if(Rh.mesh)Rh.mesh.visible=!anim&&(!!P.unarmed||!!G.fpHide);
+  if(L.mesh)L.mesh.visible=!anim;if(Rh.mesh)Rh.mesh.visible=!anim;if(P.holst&&!P.unarmed)P.holst=false;
   if(P.state!=='reload')autoReq=false;
   // reaching to your belt and taking a magazine (a clip, a cartridge) starts a reload by hand; A does it for you instead
   {const w=G.weap&&G.weap();if(!R&&!L.held&&L.gripE&&L.zone==='belt'&&P.state==='ready'&&w&&kind()&&P.mag<w.mag&&P.res>0&&!G.drill?.on?.())begin(true)}
   if(R){rl(dt);if(R)guideReload();else guideHide()}else if(!(P.state==='cycle'))guideHide();
   emptyHint(dt);
-  guided(dt);grenades();dressing(dt);strikes(dt);slots();climbs(dt);solid();
+  guided(dt);grenades();dressing(dt);if(!P.ride)strikes(dt);slots();if(!P.ride&&!P.seatV)climbs(dt);solid();
   if(R&&R.stage==='fetch'&&!L.held)mark=null}
 function tick(dt){if(!on()||!body()){stowHide();return}hands(dt);physics(dt);
   if(GAME){rate=1;if(drill(dt)){stowHide();for(const h of['l','r'])if(HS[h].mesh)HS[h].mesh.visible=false;return}if(G.fpAnim&&G.fpAnim.busy&&G.fpAnim.busy()){guideHide();stowHide();for(const h of['l','r'])if(HS[h].mesh)HS[h].mesh.visible=false;return}handsMode(dt);return}

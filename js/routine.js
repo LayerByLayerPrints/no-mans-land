@@ -76,7 +76,7 @@ const _up=G.updatePlayer;G.updatePlayer=function(dt){if(R&&R.wk&&P.alive){const 
   if(!a.wait&&a.t>=a.dur){R.act=null;UI.b.style.display='none';a.done&&a.done()}};
 // no weapon until you take it from the rack; no knife or bayonet until the quartermaster issues one
 const WPN=new Set(['slot0','slot1','melee','grenade','reload','fmode','bandage']);
-const _pa=G.playerAction;G.playerAction=function(a){if(R&&(R.act||R.wk))return;if(P.unarmed&&WPN.has(a))return;if(P.noMelee&&(a==='slot1'||a==='melee'))return;return _pa.apply(this,arguments)};
+const _pa=G.playerAction;G.playerAction=function(a){if(R&&(R.act||R.wk))return;if(P.unarmed&&WPN.has(a)&&!(P.holst&&(a==='bandage'||a==='grenade')))return;if(P.noMelee&&(a==='slot1'||a==='melee'))return;return _pa.apply(this,arguments)};
 
 /* ---------------- camp soldiers keep the same routine ---------------- */
 // the soldiers' own movements: phased like the real thing (scoop, raise, chew, pause), smooth (minimum-jerk between key poses),

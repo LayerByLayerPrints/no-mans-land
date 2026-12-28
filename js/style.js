@@ -2,7 +2,7 @@
    At start the game checks the device. On a Meta Quest (its browser, with WebXR) it sets the graphics to medium (shadows, bloom-free) for the
    headset, switches the characters to the blocky look, and offers VR. Everywhere else nothing changes unless you choose the
    blocky look in Settings.
-   The character look (the default) is the man on the turnaround sheet, in every period's uniform and kit: muted olive and tan,
+   Realistic men are the default. The rounded look (Settings) is the man on the turnaround sheet, in every period's uniform and kit: muted olive and tan,
    low-poly faceted cloth, a big square head with softened corners and a plain, serious face (two tall dark eyes and a short
    straight line of a mouth), shaggy dark hair under the helmet, square fists, baggy trousers and chunky laced boots.
    Settings can switch to the old cube look (flat facets, square edges) or to the realistic men. */
@@ -13,7 +13,8 @@ const DEV=G.device={quest:/OculusBrowser|Quest|Meta Quest/i.test(ua),mobile:/And
 try{if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{DEV.xr=!!ok;DEV.checked=true;G.onDevice&&G.onDevice(DEV)}).catch(()=>{DEV.checked=true});else DEV.checked=true}catch(e){DEV.checked=true}
 // the first time on a headset: graphics to suit it
 function questInit(){try{if(DEV.quest&&G.set&&(G.set.questInit|0)<2){G.set.questInit=2;G.set.q='medium';localStorage.setItem('nml-settings',JSON.stringify(G.set))}}catch(e){}}
-G.charLook=()=>{const s=(G.set&&G.set.look)||'auto';return s==='auto'||s==='cube'?'blocky':s};
+// the men look like real men by default; the sheet's rounded figures and the cubes are choices in Settings
+G.charLook=()=>{const s=(G.set&&G.set.look)||'auto';return s==='sheet'||s==='cube'?'blocky':'real'};
 G.cubeLook=()=>!!(G.set&&G.set.look==='cube');
 
 /* ---------------- the blocky look ---------------- */

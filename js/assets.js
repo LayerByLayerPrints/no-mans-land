@@ -32,7 +32,7 @@ A.groundTex=function(ter){
     let c=mix(c0,c1,Math.min(1,Math.max(0,(n-.3)*1.6)));c=mix(c,c2,Math.min(.7,Math.max(0,(m-.5)*1.4)));
     let h=n*.75+m*.25+g*.06;
     if(ter.snow){const s=tnoise(u*256,v*256,256);c=mix(c,[255,255,255],s>.93?.6:0)}
-    if(ter.dry&&!ter.grass){const rip=Math.sin((v*40+n*6)*Math.PI*2)*.5+.5;c=mix(c,mix(c,[255,240,210],.3),rip*.35);h=h*.5+rip*.5}
+    if(ter.dry&&!ter.grass){const rip=Math.sin((v*40+n*6)*Math.PI*2)*.5+.5;c=mix(c,mix(c,[255,240,210],.3),rip*.12);h=h*.8+rip*.2}
     if(ter.grass){const b=tnoise(u*160,v*48,160);c=mix(c,mix(c1,[190,200,120],.12),b>.66?(b-.66)*1.2:0)}
     if(ter.wet){c=mix(c,[40,33,24],Math.min(.45,Math.max(0,(m-.58)*1.2)))}
     const peb=tnoise(u*96,v*96,96);if(peb>.9&&!ter.snow){c=mix(c,[150,145,135],.3);h+=.2}
@@ -486,13 +486,64 @@ function displace(geo,amt,freq,seed=0){const p=geo.attributes.position,v=new THR
 A.displace=displace;
 function vcol(geo,c1,c2,f=1.3){const p=geo.attributes.position,a=[];const A1=lin(c1),A2=lin(c2);for(let i=0;i<p.count;i++){const n=A.fbm2(p.getX(i)*f+3,p.getY(i)*f+p.getZ(i)*f,3);const t=Math.min(1,Math.max(0,(n-.3)*2+(p.getY(i)<0?-.3:.2)));a.push(A1.r+(A2.r-A1.r)*t,A1.g+(A2.g-A1.g)*t,A1.b+(A2.b-A1.b)*t)}geo.setAttribute('color',new THREE.Float32BufferAttribute(a,3));return geo}
 A.vcol=vcol;
+// shared corners: the ball the crown is shaped from comes with every triangle's corners separate, which shades in facets
+function weld(geo){const p=geo.attributes.position,map=new Map(),pos=[],idx=[];for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=Math.round(x*1e4)+','+Math.round(y*1e4)+','+Math.round(z*1e4);
+    let j=map.get(k);if(j==null){j=pos.length/3;map.set(k,j);pos.push(x,y,z)}idx.push(j)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g}
+// a sprig of leaves, drawn once: dozens of small leaves of slightly different greens on a clear ground
+let LEAFT=null,LEAFM=null;
+function leafCardTex(){if(LEAFT)return LEAFT;const S=256,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');if(!x)return null;x.clearRect(0,0,S,S);
+  let sd=91;const r=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+  x.strokeStyle='rgba(70,52,30,.9)';x.lineWidth=2;x.beginPath();x.moveTo(S/2,S);x.quadraticCurveTo(S*.45,S*.55,S*.5,S*.12);x.stroke();
+  for(let i=0;i<260;i++){const a=r()*6.283,d=Math.sqrt(r())*S*.43,cx=S/2+Math.cos(a)*d,cy=S*.47+Math.sin(a)*d*.95,L=10+r()*12,W=L*(.38+r()*.15),rot=r()*6.283,l=48+r()*34,h=88+r()*26;
+    x.save();x.translate(cx,cy);x.rotate(rot);x.fillStyle=`hsl(${h},${38+r()*20}%,${l}%)`;x.beginPath();x.moveTo(-L/2,0);x.quadraticCurveTo(0,-W,L/2,0);x.quadraticCurveTo(0,W,-L/2,0);x.fill();
+    x.strokeStyle='rgba(30,40,20,.25)';x.lineWidth=.8;x.beginPath();x.moveTo(-L/2,0);x.lineTo(L/2,0);x.stroke();x.restore()}
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;return LEAFT=t}
+// the dense heart of the crown: deep in shade, matt, no shine
+let LEAFC=null;function leafCoreMat(){if(LEAFC)return LEAFC;LEAFC=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,map:A.tex.leaf,roughness:1,metalness:0,envMapIntensity:.35});return LEAFC}
+function leafCardMat(){if(LEAFM)return LEAFM;const t=leafCardTex();LEAFM=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,map:t,alphaTest:.45,side:THREE.DoubleSide,roughness:.8,metalness:0});LEAFM.userData.card=1;return LEAFM}
+// cards scattered over the crown's surface, each facing out and tilted at random; their normals point out from the crown's
+// heart, so the light falls on the crown as on one soft mass, bright on the sunny side and dim under it
+function leafCards(s,sx,sy,c1,c2,r,n){const pos=[],nor=[],uv=[],col=[],idx=[],A1=lin(c1),A2=lin(c2),v=new THREE.Vector3(),u=new THREE.Vector3(),w=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);
+  for(let i=0;i<n;i++){const th=r()*6.283,ph=Math.acos(1-2*Math.pow(r(),.8)),d=new THREE.Vector3(Math.sin(ph)*Math.cos(th),Math.cos(ph),Math.sin(ph)*Math.sin(th));
+    const c=d.clone().multiply(new THREE.Vector3(sx,sy,sx)).multiplyScalar(s*(.82+r()*.3)),z=s*(.75+r()*.5);
+    u.crossVectors(d,Math.abs(d.y)>.9?new THREE.Vector3(1,0,0):up).normalize();w.crossVectors(d,u).normalize();const a=r()*6.283,ca=Math.cos(a),sa=Math.sin(a),ax=u.clone().multiplyScalar(ca).addScaledVector(w,sa),ay=u.clone().multiplyScalar(-sa).addScaledVector(w,ca);
+    // tip each card a little off the surface, so they overlap like real sprigs
+    ay.addScaledVector(d,.35).normalize();const b=pos.length/3,t=Math.min(1,Math.max(0,.5+d.y*.4+(r()-.5)*.5));
+    for(const[k,l]of[[-1,-1],[1,-1],[1,1],[-1,1]]){v.copy(c).addScaledVector(ax,k*z*.5).addScaledVector(ay,l*z*.5);pos.push(v.x,v.y,v.z);const nn=v.clone().normalize().lerp(d,.4).normalize();nor.push(nn.x,nn.y,nn.z);uv.push((k+1)/2,(l+1)/2);
+      col.push(A1.r+(A2.r-A1.r)*t,A1.g+(A2.g-A1.g)*t,A1.b+(A2.b-A1.b)*t)}
+    idx.push(b,b+1,b+2,b,b+2,b+3)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);return g}
+// a pine's boughs: sprays of needles on cards round each tier, reaching out and drooping at the tips
+let NEEDT=null,NEEDM=null;
+function needleMat(){if(NEEDM)return NEEDM;const S=256,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');let sd=37;const r=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+  if(x){x.clearRect(0,0,S,S);x.lineCap='round';
+    for(let b=0;b<5;b++){const y0=S*(.15+b*.17),bend=(r()-.5)*20;x.strokeStyle='rgba(60,44,28,.95)';x.lineWidth=2.2;x.beginPath();x.moveTo(4,S/2);x.quadraticCurveTo(S*.5,y0+bend,S-6,y0+bend*1.5);x.stroke();
+      for(let i=0;i<70;i++){const t=r(),px=4+t*(S-10),py=S/2+(y0+bend*1.5-S/2)*t*t+(r()-.5)*8,a=(r()<.5?-1:1)*(.6+r()*.6)+.3,L=8+r()*12;
+        x.strokeStyle=`hsl(${100+r()*25},${32+r()*20}%,${40+r()*24}%)`;x.lineWidth=1.5;x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.cos(a)*L,py+Math.sin(a)*L);x.stroke()}}}
+  NEEDT=new THREE.CanvasTexture(c);NEEDT.encoding=THREE.sRGBEncoding;NEEDT.anisotropy=4;
+  NEEDM=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,map:NEEDT,alphaTest:.4,side:THREE.DoubleSide,roughness:.85,metalness:0});NEEDM.userData.card=1;return NEEDM}
+function pineCards(s,ht,c1,c2,r,n){const pos=[],nor=[],uv=[],col=[],idx=[],A1=lin(c1),A2=lin(c2),v=new THREE.Vector3();
+  // each spray lies along the slope of its tier, from part way up toward the tip of the bough, and a little beyond the cone
+  for(let i=0;i<n;i++){const a=r()*6.283,f=.1+r()*.6,out=new THREE.Vector3(Math.cos(a),0,Math.sin(a)),side=new THREE.Vector3(-out.z,0,out.x);
+    const base=out.clone().multiplyScalar(s*f*.95).setY(ht*(.5-f)+.04),dir=out.clone().multiplyScalar(s).setY(-ht*(1.05+r()*.3)).normalize(),L=s*(1-f)*1.05+.35,W=Math.min(L*.6,.5+s*.35),b=pos.length/3,t=Math.min(1,Math.max(0,.3+f*.5+(r()-.5)*.4));
+    for(const[k,l]of[[0,-1],[1,-1],[1,1],[0,1]]){v.copy(base).addScaledVector(dir,k*L).addScaledVector(side,l*W*.5);v.y+=(r()-.5)*.08;pos.push(v.x,v.y,v.z);const nn=out.clone().setY(.45).normalize();nor.push(nn.x,nn.y,nn.z);uv.push(k,(l+1)/2);
+      col.push(A1.r+(A2.r-A1.r)*t,A1.g+(A2.g-A1.g)*t,A1.b+(A2.b-A1.b)*t)}
+    idx.push(b,b+1,b+2,b,b+2,b+3)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);return g}
+A.leafCards=leafCards;A.weld=weld;
 // tree prototypes return groups; caller instances them
 A.tree=function(kind,tc,seed){
   const g=new THREE.Group(),bark=A.mat(0x8a6a50,{map:A.tex.bark,r:.95}),leafM=A.mat(0xffffff,{vc:1,r:.85,map:A.tex.leaf,flat:false});
   const r=()=>{seed=(seed*16807+11)%2147483647;return seed/2147483647};
   const trunk=(h,r0,r1,bend=0)=>{const pts=[];for(let i=0;i<=6;i++){const t=i/6;pts.push(new THREE.Vector3(Math.sin(t*2+seed)*bend*t,t*h,Math.cos(t*3)*bend*t*.5))}
     return mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),8,r0,7,false),bark,g)};
-  const blob=(x,y,z,s,c1,c2,sx=1,sy=1)=>{const geo=displace(new THREE.IcosahedronGeometry(s,2),.45,.9,r()*20);geo.scale(sx,sy,sx);vcol(geo,c1,c2,1);return mesh(geo,leafM,g,x,y,z)};
+  // a crown: a smooth, lumpy mass of foliage (shared corners, so it shades round, not in facets), darker inside, and round it
+  // clusters of real leaves on cards that break up the outline and let the sky through, lit as part of the crown's volume
+  const cards=true,cardM=cards?leafCardMat():null,coreM=cards?leafCoreMat():leafM;
+  const blob=(x,y,z,s,c1,c2,sx=1,sy=1)=>{const geo=displace(weld(new THREE.IcosahedronGeometry(s*(cards?.8:1),3)),.42,.9,r()*20);geo.scale(sx,sy,sx);
+    vcol(geo,cards?new THREE.Color(c1).multiplyScalar(.5).getHex():c1,cards?new THREE.Color(c2).multiplyScalar(.6).getHex():c2,1);const m=mesh(geo,coreM,g,x,y,z);
+    if(cards){const cg=leafCards(s,sx,sy,c1,c2,r,Math.round(30+s*22));mesh(cg,cardM,g,x,y,z)}return m};
   const leafC=new THREE.Color(tc),lc2=leafC.clone().offsetHSL(.03,.05,.12).getHex(),lc1=leafC.clone().offsetHSL(-.02,0,-.06).getHex();
   if(kind==='broad'||kind==='olive'||kind==='acacia'){
     const h=kind==='broad'?4.5+r()*2:kind==='acacia'?3+r():2.4+r();trunk(h,kind==='broad'?.28:.18,0,.5);
@@ -503,7 +554,9 @@ A.tree=function(kind,tc,seed){
   }
   if(kind==='pine'||kind==='snowpine'){
     const h=7+r()*4;trunk(h,.25,0,.2);
-    for(let i=0;i<6;i++){const t=i/6,s=(1-t)*2.4+.4;const geo=displace(new THREE.ConeGeometry(s,h*.28,10,2,true),.25,1.5,r()*20);vcol(geo,lc1,lc2,1.5);mesh(geo,leafM,g,0,h*.25+t*h*.68,0);
+    const pc=true;
+    for(let i=0;i<6;i++){const t=i/6,s=(1-t)*2.4+.4;const geo=displace(new THREE.ConeGeometry(s*(pc?.82:1),h*.28,10,2,true),.25,1.5,r()*20);vcol(geo,pc?new THREE.Color(lc1).multiplyScalar(.45).getHex():lc1,pc?new THREE.Color(lc2).multiplyScalar(.5).getHex():lc2,1.5);mesh(geo,pc?leafCoreMat():leafM,g,0,h*.25+t*h*.68,0);
+      if(pc)mesh(pineCards(s,h*.28,lc1,lc2,r,Math.round(18+s*16)),needleMat(),g,0,h*.25+t*h*.68,0);
       if(kind==='snowpine'){const sg=displace(new THREE.ConeGeometry(s*.92,h*.12,10,1,true),.2,1.5,r()*20);mesh(sg,A.mat(0xf2f5f8,{r:.7}),g,0,h*.31+t*h*.68,0)}}
     return{g,h,rad:.35};
   }
@@ -529,6 +582,6 @@ A.tree=function(kind,tc,seed){
   }
   return{g,h:0,rad:0};
 };
-A.rock=function(s,seed){const geo=displace(new THREE.IcosahedronGeometry(1,2),.55,.8,seed);geo.scale(s*(1+Math.random()*.5),s*.65,s);vcol(geo,0x6e6a62,0x9a958a,.8);return shade(new THREE.Mesh(geo,A.mat(0xffffff,{vc:1,map:A.tex.stone,r:.9})))};
+A.rock=function(s,seed){const geo=displace(weld(new THREE.IcosahedronGeometry(1,3)),.55,.8,seed);geo.scale(s*(1+Math.random()*.5),s*.65,s);vcol(geo,0x6e6a62,0x9a958a,.8);return shade(new THREE.Mesh(geo,A.mat(0xffffff,{vc:1,map:A.tex.stone,r:.9})))};
 window.NMLA=A;
 })();

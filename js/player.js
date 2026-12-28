@@ -15,18 +15,27 @@ G.suppress=a=>{P.supp=Math.min(1,(P.supp||0)+a)};
 
 /* ---------------- view model ---------------- */
 const vm=new THREE.Group();G.vm=vm;let gun=null,gp={},arms={},weap=null;
-const skinM=()=>A.mat(G.war&&G.war.era===6?0x2a2a26:0xc28a68,{r:.62});
+// skin, not paint: the skin texture with its fine bumps, a soft sheen, and light that comes through at the edges reddened
+// (skin lets light in and scatters it back out warm), so a hand against the sun glows at its rim instead of going grey
+const SKC={};function skinM(){const glove=G.war&&G.war.era===6,k=glove?'g':'s';if(SKC[k])return SKC[k];
+  if(glove)return SKC[k]=A.mat(0x2a2a26,{r:.62});
+  const m=A.mat(0xd09a7c,{r:.55,map:A.tex.skin}).clone();m.onBeforeCompile=sh=>{const C=THREE.ShaderChunk.lights_physical_pars_fragment,a='float dotNL = saturate( dot( geometry.normal, directLight.direction ) );\n\tvec3 irradiance = dotNL * directLight.color;';
+    if(C.indexOf(a)<0)return;sh.fragmentShader=sh.fragmentShader.replace('#include <lights_physical_pars_fragment>',C.replace(a,'float nlr=dot( geometry.normal, directLight.direction );float dotNL=saturate(nlr);\n\tvec3 irradiance=dotNL*directLight.color+directLight.color*vec3(.34,.1,.05)*smoothstep(-.45,.35,nlr)*(1.-dotNL);'))};
+  m.customProgramCacheKey=()=>'nmlskin';return SKC[k]=m}
 function armSeg(r0,r1,m){const g=new THREE.CylinderGeometry(r1,r0,1,16,4,true);{const p=g.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i)+.5,b=1+Math.sin(y*Math.PI)*.12;p.setX(i,p.getX(i)*b);p.setZ(i,p.getZ(i)*b*.92)}g.computeVertexNormals()}g.translate(0,.5,0);const o=new THREE.Mesh(g,m);o.castShadow=false;vm.add(o);return o}
+const nailM=()=>A.mat(0xe0b2a0,{r:.32});
 function hand(m,cuff,side){const h=new THREE.Group(),sd=side==='l'?-1:1,sp=(r,x,y,z,sx,sy,sz,p=h)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,12,8),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);p.add(o);return o};
   sp(.05,0,-.055,0,.95,1.1,.48);sp(.03,sd*.02,-.035,.012,1,1,.8);                                   // palm and thenar pad
   const L=[.034,.038,.036,.03];
   for(let i=0;i<4;i++){const fx=sd*(-.033+i*.022);let p=h,y=-.1,z=.004;
     const k=new THREE.Group();k.position.set(fx,y,z);h.add(k);sp(.012,0,0,0,1,1,1,k);(h.userData.kn||(h.userData.kn=[])).push(k);
     let par=k;for(let j=0;j<3;j++){const seg=new THREE.Group();seg.rotation.x=-(j?1.05:.75);par.add(seg);(h.userData.segs||(h.userData.segs=[])).push([seg,j,i]);const len=L[i]*(1-j*.22);
-      const c=new THREE.Mesh(new THREE.CylinderGeometry(.0095-j*.0012,.0105-j*.0012,len,8),m);c.position.y=-len/2;seg.add(c);sp(.0095-j*.0012,0,-len,0,1,1,1,seg);
+      const r0=(i===3?.0082:.009)-j*.0011,c=new THREE.Mesh(new THREE.CylinderGeometry(r0*.94,r0*1.04,len,10),m);c.position.y=-len/2;c.scale.z=.88;seg.add(c);sp(r0*.94,0,-len,0,1,1,.88,seg);
+      if(j===2){const nl=new THREE.Mesh(new THREE.SphereGeometry(r0*.82,10,6),nailM());nl.position.set(0,-len*.62,-r0*.62);nl.scale.set(1,1.25,.32);seg.add(nl)}
       const nx=new THREE.Group();nx.position.y=-len;seg.add(nx);par=nx}}
   const tb=new THREE.Group();tb.position.set(sd*.04,-.03,.022);tb.rotation.set(-.6,0,sd*.75);h.add(tb);h.userData.tb=tb;h.userData.sd=sd;
-  for(let j=0;j<2;j++){const c=new THREE.Mesh(new THREE.CylinderGeometry(.011,.012,.035,8),m);c.position.y=-.0175-j*.035;tb.add(c);sp(.011,0,-.035-j*.035,0,1,1,1,tb)}
+  for(let j=0;j<2;j++){const c=new THREE.Mesh(new THREE.CylinderGeometry(.0105-j*.001,.0118-j*.001,.035,10),m);c.position.y=-.0175-j*.035;c.scale.z=.9;tb.add(c);sp(.0105-j*.001,0,-.035-j*.035,0,1,1,.9,tb)}
+  {const nl=new THREE.Mesh(new THREE.SphereGeometry(.0085,10,6),nailM());nl.position.set(0,-.058,-.0072);nl.scale.set(1,1.2,.32);tb.add(nl)}
   if(cuff){const c=new THREE.Mesh(new THREE.CylinderGeometry(.047,.043,.045,16,1,true),cuff);c.position.y=.022;h.add(c)}
   vm.add(h);h.traverse(o=>{if(o.isMesh)o.castShadow=false});return h}
 G.fpHand=(m,cuff,side)=>{const h=hand(m,cuff,side);vm.remove(h);return h};
@@ -320,7 +329,13 @@ function vmPose(dt){
   py-=P.land*.05;rz+=-P.lean*.15;
   // states
   const st=P.st;
-  if(P.state==='switch'){const k=st<.5?ss(0,.5,st):1-ss(.5,1,st);py-=.35*k;rx-=.6*k}
+  if(P.state==='switch'){const k=st<.5?ss(0,.5,st):1-ss(.5,1,st),it=P.inv&&P.inv[P.cur],kd=!it?'':it.k==='melee'?'k':it.pistol?'p':'r';
+    // the rifle goes up over the right shoulder onto your back, the pistol down into the holster at your hip, the blade up to the
+    // strap on your left shoulder; and the next one comes out of its own place the same way
+    if(kd==='r'){px+=.16*k;py+=.2*k;pz+=.3*k;rx+=1.05*k;ry-=.35*k;rz-=.55*k}
+    else if(kd==='p'){px+=.08*k;py-=.42*k;pz+=.16*k;rx-=1.15*k;rz-=.2*k}
+    else if(kd==='k'){px-=.36*k;py+=.1*k;pz+=.14*k;rx+=.75*k;rz+=.8*k}
+    else{py-=.35*k;rx-=.6*k}}
   if(P.state==='throw'){const k=st<.3?ss(0,.3,st):st>.75?1-ss(.75,1,st):1;py-=.4*k;rx-=.5*k}
   if(P.state==='reload'&&P.rlp){const K=P.rlp.gun,v=herm(K,st,i=>K[i].slice(1));px+=v[0];py+=v[1];pz+=v[2];rx+=v[3];ry+=v[4];rz+=v[5];
     // the head follows the hands: eyes down to the magazine well or the action as the gun is turned to the work

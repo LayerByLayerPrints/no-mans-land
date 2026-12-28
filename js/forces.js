@@ -1467,6 +1467,7 @@ function drawHud(o){const H=o.hudC,c=H.c,S=512,k=1656,pitch=o.pitch,bank=o.roll;
   {const agl=o.y-Math.max(G.SEA,G.H(o.x,o.z));c.textAlign='right';c.font='600 18px system-ui';c.fillText('R '+Math.round(agl),494,300)}
   H.t.needsUpdate=true}
 
+G.jetEye=o=>{o.g.updateMatrixWorld(true);return{p:o.g.localToWorld(new V3(...o.C.eye)),q:(o.q?o.q.clone():o.g.quaternion.clone()).multiply(QFLIP)}};
 function flyCam(o,dt){o.g.updateMatrixWorld(true);carveUpdate(o);if(o.seq){const r=seqCam(o,dt);ctlAnim(o,dt);if(r||!P.ride||P.ride.obj!==o)return}ctlAnim(o,dt);const e=o.g.localToWorld(new V3(...o.C.eye));
   const gl=1+o.w.x*o.spd/9.81;e.y-=clamp(gl-1,-2,8)*.006;G.cam.position.copy(e);const q=o.q.clone().multiply(QFLIP);
   if(!G._intro){const j=.0012+Math.min(.004,o.spd/o.C.vmax*.0015)+(o.stall?.006:0);q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler((Math.random()-.5)*j,(Math.random()-.5)*j,0)))}if(role(o)==='wso'&&!o.landed){o.lkYs=lerp(o.lkYs||0,o.lkY||0,Math.min(1,dt*12));o.lkPs=lerp(o.lkPs||0,o.lkP||0,Math.min(1,dt*12));q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(o.lkPs,o.lkYs,0,'YXZ')))}else{o.lkY=o.lkP=0;o.lkYs=lerp(o.lkYs||0,0,Math.min(1,dt*6));o.lkPs=lerp(o.lkPs||0,0,Math.min(1,dt*6));if(Math.abs(o.lkYs)+Math.abs(o.lkPs)>.002)q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(o.lkPs,o.lkYs,0,'YXZ')))}G.cam.quaternion.copy(q);
