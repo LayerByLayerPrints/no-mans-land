@@ -119,7 +119,8 @@ let JD=null;function jeepDash(){if(JD)return JD;const c=document.createElement('
   dial(80,56,'MPH',12);dial(205,34,'FUEL',4);dial(300,34,'TEMP',4);dial(395,34,'AMP',4);x.fillStyle='#c8c2a8';x.font='bold 12px sans-serif';x.fillText('LIGHTS',470,40);x.fillText('IGN',470,96);
   x.fillStyle='#222';x.beginPath();x.arc(470,60,9,0,7);x.fill();x.beginPath();x.arc(470,112,9,0,7);x.fill();JD=new THREE.CanvasTexture(c);JD.encoding=THREE.sRGBEncoding;return JD}
 function jeep(col){const g=grp(),c=M(col,{map:A.tex.metal,r:.7,m:.2}),dk=M(0x1a1a18,{r:.9}),st=M(0x2a2a26,{r:.6});
-  box(1.55,.55,2.2,c,g,0,.95,-.3);box(1.3,.45,1.1,c,g,0,1.0,1.25);box(1.22,.5,.06,dk,g,0,.95,1.82);for(const s of[-1,1]){box(.34,.08,.95,c,g,s*.72,1.02,1.2);box(.34,.08,.8,c,g,s*.72,1.02,-1.15)}
+  // the tub: floor pan, the sections ahead of and behind the doorways, and between the seats; the doors themselves are in doors.js
+  box(1.55,.12,2.2,c,g,0,.735,-.3);box(1.55,.43,.95,c,g,0,1.01,-.925);box(1.55,.43,.45,c,g,0,1.01,.575);box(1.1,.43,.8,c,g,0,1.01,-.05);box(1.3,.45,1.1,c,g,0,1.0,1.25);box(1.22,.5,.06,dk,g,0,.95,1.82);for(const s of[-1,1]){box(.34,.08,.95,c,g,s*.72,1.02,1.2);box(.34,.08,.8,c,g,s*.72,1.02,-1.15)}
   const ws=grp();ws.position.set(0,1.24,.68);ws.rotation.x=-.12;g.add(ws);box(1.42,.05,.05,c,ws,0,0,0);box(1.42,.05,.05,c,ws,0,.48,0);for(const s of[-1,1])box(.05,.5,.05,c,ws,s*.69,.24,0);box(.04,.46,.04,c,ws,0,.24,0);if(G.glass)for(const s of[-1,1])G.glass.flat(ws,new THREE.Vector3(s*.345,.24,.0),new THREE.Quaternion(),.62,.43);
   for(const s of[-1,1]){box(.45,.1,.45,st,g,s*.33,1.12,-.05);box(.45,.45,.08,st,g,s*.33,1.36,-.3)}box(1.2,.1,.4,st,g,0,1.12,-1.0);
   // the driver's place: dashboard and gauges, a three-spoke wheel on its column, gear and transfer levers, floor and pedals
@@ -132,7 +133,7 @@ function jeep(col){const g=grp(),c=M(col,{map:A.tex.metal,r:.7,m:.2}),dk=M(0x1a1
   for(let i=0;i<3;i++){const sp=box(.012,.17,.01,M(0x4a4a46,{m:.6,r:.4}),swi,0,0,0);const a=i*2*PI/3+PI;sp.position.set(Math.sin(a)*.095,Math.cos(a)*.095,0);sp.rotation.z=-a}
   for(const[x,z,r]of[[-.05,.05,.2],[.05,-.05,-.15]]){const l=cyl(.012,.012,.42,st,g,x,1.0,z,6);l.rotation.x=r;cyl(.03,.03,.04,dk,g,x,1.2,z+r*.4,8)}
   const lvr=cyl(.012,.012,.38,st,g,.04,.98,.15,6);lvr.rotation.x=.25;
-  const wh=[];for(const s of[-1,1])for(const z of[1.2,-1.15])wh.push(wheel(.38,.26,dk,g,s*.74,.38,z,0,M(0x3a3a34)));cylZ(.36,.36,.24,dk,g,0,1.0,-1.55,14);
+  const wh=[];for(const s of[-1,1])for(const z of[1.2,-1.15])wh.push(wheel(.38,.26,dk,g,s*.74,.38,z,0,M(0x3a3a34)));
   A.shade(g);return{g,wheels:wh,hl:1.9,hw:.9,h:1.8,sw:swi,swG:sw,ndl}}
 
 /* ---------- tanks after the Great War, modelled on the real machines of each side ----------
@@ -679,7 +680,7 @@ function nearest(){let best=null,bd=2.4;const fx=-Math.sin(P.yaw),fz=-Math.cos(P
   for(const v of G.vehicles)if(v.alive&&v.team===0&&v.crew){for(const k of['drive','pass','gun']){const d=jeepDoor(v,k);const b0=best;test(d.x,d.z,.2,v,'jeep',JVERB[k]);if(best!==b0&&best)best.seat=k}}
   for(const v of G.vehicles)if(v.alive&&v.team===0&&!v.crew)test(v.x,v.z,Math.min(v.hw,v.hl)+.6,v,v.type,v.light?'climb into the '+v.name.toLowerCase():v.type==='tank'?'climb into the '+(v.kind==='ww1'?'landship':'tank'):'drive the jeep');
   return best}
-G.interact=function(){if(!P.alive)return false;if(P.seatV){jeepLeave();return true}if(P.ride){if(!P.ride.obj.locked)exitRide();return true}const n=nearest();if(!n)return false;return board(n)};
+G.interact=function(){if(!P.alive)return false;if(P.seatV){jeepLeave();return true}if(P.ride){if(!P.ride.obj.locked)exitRide();return true}const n=nearest();if(!n)return false;return G.board(n)};
 G.board=n=>board(n);G.jeepDoor=jeepDoor;
 function board(n){if(!P.alive||P.ride||P.seatV)return false;
   if(n.seat){jeepTake(n.o,n.seat);return true}

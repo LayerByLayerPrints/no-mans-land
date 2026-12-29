@@ -37,18 +37,125 @@ function seatOf(){const r=P.ride,o=rideObj();if(!o)return false;const t=r?r.type
   if(t==='horse'||t==='pass'){E.set(P.x,P.y+P.eye,P.z);if(o.g){o.g.updateWorldMatrix(true,false);o.g.getWorldQuaternion(Qb).multiply(QY)}else Qb.copy(qy(P.yaw));return true}
   if(t==='jeep'){o.g.updateWorldMatrix(true,false);E.copy(o.g.localToWorld(_v.set(.33,1.88,-.08)));o.g.getWorldQuaternion(Qb).multiply(QY);return true}
   if(G.vehicles&&G.vehicles.includes(o)&&o.g){o.g.updateWorldMatrix(true,false);
+    // inside the hull at the driver's seat, looking out through the vision slit (click the right stick to put your head out of the hatch)
+    if(!o.light&&!hatchUp){const c=cabin(o);cabShow(o,true);E.copy(o.g.localToWorld(_v.copy(c.userData.eye)));o.g.getWorldQuaternion(Qb).multiply(QY);return true}
+    cabShow(o,false);
     if(o.turret)E.copy(o.turret.localToWorld(_v.set(0,o.light?1.0:o.kind==='modern'?1.55:1.6,0)));else E.copy(o.g.localToWorld(_v.set(0,3.2,1.2)));
     o.g.getWorldQuaternion(Qb).multiply(QY);return true}
   // aircraft: always your seat in the cockpit, whatever the screen game shows
   if(t==='jet'&&G.jetEye&&o.g&&o.C){const e=G.jetEye(o);E.copy(e.p);Qb.copy(e.q);return true}
   if(t==='liner'&&G.linerEye&&o.g){const e=G.linerEye(o);E.copy(e.p);Qb.copy(e.q);return true}
   if(!camOk)return false;E.copy(camP);Qb.copy(camQ);return true}
+/* ---------------- inside a tank ----------------
+   The crew compartment, built round the driver's seat the first time you climb in: armour walls painted the way they were
+   (white enamel in the 1910s-40s so the crew could see, pale green later), the vision slit in the front plate with its
+   armoured glass block and the armour's thickness round it, a periscope in the roof, the closed hatch over your head, the
+   instrument panel with its dials on your left, the seat, shells racked behind you, pipes and cables, a caged lamp. While
+   you're inside the outer hull is not drawn (the walls are your view now), so the slit is your window on the battle; the
+   turret still turns where you look and fires with A. Click the right stick to open the hatch and stand up in it. */
+let hatchUp=false,cabV=null,cabHid=[];
+const DIALT={};function dialTex(k){if(DIALT[k])return DIALT[k];const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+  x.fillStyle='#e9e4d2';x.beginPath();x.arc(64,64,62,0,7);x.fill();x.strokeStyle='#1a1a18';x.lineWidth=5;x.beginPath();x.arc(64,64,59,0,7);x.stroke();x.lineWidth=3;
+  for(let i=0;i<=10;i++){const a=Math.PI*.75+i/10*Math.PI*1.5;x.beginPath();x.moveTo(64+Math.cos(a)*50,64+Math.sin(a)*50);x.lineTo(64+Math.cos(a)*(i%5?42:36),64+Math.sin(a)*(i%5?42:36));x.stroke()}
+  x.fillStyle='#1a1a18';x.font='bold 17px sans-serif';x.textAlign='center';x.fillText(k,64,98);const a=Math.PI*.75+(.25+Math.random()*.5)*Math.PI*1.5;x.strokeStyle='#b0201a';x.lineWidth=4;x.beginPath();x.moveTo(64,64);x.lineTo(64+Math.cos(a)*44,64+Math.sin(a)*44);x.stroke();
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return DIALT[k]=t}
+// the textures of the inside, drawn once: enamel paint worn to primer and bare steel where hands and boots go, with grime
+// and rust runs; diamond checker plate for the floor; a first-aid box's cross; an LCD for a modern driver's panel
+const CT={};function ctex(k,f,n=512){if(CT[k])return CT[k];const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');f(x,n);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=4;return CT[k]=t}
+const rnd=(()=>{let s=7;return()=>(s=(s*16807)%2147483647)/2147483647})();
+function paintTex(base){return ctex('p'+base,(x,n)=>{x.fillStyle=base;x.fillRect(0,0,n,n);
+  for(let i=0;i<500;i++){const r=rnd()*26+6;x.fillStyle=`rgba(${rnd()<.5?'255,255,255':'60,50,40'},${rnd()*.022})`;x.beginPath();x.arc(rnd()*n,rnd()*n,r,0,7);x.fill()}
+  for(let i=0;i<70;i++){x.strokeStyle=`rgba(40,36,30,${.04+rnd()*.09})`;x.lineWidth=rnd()*1.1+.3;const a=rnd()*n,b=rnd()*n,l=rnd()*40+6,an=rnd()*6.28;x.beginPath();x.moveTo(a,b);x.lineTo(a+Math.cos(an)*l,b+Math.sin(an)*l);x.stroke()}
+  for(let i=0;i<10;i++){const a=rnd()*n,b=rnd()*n,r=rnd()*4+1.5;x.fillStyle='rgba(110,102,92,.45)';x.beginPath();x.ellipse(a,b,r,r*(.4+rnd()*.6),rnd()*3,0,7);x.fill();x.fillStyle='rgba(150,150,150,.35)';x.beginPath();x.ellipse(a,b,r*.5,r*.3,0,0,7);x.fill()}
+  for(let i=0;i<14;i++){const a=rnd()*n,b=rnd()*n*.8,l=rnd()*90+30,g=x.createLinearGradient(0,b,0,b+l);g.addColorStop(0,'rgba(120,64,30,.28)');g.addColorStop(1,'rgba(120,64,30,0)');x.fillStyle=g;x.fillRect(a,b,rnd()*4+2,l)}})}
+const floorTex=()=>ctex('floor',(x,n)=>{x.fillStyle='#4a4a46';x.fillRect(0,0,n,n);const s=n/12;
+  for(let i=0;i<12;i++)for(let j=0;j<12;j++){const cx=(i+.5)*s,cy=(j+.5)*s;x.save();x.translate(cx,cy);x.rotate((i+j)%2?.785:-.785);const g=x.createLinearGradient(-s*.3,0,s*.3,0);g.addColorStop(0,'#77776f');g.addColorStop(1,'#2e2e2a');x.fillStyle=g;x.fillRect(-s*.32,-s*.06,s*.64,s*.12);x.restore()}
+  for(let i=0;i<300;i++){x.fillStyle=`rgba(${rnd()<.4?'90,60,30':'20,20,18'},${rnd()*.25})`;x.beginPath();x.arc(rnd()*n,rnd()*n,rnd()*16+3,0,7);x.fill()}});
+const crossTex=()=>ctex('cross',(x,n)=>{x.fillStyle='#5a5e3e';x.fillRect(0,0,n,n);x.fillStyle='#f2efe6';x.fillRect(n*.3,n*.3,n*.4,n*.4);x.fillStyle='#b01c14';x.fillRect(n*.45,n*.34,n*.1,n*.32);x.fillRect(n*.34,n*.45,n*.32,n*.1)},128);
+const lcdTex=()=>ctex('lcd',(x,n)=>{x.fillStyle='#04140a';x.fillRect(0,0,n,n/2);x.fillStyle='#57ff8a';x.font='bold 64px monospace';x.fillText('24 km/h',24,80);x.font='34px monospace';x.fillText('RPM 1850   GEAR 3',24,140);x.fillText('FUEL 72%  OIL OK',24,190);
+  x.strokeStyle='#57ff8a';x.lineWidth=3;x.strokeRect(370,30,120,60);x.fillRect(374,34,84,52)},512);
+// the UVs of a box in metres (so a texture is never stretched), and the vertex colours that darken it toward the floor
+function boxUV(g,w,h,d,sc){const uv=g.attributes.uv,dims=[[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];for(let f=0;f<6;f++)for(let v=0;v<4;v++){const i=f*4+v;uv.setXY(i,uv.getX(i)*dims[f][0]/sc,uv.getY(i)*dims[f][1]/sc)}uv.needsUpdate=true}
+function grime(g,y0,yC){const p=g.attributes.position,c=new Float32Array(p.count*3);for(let i=0;i<p.count;i++){const y=p.getY(i)+yC,t=Math.max(0,Math.min(1,(y-y0)/.75)),k=.5+.5*t*t*(3-2*t);c[i*3]=c[i*3+1]=c[i*3+2]=k}g.setAttribute('color',new THREE.BufferAttribute(c,3))}
+function cabin(o){if(o.cab)return o.cab;const era=G.war?G.war.era:5,ww1=!o.turret,modern=era>=6,g=new THREE.Group(),S=THREE.MeshStandardMaterial;
+  const pt=paintTex(modern?'#b7c0ad':'#dcd7c6'),paint=new S({color:0xffffff,map:pt,vertexColors:true,roughness:.68,metalness:.12}),
+    floor=new S({map:floorTex(),roughness:.55,metalness:.6,vertexColors:true}),dk=new S({color:0x2b2b27,roughness:.75,metalness:.35}),
+    steel=new S({color:0x62625b,roughness:.4,metalness:.75}),brass=new S({color:0xb8913c,roughness:.3,metalness:.9}),pad=new S({color:modern?0x2e3328:0x3b2b1c,roughness:.95}),
+    olive=new S({color:0x4a4f36,roughness:.8}),rub=new S({color:0x161614,roughness:.9}),
+    glass=new S({color:0x9db4ae,roughness:.04,metalness:.1,transparent:true,opacity:.14,depthWrite:false}),lamp=new THREE.MeshBasicMaterial({color:0xffe2a0,toneMapped:false});
+  const X0=-.58,X1=.47,Y0=-1.05,Y1=.21,Z0=-.8,Z1=.43,T=.04,sy0=-.035,sy1=.045,sx=.21;
+  // the hatch over you (doors.js) and where it is from your eyes: the roof has its opening there, with a collar up to the lid
+  const ty0=o.turret?o.turret.position.y:2.25,eyeL=ww1?new V3(0,ty0-.05,(o.hl||3.9)-2.15):new V3(.42,ty0-.32,(o.hl||3.05)-1.3),hE=G.doors&&G.doors.entries(o).find(e=>e.kind==='hatch'),
+    HR=hE?hE.hatchP.clone().sub(eyeL):new V3(0,.32,0),hx=cl(HR.x,X0+.32,X1-.32),hz=cl(HR.z,Z0+.32,Z1-.32),HW=.3;
+  const box=(w,h,d,m,x,y,z)=>{const geo=new THREE.BoxGeometry(w,h,d);if(m===paint||m===floor){boxUV(geo,w,h,d,m===floor?.5:.9);grime(geo,Y0,y)}const b=new THREE.Mesh(geo,m);b.position.set(x,y,z);g.add(b);return b},
+    cyl=(r,l,m,x,y,z,ax,seg=14)=>{const c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,seg),m);c.position.set(x,y,z);if(ax==='x')c.rotation.z=Math.PI/2;if(ax==='z')c.rotation.x=Math.PI/2;g.add(c);return c};
+  // the shell: floor plate, roof, side walls, back wall, the front plate round the slit
+  box(X1-X0,T,Z1-Z0,floor,(X0+X1)/2,Y0,(Z0+Z1)/2);box(X1-X0,T,Z1-(hz+HW),paint,(X0+X1)/2,Y1,(hz+HW+Z1)/2);box(X1-X0,T,(hz-HW)-Z0,paint,(X0+X1)/2,Y1,(Z0+hz-HW)/2);box(X1-(hx+HW),T,2*HW,paint,(hx+HW+X1)/2,Y1,hz);box((hx-HW)-X0,T,2*HW,paint,(X0+hx-HW)/2,Y1,hz);
+  box(T,Y1-Y0,Z1-Z0,paint,X1,(Y0+Y1)/2,(Z0+Z1)/2);box(T,Y1-Y0,Z1-Z0,paint,X0,(Y0+Y1)/2,(Z0+Z1)/2);box(X1-X0,Y1-Y0,T,paint,(X0+X1)/2,(Y0+Y1)/2,Z0);
+  box(X1-X0,sy0-Y0,T,paint,(X0+X1)/2,(Y0+sy0)/2,Z1);box(X1-X0,Y1-sy1,T,paint,(X0+X1)/2,(sy1+Y1)/2,Z1);box(X1-sx,sy1-sy0,T,paint,(sx+X1)/2,(sy0+sy1)/2,Z1);box(-sx-X0,sy1-sy0,T,paint,(X0-sx)/2,(sy0+sy1)/2,Z1);
+  // the frames: angle-iron ribs up the walls and across the roof, a stringer along each side, rivets in rows along them
+  const rivP=[];const rib=(x,z,dir)=>{box(.03,Y1-Y0-.04,.05,paint,x,(Y0+Y1)/2,z);for(let y=Y0+.12;y<Y1-.05;y+=.1)rivP.push([x-dir*.016,y,z+.016],[x-dir*.016,y,z-.016])};
+  for(const z of[-.55,-.2,.15]){rib(X1-.035,z,1);rib(X0+.035,z,-1);if(Math.abs(z-hz)>HW+.03)box(X1-X0-.08,.03,.05,paint,(X0+X1)/2,Y1-.035,z)}
+  for(const x of[X1-.03,X0+.03]){box(.025,.05,Z1-Z0,paint,x,-.46,(Z0+Z1)/2);for(let z=Z0+.08;z<Z1-.04;z+=.09)rivP.push([x-(x>0?.014:-.014),-.44,z])}
+  for(let x=X0+.08;x<X1-.04;x+=.09){rivP.push([x,sy1+.07,Z1-.022],[x,sy0-.07,Z1-.022])}
+  {const rg=new THREE.SphereGeometry(.0065,8,5,0,Math.PI*2,0,Math.PI/2);rg.rotateX(Math.PI/2);const im=new THREE.InstancedMesh(rg,steel,rivP.length),M4=new THREE.Matrix4(),q=new THREE.Quaternion();
+    rivP.forEach((p,i)=>{const n=Math.abs(p[0]-X1)<.08?new V3(-1,0,0):Math.abs(p[0]-X0)<.08?new V3(1,0,0):new V3(0,0,-1);q.setFromUnitVectors(new V3(0,0,1),n);M4.compose(new V3(...p),q,new V3(1,1,1));im.setMatrixAt(i,M4)});g.add(im)}
+  // the vision port: the armour's depth round the slit, the armoured glass block in a bolted frame, the visor flap above
+  const D=.11;box(2*sx,.012,D,steel,0,sy0,Z1+D/2);box(2*sx,.012,D,steel,0,sy1,Z1+D/2);box(.012,sy1-sy0,D,steel,sx,(sy0+sy1)/2,Z1+D/2);box(.012,sy1-sy0,D,steel,-sx,(sy0+sy1)/2,Z1+D/2);
+  box(2*sx,sy1-sy0,.035,glass,0,(sy0+sy1)/2,Z1-.03);
+  for(const [w,h,x,y] of[[2*sx+.07,.03,0,sy1+.015],[2*sx+.07,.03,0,sy0-.015],[.035,sy1-sy0+.06,sx+.017,(sy0+sy1)/2],[.035,sy1-sy0+.06,-sx-.017,(sy0+sy1)/2]])box(w,h,.03,dk,x,y,Z1-.035);
+  for(const x of[-sx-.017,sx+.017])for(const y of[sy0-.015,sy1+.015])cyl(.008,.012,steel,x,y,Z1-.055,'z',8);
+  cyl(.012,2*sx+.08,steel,0,sy1+.065,Z1-.025,'x');for(const x of[sx+.06,-sx-.06])box(.05,.05,.04,steel,x,sy1+.065,Z1-.03);box(.03,.09,.02,dk,sx+.03,sy1+.03,Z1-.06).rotation.z=.4;
+  // the periscope over the slit, rubber brow pad on it
+  box(.2,.07,.06,dk,-.02,Y1-.045,Z1-.05);box(.17,.035,.01,new S({color:0x6f8790,roughness:.05,metalness:.4,emissive:0x2a3a40}),-.02,Y1-.07,Z1-.085);box(.2,.02,.03,rub,-.02,Y1-.088,Z1-.1);
+  // the hatch: a round lid with its hinge, a locking lever and a counter-spring, the padded rim
+  {const ch=Math.max(.05,HR.y-Y1+.02),col=new THREE.Mesh(new THREE.CylinderGeometry(.285,.285,ch,24,1,true),paint.clone());col.material.side=THREE.DoubleSide;col.material.vertexColors=false;col.position.set(hx,Y1+ch/2-.02,hz);g.add(col);
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(.29,.025,8,32),pad);rim.rotation.x=Math.PI/2;rim.position.set(hx,Y1-.03,hz);g.add(rim);
+    // a grab bar beside the opening, to pull yourself up and out by
+    const gb=cyl(.012,.3,steel,hx-HW-.06,Y1-.05,hz,'z');for(const dz of[-.14,.14])box(.02,.05,.02,steel,hx-HW-.06,Y1-.02,hz+dz)}
+  // the instrument panel on your left: gauges (1910s-90s) or a display (modern), switches with guards, a red starter button
+  box(.035,.26,.42,dk,X1-.06,-.25,.14);
+  if(modern){const s=new THREE.Mesh(new THREE.PlaneGeometry(.2,.1),new THREE.MeshBasicMaterial({map:lcdTex(),toneMapped:false}));s.material.map.repeat.set(1,.5);s.material.map.offset.set(0,.5);s.position.set(X1-.08,-.2,.18);s.rotation.y=-Math.PI/2;g.add(s)}
+  else['km/h','RPM','OIL','TEMP','FUEL'].forEach((k,i)=>{const d=new THREE.Mesh(new THREE.CircleGeometry(i<2?.045:.03,24),new THREE.MeshBasicMaterial({map:dialTex(k),toneMapped:false}));
+    d.position.set(X1-.08,-.2+(i<2?0:-.1),i<2?.24-i*.12:.3-(i-2)*.075);d.rotation.y=-Math.PI/2;g.add(d);const r=new THREE.Mesh(new THREE.TorusGeometry(i<2?.047:.032,.004,6,24),brass);r.position.copy(d.position);r.rotation.copy(d.rotation);g.add(r)});
+  for(let i=0;i<4;i++){box(.02,.012,.012,steel,X1-.085,-.34,.05+i*.035);box(.012,.025,.03,dk,X1-.09,-.325,.05+i*.035)}box(.02,.02,.02,new S({color:0xb01c14,roughness:.4,emissive:0x400000}),X1-.085,-.34,-.06);
+  // the seat with its cushion and back, its frame; the floor pedals; the gear lever with its knob and the handbrake
+  box(.42,.07,.38,pad,0,-.72,-.32);box(.42,.42,.07,pad,0,-.48,-.53);box(.4,.02,.36,dk,0,-.77,-.32);for(const x of[.18,-.18])box(.04,.28,.04,steel,x,-.91,-.32);
+  for(const x of[-.15,0,.15]){const pd=box(.07,.02,.12,steel,x,-.98,.18);pd.rotation.x=-.5}box(.5,.04,.04,steel,0,-1.0,.27);
+  {const gl=cyl(.012,.42,steel,-.3,-.82,-.05);gl.rotation.x=.25;const kn=new THREE.Mesh(new THREE.SphereGeometry(.03,12,10),rub);kn.position.set(-.3,-.62,0);g.add(kn);box(.1,.03,.14,dk,-.3,-1.02,-.08)}
+  {const hb=cyl(.011,.34,steel,.3,-.84,-.1);hb.rotation.x=-.35;box(.035,.08,.035,rub,.3,-.67,-.16)}
+  // shells racked behind you on the right, with their fuse caps; the machine gun's ammunition box
+  if(!ww1)for(let r=0;r<2;r++)for(let i=0;i<5;i++){cyl(.027,.46,brass,X0+.06+i*.058,-.93+r*.058,-.5,'z');cyl(.016,.07,steel,X0+.06+i*.058,-.93+r*.058,-.25,'z')}
+  if(!ww1)for(let i=0;i<3;i++)box(.012,.14,.3,dk,X0+.02+i*.0,-.9,-.5).position.x=X0+.03+i*.12;
+  box(.16,.12,.24,olive,X0+.12,-.55,.2);box(.17,.02,.25,olive,X0+.12,-.48,.2);box(.03,.012,.08,steel,X0+.12,-.47,.2);
+  // things the crew keep in here: a first-aid box, a canteen on a hook, the intercom box and a crew headset on its cable, a map case
+  {const fa=new THREE.Mesh(new THREE.BoxGeometry(.05,.14,.18),[olive,olive,olive,olive,olive,new S({map:crossTex(),roughness:.8})]);fa.position.set(X0+.045,-.05,.3);fa.rotation.y=Math.PI/2;g.add(fa);fa.material[4]=new S({map:crossTex(),roughness:.8});}
+  {const ct=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,.16,16),new S({color:0x5f6448,roughness:.85}));ct.scale.z=.45;ct.position.set(X0+.05,-.25,-.1);g.add(ct);cyl(.015,.03,dk,X0+.05,-.155,-.1)}
+  box(.1,.08,.05,dk,X1-.04,.05,-.45);{const hs=new THREE.Mesh(new THREE.TorusGeometry(.08,.012,8,20,Math.PI),rub);hs.position.set(X1-.06,-.03,-.62);hs.rotation.y=Math.PI/2;g.add(hs);for(const z of[-.54,-.7]){const ear=cyl(.035,.03,rub,X1-.06,-.08,z,'z',14);ear.rotation.set(0,0,0);ear.rotation.x=Math.PI/2}
+    for(let i=0;i<5;i++){const c=new THREE.Mesh(new THREE.TorusGeometry(.02,.004,5,12),rub);c.position.set(X1-.05,-.16-i*.025,-.5);c.rotation.y=Math.PI/2;g.add(c)}}
+  box(.02,.22,.3,new S({color:0x6a5a3a,roughness:.9}),X1-.035,-.02,-.2);box(.022,.03,.05,steel,X1-.04,.08,-.2);
+  // pipes and cables along the roof and walls, clips on them; the caged lamp and its glow
+  cyl(.014,Z1-Z0,steel,X1-.05,Y1-.05,(Z0+Z1)/2,'z');cyl(.01,Z1-Z0,dk,X0+.05,Y1-.06,(Z0+Z1)/2,'z');cyl(.012,X1-X0,steel,(X0+X1)/2,Y1-.05,Z0+.05,'x');cyl(.009,Y1-Y0,dk,X0+.06,(Y0+Y1)/2,Z0+.06);
+  for(const z of[-.6,-.3,0,.3])box(.03,.03,.012,steel,X1-.05,Y1-.035,z);
+  box(.06,.02,.06,steel,-.44,Y1-.03,.1);const lp=new THREE.Mesh(new THREE.SphereGeometry(.022,12,8),lamp);lp.position.set(-.44,Y1-.065,.1);g.add(lp);
+  for(let i=0;i<4;i++){const w=new THREE.Mesh(new THREE.TorusGeometry(.032,.0025,4,16,Math.PI),steel);w.position.set(-.44,Y1-.04,.1);w.rotation.set(Math.PI,i*Math.PI/4,0);g.add(w)}
+  {const gc=document.createElement('canvas');gc.width=gc.height=64;const gx=gc.getContext('2d'),gr=gx.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,220,150,.8)');gr.addColorStop(1,'rgba(255,220,150,0)');gx.fillStyle=gr;gx.fillRect(0,0,64,64);
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(gc),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:.7}));sp.scale.set(.16,.16,1);sp.position.copy(lp.position);g.add(sp)}
+  g.traverse(m=>{if(m.isMesh){m.castShadow=!m.material.transparent;m.receiveShadow=true}m.userData.cab=1});
+  const ty=o.turret?o.turret.position.y:2.25;g.userData.eye=ww1?new V3(0,ty-.05,(o.hl||3.9)-2.15):new V3(.42,ty-.32,(o.hl||3.05)-1.3);g.position.copy(g.userData.eye);
+  g.visible=false;o.g.add(g);return o.cab=g}
+// while you're inside: the interior shows and the outer hull (not the turret, which you still aim) is hidden; and back again
+function cabShow(o,inside){if(inside&&cabV===o)return;if(!inside&&cabV!==o)return;cabRestore();if(!inside)return;cabV=o;
+  const tur=o.turret;o.g.traverse(m=>{if(!m.isMesh||!m.visible||m.userData.cab||m.userData.door)return;let p=m;while(p&&p!==o.g){if(p===tur)return;p=p.parent}cabHid.push(m);m.visible=false});if(o.cab)o.cab.visible=true}
+function cabRestore(){for(const m of cabHid)m.visible=true;cabHid=[];if(cabV&&cabV.cab)cabV.cab.visible=false;cabV=null}
+function hatch(){const r=P.ride,o=r&&r.obj;if(!o||!G.vehicles||!G.vehicles.includes(o)||o.light)return false;hatchUp=!hatchUp;{const he=G.doors&&G.doors.entries(o).find(e=>e.kind==='hatch');if(he&&hatchUp)G.doors.open(he)}const xc=G.vr.cam&&G.vr.cam();if(xc)fadeIn(xc);
+  G.banner&&G.banner(hatchUp?'Head out of the hatch':'Inside, at the driver\'s seat',hatchUp?'Click the right stick to drop back inside':'Look out through the vision slit. Click the right stick to open the hatch');return true}
 let fadeM=null,fadeA=0;
 function fadeIn(xc){if(!fadeM){fadeM=new THREE.Mesh(new THREE.SphereGeometry(.25,16,10),new THREE.MeshBasicMaterial({color:0,side:THREE.BackSide,transparent:true,opacity:0,depthTest:false,depthWrite:false,toneMapped:false}));fadeM.renderOrder=1000;fadeM.frustumCulled=false}
   if(fadeM.parent!==xc)xc.add(fadeM);fadeA=1}
 function fadeTick(dt){if(!fadeM)return;fadeA=Math.max(0,fadeA-dt/.4);fadeM.material.opacity=Math.min(1,fadeA*1.6);fadeM.visible=fadeA>0}
 function enter(xc){h0=xc.position.clone();qoff=qy(-yawOf(xc.quaternion));sitT=0;fadeIn(xc);for(const h of['l','r'])hold[h]=null;aim.ok=false}
-function leave(rig,xc){seatK=null;G.vrDrive=null;for(const h of['l','r'])hold[h]=null;if(G.vr&&G.vr.setYaw0)G.vr.setYaw0(yawOf(rig.quaternion));if(xc)fadeIn(xc);if(levers)levers.visible=false}
+function leave(rig,xc){seatK=null;cabRestore();hatchUp=false;G.vrDrive=null;for(const h of['l','r'])hold[h]=null;if(G.vr&&G.vr.setYaw0)G.vr.setYaw0(yawOf(rig.quaternion));if(xc)fadeIn(xc);if(levers)levers.visible=false}
 function place(rig,xc){const now=performance.now()/1000,dt=Math.min(.1,Math.max(0,now-(lastPT||now)));lastPT=now;fadeTick(dt);
   const k=rideObj();if(!k||!on()||!P.alive){if(seatK)leave(rig,xc);return false}
   if(!seatOf())return false;
@@ -76,17 +183,24 @@ let glow=null;function glowAt(p,a){if(!glow){glow=new THREE.Group();const Y=new 
 
 /* ---------------- getting in by taking hold ---------------- */
 function handles(){const out=[];if(!P.alive||P.ride||P.seatV||P.swim||P.chute)return out;const near=(x,z)=>Math.abs(x-P.x)<4.5&&Math.abs(z-P.z)<4.5;
-  for(const v of G.vehicles||[]){if(!v.alive||v.team!==0||!near(v.x,v.z)||!v.g)continue;v.g.updateWorldMatrix(true,false);
-    if(v.crew){out.push({p:v.g.localToWorld(new V3(.98,1.12,-.05)),n:{o:v,type:'jeep',seat:'drive'}},{p:v.g.localToWorld(new V3(-.98,1.12,-.05)),n:{o:v,type:'jeep',seat:'pass'}},{p:v.g.localToWorld(new V3(0,1.25,-1.95)),n:{o:v,type:'jeep',seat:'gun'}});continue}
-    const c=Math.cos(v.yaw),s=Math.sin(v.yaw),sd=((P.x-v.x)*c-(P.z-v.z)*s)>=0?1:-1,y=(v.y||0)+Math.min(1.35,(v.h||2)*.6);
-    out.push({p:new V3(v.x+c*sd*(v.hw+.08),y,v.z-s*sd*(v.hw+.08)),n:{o:v,type:v.type}})}
   for(const e of G.emps||[]){if(e.jeep||!near(e.x,e.z))continue;const H=empGrips(e);if(H)out.push({p:H.c,n:{o:e,type:'emp'}})}
   for(const h of G.horses||[]){if(!near(h.x,h.z)||h.dead)continue;const d=_v.set(P.x-h.x,0,P.z-h.z);if(d.lengthSq()>1e-4)d.normalize().multiplyScalar(.3);out.push({p:new V3(h.x+d.x,(h.y||0)+1.35,h.z+d.z),n:{o:h,type:'horse'}})}
   return out}
-function boarding(){const H=handles();let best=null,bd=.36,bh=null;
+function boarding(){if(doorPts())return;const H=handles();let best=null,bd=.36,bh=null;
   for(const c of H)for(const h of['l','r']){if(!hasH[h])continue;const d=HP[h].distanceTo(c.p);if(d<bd){bd=d;best=c;bh=h}}
   glowAt(best?best.p:null,best?cl(1.4-bd*2.5,.3,1):0);
   if(best&&bd<.22&&grE[bh]&&G.board){if(G.board(best.n)){buzz(bh,.8,60);glowAt(null)}}}
+/* doors, hatches, tailgates and ramps (doors.js): take the handle and the door swings with your hand on its hinge; once it's
+   open, take the door frame (or the hatch rim, or the tailgate's edge) to get in, or out. A grab rail on a tank's hull side
+   climbs you up onto the deck. Returns true while it has something to show. */
+function doorPts(){const D=G.doors;if(!D)return false;let busy=false;
+  for(const h of['l','r'])if(hold[h]&&hold[h].k==='door'){D.drag(hold[h].e,HP[h]);busy=true;const a=hold[h].e.ang;if(Math.abs(a-(hold[h].la||0))>.12){buzz(h,.15,12);hold[h].la=a}}
+  const pts=D.vrPoints();let best=null,bd=.3,bh=null;
+  for(const c of pts)for(const h of['l','r']){if(!hasH[h]||hold[h])continue;const d=HP[h].distanceTo(c.p);if(d<bd){bd=d;best=c;bh=h}}
+  if(!best){if(!busy)glowAt(null);else glowAt(null);return busy}
+  glowAt(best.p,cl(1.4-bd*3,.35,1));
+  if(bd<.2&&grE[bh]){if(best.kind==='drag'){hold[bh]={k:'door',e:best.e,la:best.e.ang};D.grab(best.e,HP[bh]);buzz(bh,.5,30)}else{best.act();buzz(bh,.8,60);glowAt(null)}}
+  return true}
 
 /* ---------------- the jeep: the wheel and the pedals ---------------- */
 let ring=null;
@@ -105,9 +219,8 @@ function jeep(v,pd,dt,lx,ly){const sw=v.sw,par=sw&&sw.parent;let n=0,da=0,near=f
   if(ring){if(near&&!n){if(ring.parent!==v.swG)v.swG.add(ring);ring.material.opacity=.25+.2*Math.sin((G.time||0)*9)}else if(ring.parent)ring.parent.remove(ring)}
   let thr=trig(pd.right)-trig(pd.left);if(Math.abs(ly)>.2)thr=-dzn(ly);
   G.vrDrive={thr:cl(thr,-1,1),steer:v._vrSt};
-  // the door beside you: take hold of it to get out
-  v.g.updateWorldMatrix(true,false);const door=v.g.localToWorld(new V3(.98,1.12,-.05));let dn=null;for(const h of['l','r'])if(hasH[h]&&HP[h].distanceTo(door)<.2&&!hold[h])dn=h;
-  if(dn){glowAt(door,.8);if(grE[dn]&&G.exitRide){G.exitRide();buzz(dn,.6,40);glowAt(null)}}else glowAt(null)}
+  // the door beside you: the handle inside swings it; once it's open, take the door frame to get out
+  if(!doorPts())glowAt(null)}
 
 /* ---------------- a tank: two steering levers ---------------- */
 let levers=null;const LV={l:0,r:0};
@@ -166,8 +279,8 @@ let lastRide=null,pA=false,pB=false;
 function input(dt,pd,ctl,K){pd={left:pd.left,right:pd.right};hands(pd,ctl);const r=P.ride,xc=G.vr.cam&&G.vr.cam();
   if(rideObj()!==lastRide){lastRide=rideObj();for(const h of['l','r'])hold[h]=null;aim.ok=false;RN.gait=0;LV.l=LV.r=0}
   const ax=g=>g?[g.axes[2]||0,g.axes[3]||0]:[0,0],[lx,ly]=ax(pd.left),[rx,ry]=ax(pd.right);
-  if(!r){G.vrDrive=null;if(ring&&ring.parent)ring.parent.remove(ring);if(!P.seatV)boarding();else{// a passenger: the door beside you lets you out
-      const v=P.seatV;v.g.updateWorldMatrix(true,false);const door=v.g.localToWorld(new V3(-.98,1.12,-.05));let dn=null;for(const h of['l','r'])if(hasH[h]&&HP[h].distanceTo(door)<.2)dn=h;glowAt(dn?door:null,.8);if(dn&&grE[dn]&&G.interact){G.interact();buzz(dn,.6,40);glowAt(null)}}
+  if(!r){G.vrDrive=null;if(ring&&ring.parent)ring.parent.remove(ring);if(!P.seatV)boarding();else{// a passenger: swing your door open from the inside, then take the frame to get out
+      if(!doorPts())glowAt(null)}
     return}
   // the left stick steers whatever you are in, as W A S D do on the keyboard; the right trigger is the throttle and the left
   // the brake (and, held, reverse); A fires the main weapon and B the second (the triggers are your feet now)
@@ -216,5 +329,5 @@ const _up=G.updatePlayer;G.updatePlayer=function(dt){const r=_up.apply(this,argu
 // the camera the game set for the seat this frame (before anything moves it for the hands)
 const _ru=G.rideUpdate;G.rideUpdate=function(dt){const r=_ru.apply(this,arguments);try{camP.copy(G.cam.position);camQ.copy(G.cam.quaternion);camOk=true}catch(e){}return r};
 
-G.vrRide={place,input,weigh,stickBusy,handsOn:()=>!!rideObj(),holding:()=>!!(hold.l||hold.r),hz:()=>hz};
+G.vrRide={fade:()=>{const xc=G.vr.cam&&G.vr.cam();if(xc)fadeIn(xc)},cabOff:()=>{cabRestore();hatchUp=false},hatch,place,input,weigh,stickBusy,handsOn:()=>!!rideObj(),holding:()=>!!(hold.l||hold.r),hz:()=>hz};
 })();

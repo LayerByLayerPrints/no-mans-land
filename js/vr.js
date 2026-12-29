@@ -35,7 +35,7 @@ async function start(){if(S||!navigator.xr)return;try{G.xrStarting=1;const s=awa
     S=s;s.addEventListener('end',stop);setup();saved={tm:R.toneMapping,oe:R.outputEncoding};R.toneMapping=THREE.ACESFilmicToneMapping;R.outputEncoding=THREE.sRGBEncoding;
     G.xrLoop=true;R.setAnimationLoop(t=>G._loop(t));yaw0=P.yaw;G.vrWant=1;try{drawHelp();help.userData.fol=0;helpT=G.set&&G.set.vrSeen>2?7:16;G.set.vrSeen=(G.set.vrSeen|0)+1;localStorage.setItem('nml-settings',JSON.stringify(G.set))}catch(e){}}
   catch(e){console.error(e);G.banner&&G.banner('VR could not start',String(e&&e.message||e))}finally{G.xrStarting=0}}
-function stop(){const R=G.R;S=null;if(P.holst){P.holst=false;P.unarmed=false}try{MQ.length=0;cur=null;helpT=0;for(const m of[msg,help])if(m){m.visible=false;m.material.opacity=0;m.parent&&m.parent.remove(m)}}catch(e){}G.vrMove=null;G.vrSpread=1;lastHL=null;G.vrMenu=false;G.vrMenuClose&&G.vrMenuClose();G.xrLoop=false;try{R.setAnimationLoop(null)}catch(e){}if(saved){R.toneMapping=saved.tm;R.outputEncoding=saved.oe;saved=null}
+function stop(){const R=G.R;S=null;try{G.vrWatch&&G.vrWatch.hide();G.vrRide&&G.vrRide.cabOff&&G.vrRide.cabOff()}catch(e){}if(P.holst){P.holst=false;P.unarmed=false}try{MQ.length=0;cur=null;helpT=0;for(const m of[msg,help])if(m){m.visible=false;m.material.opacity=0;m.parent&&m.parent.remove(m)}}catch(e){}G.vrMove=null;G.vrSpread=1;lastHL=null;G.vrMenu=false;G.vrMenuClose&&G.vrMenuClose();G.xrLoop=false;try{R.setAnimationLoop(null)}catch(e){}if(saved){R.toneMapping=saved.tm;R.outputEncoding=saved.oe;saved=null}
   if(G.vm)G.vm.children.forEach(c=>{if(c.userData._vrHid){c.visible=true;delete c.userData._vrHid}});requestAnimationFrame(t=>G._loop(t));for(const k of['KeyW','KeyS','KeyA','KeyD','ShiftLeft','Space'])G.keys[k]=false;G.mouse.l=false}
 // the headset taking the screen must not pause the game
 addEventListener('blur',e=>{if(S||G.xrStarting){e.stopImmediatePropagation&&e.stopImmediatePropagation()}},true);
@@ -73,13 +73,13 @@ function popups(dt){if(!msg||!xc)return;
 const CTRL={L:[['Stick','walk where you look · click: run'],['Grip / trigger','grab: belt, bolt, walls'],['X','use · open · get in'],['Y','dress your wound']],
   R:[['Trigger','fire'],['Stick','turn · up: jump · down: crouch'],['A','reload (for you)'],['B','throw a grenade'],['Grip','draw a weapon (below)']]};
 function drawHelp(){const c=help.userData.c,x=c.getContext('2d');if(!x)return;x.clearRect(0,0,1400,900);x.fillStyle='rgba(14,15,12,.9)';x.fillRect(0,0,1400,900);x.strokeStyle='#ffd23a';x.lineWidth=6;x.strokeRect(3,3,1394,894);
-  x.fillStyle='#ffd23a';x.font='bold 46px system-ui,sans-serif';x.fillText('CONTROLS',40,70);x.fillStyle='#bfb8a4';x.font='28px system-ui,sans-serif';x.fillText('It is always on your left wrist: turn your wrist to look.',300,68);
+  x.fillStyle='#ffd23a';x.font='bold 46px system-ui,sans-serif';x.fillText('CONTROLS',40,70);x.fillStyle='#bfb8a4';x.font='28px system-ui,sans-serif';x.fillText('Look at the watch on your left wrist: your stats and controls come up over it.',300,68);
   const col=(t,L,X)=>{x.fillStyle='#fff';x.font='bold 36px system-ui,sans-serif';x.fillText(t,X,140);let y=200;for(const[k,v]of L){x.fillStyle='#ffd23a';x.font='bold 32px system-ui,sans-serif';x.fillText(k,X,y);x.fillStyle='#e8e2d0';x.font='30px system-ui,sans-serif';x.fillText(v,X+230,y);y+=62}};
   col('LEFT HAND',CTRL.L,40);col('RIGHT HAND',CTRL.R,720);
   x.fillStyle='#e8e2d0';x.font='27px system-ui,sans-serif';const tips=['Reload by hand: take a magazine from your belt with your left hand and push it into the gun where it glows.','Hold the fore-end with your left hand to aim steadier. Swing the rifle, or punch, to hit a man close by.','Draw with the right grip: rifle over your right shoulder, pistol at your right hip, knife on your left strap. Bring it back there and squeeze to put it away.','Get in by taking hold of a door, the hull, a gun\'s handles or the saddle. Then drive with the wheel or the levers, aim by the handles, ride with the reins.','In a vehicle: right trigger is the throttle, left trigger the brake (hold it to back up), A fires and B fires the second gun. Turn with the right stick or your body; squat and spring up to jump.'];
   let y=500;for(const t of tips){y=wrapT(x,'•  '+t,40,y,1320,32)+46}help.userData.t.needsUpdate=true}
 function wrapT(x,t,X,Y,W,lh){let line='';for(const w of String(t).split(' ')){if(x.measureText(line+w).width>W&&line){x.fillText(line,X,Y);line='';Y+=lh}line+=w+' '}x.fillText(line,X,Y);return Y}
-let wT=0;function wristTick(dt){if(helpT>0)helpT-=dt;try{popups(dt)}catch(e){}wT-=dt;if(wT>0||!wrist)return;wT=.25;const g=ctl.left&&ctl.left.grip;if(!g)return;if(wrist.parent!==g){g.add(wrist);wrist.position.set(0,.03,.07);wrist.rotation.set(-PI/2.4,0,0)}
+let wT=0;function wristTick(dt){if(helpT>0)helpT-=dt;try{popups(dt)}catch(e){}wT-=dt;if(wT>0||!wrist)return;wT=.25;const g=ctl.left&&ctl.left.grip;if(!g)return;if(G.vrWatch){wrist.visible=false;return}if(wrist.parent!==g){g.add(wrist);wrist.position.set(0,.03,.07);wrist.rotation.set(-PI/2.4,0,0)}
   const c=wrist.userData.c,x=c.getContext('2d');if(!x)return;x.clearRect(0,0,512,392);x.fillStyle='rgba(12,13,11,.82)';x.fillRect(0,0,512,392);
   x.fillStyle='#ece6d6';x.font='bold 40px system-ui,sans-serif';x.fillText((P.mag!=null?P.mag:'')+(P.res!=null?' / '+P.res:''),18,48);x.font='26px system-ui,sans-serif';x.fillStyle='#bfb8a4';x.fillText((G.pgunName||'')+(P.fm?'  ·  '+P.fm:''),18,82);
   const hp=Math.max(0,Math.min(100,P.hp|0));x.fillStyle='rgba(255,255,255,.15)';x.fillRect(18,98,476,14);x.fillStyle=hp>50?'#7bbf5a':hp>25?'#e0b040':'#d8452f';x.fillRect(18,98,476*hp/100,14);
@@ -123,7 +123,7 @@ function input(dt){const pd=pads(),L=pd.left,Rr=pd.right,K=G.keys;
   // A reload · B grenade · right stick click fire mode · X use · Y patch yourself up
   const inVeh=!!(P.ride&&P.ride.type!=='emp');if(inVeh){edge('A',bt(Rr,4));edge('B',bt(Rr,5))}
   if(!inVeh&&edge('A',bt(Rr,4))&&P.state!=='cycle'){if(G.vrHands&&G.vrHands.autoReload)G.vrHands.autoReload();else G.playerAction('reload')}
-  if(!inVeh&&edge('B',bt(Rr,5)))G.playerAction('grenade');if(edge('rs',bt(Rr,3)))G.playerAction('fmode');
+  if(!inVeh&&edge('B',bt(Rr,5)))G.playerAction('grenade');if(edge('rs',bt(Rr,3))){if(!(inVeh&&G.vrRide&&G.vrRide.hatch&&G.vrRide.hatch()))G.playerAction('fmode')}
   if(edge('Y',bt(L,5)))G.playerAction('bandage');
   if(edge('X',bt(L,4))){if(!(G.interact&&G.interact())&&G.battle&&G.battle.camp&&window.NML&&NML.moveUp)NML.moveUp()}
   // the rifle points where your right hand points
